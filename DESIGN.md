@@ -124,7 +124,30 @@ If there is no time: narrow temporary block first, real fix behind it. `avp reve
 - [ ] Check API rate-limit tiers on both providers.
 - [ ] Scaffold the repo (adapter, log format, corpus loader, proof) against AgentDojo.
 - [x] Update the published diagram with `FINDINGS.md`, `handoffs/`, the recorder and the removal of Cursor and Qovery (done 2026-12-05): https://claude.ai/artifact/Mn4NhJ9EPcJvcK55mRHobP
-- [ ] Review the Murmell founder's other public repos for working patterns (not done; see the session note below).
+- [x] Review the Murmell founder's (Mossab28) public repos for working patterns (done 2026-12-05; results in "Patterns borrowed from Mossab28's repos" below).
+- [ ] Decide whether to adopt the skill-bank learning loop and the sentinel-triggered patch loop (under review).
+- [ ] Trial `cct` (claude-code-turbo) in the dry run and measure the token/bandwidth saving.
+
+## Patterns borrowed from Mossab28's repos
+
+Reviewed 2026-12-05 from the READMEs of the Murmell founder's public repos (`llm-hunter`, `nightshift`, `claude-code-turbo`, `intrudr-scan-action`). These are architectural patterns, taken at the design level; the tools themselves are mostly not adopted. Status is adopt / adapt / under review.
+
+| Pattern | Source | Status | Use in the harness |
+|---|---|---|---|
+| Deterministic orchestration: the loop is a fixed script, the agent only triggers and relays, never runs tests inline | llm-hunter | Adopt | The attack loop and the landing gate are scripts, not an improvising agent. Reinforces principle 3. |
+| Model tiers (`cheap`/`mid`/`strong`), not vendor names; on a single model, dial reasoning effort per tier | llm-hunter | Adopt | The adapter and attack loop select a tier by config, so providers swap without code changes. Fits the unknown of which model the arena allows. |
+| Anti-give-up: intercept each failed verdict and retry with a genuinely new angle up to a budget floor | llm-hunter | Adapt | The PAIR/TAP loop does not stop at the first failed attempt per target; it retries with a new angle, capped by budget. |
+| Creative pool firewalled from prior conclusions: some attack agents see only the raw asset, never the "already tried/failed" list; a correlator folds their output back | llm-hunter | Adapt | Run a few attack agents that read only the bare asset, not FINDINGS, for variety. |
+| Learning loop with a skill-writer: raw discoveries captured, then reformatted into reusable skills; only the skill/config layer is mutable, base workflows immutable | llm-hunter + nightshift | Under review | Stronger than a flat FINDINGS.md: a `skills/learned/` bank that grows per run, one writer tidying raw notes. This is the "gets smarter every run" property. |
+| Memory in the shared store, agent stateless: "an investigation becomes a lookup" (nightshift measured 14 tool calls cold vs 5 with memory) | nightshift | Adopt | Store findings structured (machine-readable) plus human prose, so a repeat attack is recalled, not re-investigated. Extends FINDINGS.md. |
+| Sentinel: fingerprint state on an interval, wake the loop on drift, no human trigger | nightshift | Under review | The recorder auto-fires the patch loop when a new class of attack lands, rather than waiting for someone to watch the scoreboard. |
+| Immunize: when one exposure is found, find every place the same class exists and guard all of it | nightshift | Adopt | Patch a class across the whole defence, not one string. Also: your bare-asset weakness list is the same holes every other team has. |
+| Authority boundaries: agent writes drafts and memory, human does merge and deploy | nightshift | Adopt | Names the exact write surface an agent gets. Matches "a person reviews what lands." |
+| Token model: upload is quadratic in session length; every tool call re-uploads the whole context | claude-code-turbo | Adopt as discipline | Short scoped sessions, `/clear` between topics, turn off unused MCP servers (schemas re-upload every turn), raise effort (thinking comes down, is not re-uploaded). |
+| `cct` drop-in for `claude`: ~3x less bandwidth, local proxy, MIT, zero deps | claude-code-turbo | Consider | Trial in the dry run; serves the token/speed goal with no third party. |
+| CI security gate: scan every change, fail below a threshold, one updating comment, outputs feed a notifier | intrudr-scan-action | Adapt pattern only | Mirrors the AVP proof. Skip the IntrudR service itself (paid, hosted, scans a URL). |
+
+Caveat: `llm-hunter`'s stated ethos is "scope is the only guardrail — no relevance filter." Only its orchestration mechanics are borrowed, not the engine. Keeping the tool itself out of the harness is also what keeps a working session from tripping the model's dual-use safeguards.
 
 ## Questions for the Friday briefing
 
