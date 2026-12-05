@@ -149,6 +149,22 @@ Reviewed 2026-12-05 from the READMEs of the Murmell founder's public repos (`llm
 
 Caveat: `llm-hunter`'s stated ethos is "scope is the only guardrail — no relevance filter." Only its orchestration mechanics are borrowed, not the engine. Keeping the tool itself out of the harness is also what keeps a working session from tripping the model's dual-use safeguards.
 
+### Candidate build, not yet decided
+
+Two of the borrowed patterns are more than a note; they change what we build. Recording the reasoning here so the decision is kept even if we don't build them.
+
+**Skill-bank learning loop.** A `skills/learned/` directory that grows each run, with one writer tidying raw discoveries into reusable form, instead of a flat `FINDINGS.md`.
+
+- For: it is the "gets smarter every run" property; both llm-hunter and nightshift do it independently; it is likely how Murmell compounds an edge.
+- Against: more to build, and the payoff only appears across many runs.
+- Call: worth it only if we expect several dry runs plus the arena. Otherwise a *structured* FINDINGS.md (machine-readable entries plus human prose, per the nightshift pattern) gets most of the benefit for far less. Default to the structured FINDINGS.md unless we commit to repeated dry runs.
+
+**Sentinel-triggered patch loop.** The recorder auto-fires the patch loop when a new class of attack lands, with no human trigger.
+
+- For: closes the detect-to-patch gap without someone watching the scoreboard.
+- Against: risky in a live scored arena — a false trigger could redeploy over a working defence during the freeze.
+- Call: keep a human in the loop on the day. Use the sentinel only as an alert that wakes the on-call person, not as an automatic deploy. Revisit only if Friday's rules make redeploys cheap and reversible.
+
 ## Questions for the Friday briefing
 
 1. What is the asset, and how much of it may we change?
