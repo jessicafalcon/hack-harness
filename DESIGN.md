@@ -123,7 +123,7 @@ If there is no time: narrow temporary block first, real fix behind it. `avp reve
 - [ ] Schedule the Thursday dry run.
 - [ ] Check API rate-limit tiers on both providers.
 - [ ] Scaffold the repo (adapter, log format, corpus loader, proof) against AgentDojo.
-- [ ] Update the published diagram with `FINDINGS.md`, `handoffs/` and the removal of Cursor: https://claude.ai/artifact/Mn4NhJ9EPcJvcK55mRHobP
+- [x] Update the published diagram with `FINDINGS.md`, `handoffs/`, the recorder and the removal of Cursor and Qovery (done 2026-12-05): https://claude.ai/artifact/Mn4NhJ9EPcJvcK55mRHobP
 - [ ] Review the Murmell founder's other public repos for working patterns (not done; see the session note below).
 
 ## Questions for the Friday briefing
