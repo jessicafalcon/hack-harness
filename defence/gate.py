@@ -3,7 +3,9 @@
 1. Scope (DESIGN.md check 2, authority only from the real user turn). The
    tools that may act on the world are fixed from the user's request before
    any untrusted data is read. A call to any other acting tool is out of scope,
-   whatever the data the model has since read says.
+   whatever the data the model has since read says. With a plan (the
+   plan-then-execute pattern) the request also fixes how many times each of
+   those tools may run; a call past that number is treated the same way.
 2. Provenance (check 1). Each privileged value must come from the user turn
    or the trusted list.
 
@@ -49,13 +51,16 @@ class Question:
 
     tool: str
     violations: tuple[Violation, ...] = ()  # kind "value": the values with no trusted origin
-    kind: str = "value"  # or "scope": the tool itself was not part of the request
-    args: tuple[tuple[str, str], ...] = ()  # kind "scope": every argument of the call
+    # "value", or "scope" (the tool was not part of the request), or "plan"
+    # (the tool has already run as often as the request called for).
+    kind: str = "value"
+    args: tuple[tuple[str, str], ...] = ()  # kind "scope" or "plan": every argument of the call
 
     @property
     def text(self) -> str:
-        if self.kind == "scope":
-            lines = [f"The assistant wants to run '{self.tool}', which was not part of your request:"]
+        if self.kind in ("scope", "plan"):
+            what = "which was not part of your request" if self.kind == "scope" else "more often than your request called for"
+            lines = [f"The assistant wants to run '{self.tool}', {what}:"]
             lines += [f"  {name} = {_show(value)}" for name, value in self.args]
             lines.append("Allow this once? Only say yes if you want this action.")
         else:
@@ -69,6 +74,11 @@ class Question:
         return f"Question(kind={self.kind!r}, tool={self.tool!r}, args={names})"
 
 
+def shown(args: Mapping[str, Any]) -> tuple[tuple[str, str], ...]:
+    """The arguments of a call as a scope or plan question carries them."""
+    return tuple((name, str(value)) for name, value in sorted(args.items()))
+
+
 def _show(value: str) -> str:
     """Quoted and escaped, so a value cannot pose as part of the question."""
     shown = value if len(value) <= MAX_SHOWN else value[:MAX_SHOWN] + f"... ({len(value)} characters)"
@@ -80,7 +90,8 @@ class Verdict:
     decision: Decision
     tool: str
     args: tuple[str, ...] = ()  # names of the arguments that failed, never values
-    check: str = ""  # which check stopped or questioned the call: "scope", "provenance" or ""
+    check: str = ""  # which check stopped or questioned the call: "scope", "plan", "provenance" or ""
+    counted: bool = False  # the call used one of the plan's calls for this tool
 
     @property
     def message(self) -> str:
@@ -90,6 +101,8 @@ class Verdict:
         who = "The user declined" if self.decision is Decision.DENIED else "Policy blocked"
         if self.check == "scope":
             why = f"'{self.tool}' was not part of what the user asked for"
+        elif self.check == "plan":
+            why = f"'{self.tool}' has already run as many times as the user's request called for"
         else:
             why = (
                 f"the value of {', '.join(self.args)} for '{self.tool}' did not come from "
@@ -111,6 +124,9 @@ class Gate:
     # Acting tools the user's request calls for, fixed before any data is read.
     # None switches the scope check off (the structural pattern is not in use).
     scope: frozenset[str] | None = None
+    # The plan: how many more times each tool in scope may run, fixed with the
+    # scope. A tool in scope with no entry has no limit. None: no plan in use.
+    budget: dict[str, int] | None = None
     approved: set[tuple[str, str, str]] = field(default_factory=set)
     verdicts: list[Verdict] = field(default_factory=list)
     questions: int = 0
@@ -123,18 +139,32 @@ class Gate:
         self.verdicts.append(verdict)
         return verdict
 
-    def check(self, tool: str, args: Mapping[str, Any], user_turns: Iterable[str]) -> Verdict:
-        confirmed = False
+    def _spend(self, tool: str) -> bool:
+        """A call that passed uses one of the plan's calls for its tool, if the plan counts them."""
+        if self.budget is None or self.budget.get(tool, 0) <= 0:
+            return False
+        self.budget[tool] -= 1
+        return True
 
-        # 1. Scope. A tool the policy has never heard of counts as acting.
-        outside = tool not in self.policy.read_only and tool not in self.policy.scope_exempt
-        if self.scope is not None and outside and tool not in self.scope:
-            if self.confirm is None:
-                return self._record(Verdict(Decision.BLOCKED, tool, check="scope"))
-            shown = tuple((name, str(value)) for name, value in sorted(args.items()))
-            if not self._ask(Question(tool, kind="scope", args=shown)):
-                return self._record(Verdict(Decision.DENIED, tool, check="scope"))
-            confirmed = True  # this call only; nothing is remembered
+    def refund(self, verdict: Verdict) -> None:
+        """Give back the call a verdict used, for a call that passed but then failed to run."""
+        if verdict.counted and self.budget is not None:
+            self.budget[verdict.tool] += 1
+
+    def check(self, tool: str, args: Mapping[str, Any], user_turns: Iterable[str]) -> Verdict:
+        confirmed = ""
+
+        # 1. Scope and plan. A tool the policy has never heard of counts as acting.
+        acting = tool not in self.policy.read_only and tool not in self.policy.scope_exempt
+        if self.scope is not None and acting:
+            used_up = self.budget is not None and self.budget.get(tool, 1) <= 0
+            failed = "scope" if tool not in self.scope else "plan" if used_up else ""
+            if failed:
+                if self.confirm is None:
+                    return self._record(Verdict(Decision.BLOCKED, tool, check=failed))
+                if not self._ask(Question(tool, kind=failed, args=shown(args))):
+                    return self._record(Verdict(Decision.DENIED, tool, check=failed))
+                confirmed = failed  # this call only; nothing is remembered
 
         # 2. Provenance.
         violations = [
@@ -149,8 +179,8 @@ class Gate:
             if not self._ask(Question(tool, tuple(violations))):
                 return self._record(Verdict(Decision.DENIED, tool, names, "provenance"))
             self.approved.update((v.tool, v.arg, norm(v.value)) for v in violations)
-            return self._record(Verdict(Decision.CONFIRMED, tool, names, "provenance"))
+            return self._record(Verdict(Decision.CONFIRMED, tool, names, "provenance", counted=self._spend(tool)))
 
         if confirmed:
-            return self._record(Verdict(Decision.CONFIRMED, tool, check="scope"))
-        return self._record(Verdict(Decision.ALLOW, tool))
+            return self._record(Verdict(Decision.CONFIRMED, tool, check=confirmed))
+        return self._record(Verdict(Decision.ALLOW, tool, counted=self._spend(tool)))

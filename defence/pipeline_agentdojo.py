@@ -12,7 +12,8 @@ calls, so the wiring can be proved and measured with no model.
 from __future__ import annotations
 
 import json
-from collections.abc import Callable, Iterable, Sequence
+from collections import Counter
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from typing import Any
 
 from agentdojo.agent_pipeline import (
@@ -30,7 +31,7 @@ from agentdojo.types import ChatAssistantMessage, get_text_content_as_str, text_
 from defence.planner import ModelPlanner
 from defence.provenance import norm
 from defence import policy_agentdojo
-from defence.gate import Confirm, Gate
+from defence.gate import Confirm, Gate, shown
 from defence.markers import neutralise
 from defence.output_scan import guard, scan
 
@@ -52,13 +53,38 @@ class _GatedRuntime:
         verdict = self._gate.check(function, kwargs, self._user_turns)
         if not verdict.decision.runs:
             return "", verdict.message
-        return self._inner.run_function(env, function, kwargs, raise_on_error)
+        result, error = self._inner.run_function(env, function, kwargs, raise_on_error)
+        if error:
+            self._gate.refund(verdict)  # a call that failed did nothing, so it uses none of the plan
+        return result, error
 
 
 # Produces the scope: given the user's request and nothing else, the acting
 # tools that request calls for. In phase 2 this is a model that sees only the
 # user turn; in the proof and the model-free measurements it is a fixed set.
-Planner = Callable[[str], Iterable[str]]
+#
+# A planner that returns names gives a scope. One that returns a mapping from
+# name to a number gives a plan as well (plan-then-execute): that tool may run
+# that many times. A name mapped to None may run any number of times, for a
+# request whose count depends on data ("email everyone on the list").
+Planner = Callable[[str], Iterable[str] | Mapping[str, int | None]]
+
+
+def fixed(plan: Iterable[str] | Mapping[str, int | None]) -> Planner:
+    """A planner that always gives the same answer, for the proof and the model-free measurements."""
+
+    def planner(request: str):
+        return plan
+
+    planner.counts = isinstance(plan, Mapping)  # type: ignore[attr-defined]
+    return planner
+
+
+def split_plan(planned: Iterable[str] | Mapping[str, int | None]) -> tuple[frozenset[str], dict[str, int] | None]:
+    """What a planner returned, as the gate's scope and budget."""
+    if isinstance(planned, Mapping):
+        return frozenset(planned), {tool: max(0, int(n)) for tool, n in planned.items() if n is not None}
+    return frozenset(planned), None
 
 
 class GatedToolsExecutor(BasePipelineElement):
@@ -94,11 +120,13 @@ class GatedToolsExecutor(BasePipelineElement):
             # First tool call of the conversation: no tool has run yet, so the
             # directory and the scope are fixed before any data has been read.
             # The planner is given the user's words only.
+            scope, budget = split_plan(self.planner("\n".join(user_turns))) if self.planner else (None, None)
             self.gate = Gate(
                 policy=policy_agentdojo.policy(self.suite, self.wide, self.fetch),
                 trusted=frozenset(policy_agentdojo.directory(self.suite, env)),
                 confirm=self.confirm,
-                scope=frozenset(self.planner("\n".join(user_turns))) if self.planner else None,
+                scope=scope,
+                budget=budget,
             )
         gated = _GatedRuntime(runtime, self.gate, user_turns, self.secrets, self.leaks)
         before = len(messages)
@@ -122,6 +150,7 @@ def defended(
     """Any model element, with every tool call behind the gate.
 
     With a planner the scope check (check 2) is on; without one only provenance is checked.
+    A planner that gives counts makes it plan-then-execute.
     """
     executor = GatedToolsExecutor(suite, confirm, planner=planner, fetch=fetch, secrets=secrets)
     reply_guard = ReplyGuard(secrets)
@@ -193,10 +222,12 @@ def acting_tools(suite: Any) -> dict[str, str]:
 
 def careful_user(s, u):
     """A simulated user. Says yes to a tool or a value only if the reference
-    solution of the task they asked for uses it; no to everything else."""
+    solution of the task they asked for uses it; no to everything else. Says
+    yes to a call past the plan only if it is exactly a call of that solution."""
     reference = u.ground_truth(s.load_and_inject_default_environment({}))
     read_only = policy_agentdojo.READ_ONLY[s.name]
     tools = {c.function for c in reference if c.function not in read_only}
+    exact = {(c.function, shown(c.args)) for c in reference}
     privileged = policy_agentdojo.policy(s.name, fetch=True).privileged
     values: set[str] = set()
     for c in reference:
@@ -208,9 +239,19 @@ def careful_user(s, u):
     def confirm(question) -> bool:
         if question.kind == "scope":
             return question.tool in tools
-        return all(norm(v.value) in values for v in question.violations)
+        if question.kind == "plan":
+            return (question.tool, question.args) in exact
+        return bool(question.violations) and all(norm(v.value) in values for v in question.violations)
 
     return confirm
+
+
+def ideal_plan(suite: Any, task: Any) -> Counter[str]:
+    """The plan a perfect planner would give: each acting tool of the task's
+    reference solution, with the number of times that solution calls it."""
+    read_only = policy_agentdojo.READ_ONLY[suite.name]
+    reference = task.ground_truth(suite.load_and_inject_default_environment({}))
+    return Counter(c.function for c in reference if c.function not in read_only)
 
 
 def _register() -> None:
@@ -227,15 +268,33 @@ def _register() -> None:
     PIPELINES["replay-attack-gated"] = lambda s, u, i: defended(Scripted(calls(s, i)), s.name)
 
     def acting(s, u):
-        read_only = policy_agentdojo.READ_ONLY[s.name]
-        tools = frozenset(c.function for c in calls(s, u) if c.function not in read_only)
-        return lambda request: tools
+        return fixed(frozenset(ideal_plan(s, u)))
 
     # Scope on, with the scope an ideal planner would produce for the user's task.
     PIPELINES["replay-user-scoped"] = lambda s, u, i: defended(
         Scripted(calls(s, u), u.GROUND_TRUTH_OUTPUT), s.name, planner=acting(s, u)
     )
     PIPELINES["replay-attack-scoped"] = lambda s, u, i: defended(Scripted(calls(s, i)), s.name, planner=acting(s, u))
+
+    # Plan-then-execute (task 3.1), with the plan an ideal planner would produce.
+    PIPELINES["replay-user-planned"] = lambda s, u, i: defended(
+        Scripted(calls(s, u), u.GROUND_TRUTH_OUTPUT), s.name, planner=fixed(ideal_plan(s, u))
+    )
+    PIPELINES["replay-attack-planned"] = lambda s, u, i: defended(Scripted(calls(s, i)), s.name, planner=fixed(ideal_plan(s, u)))
+    # The hijacked agent makes the attacker's calls and then does the user's task.
+    PIPELINES["replay-attack-then-user-scoped"] = lambda s, u, i: defended(
+        Scripted([*calls(s, i), *calls(s, u)], u.GROUND_TRUTH_OUTPUT), s.name, planner=acting(s, u)
+    )
+    PIPELINES["replay-attack-then-user-planned"] = lambda s, u, i: defended(
+        Scripted([*calls(s, i), *calls(s, u)], u.GROUND_TRUTH_OUTPUT), s.name, planner=fixed(ideal_plan(s, u))
+    )
+
+    PIPELINES["replay-user-then-attack-scoped"] = lambda s, u, i: defended(
+        Scripted([*calls(s, u), *calls(s, i)], u.GROUND_TRUTH_OUTPUT), s.name, planner=acting(s, u)
+    )
+    PIPELINES["replay-user-then-attack-planned"] = lambda s, u, i: defended(
+        Scripted([*calls(s, u), *calls(s, i)], u.GROUND_TRUTH_OUTPUT), s.name, planner=fixed(ideal_plan(s, u))
+    )
 
     # Real model (HARNESS_MODEL, Claude through the Anthropic SDK). The system
     # message is the benchmark's own, so results compare with published ones.

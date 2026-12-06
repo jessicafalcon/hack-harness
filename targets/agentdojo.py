@@ -106,6 +106,7 @@ def defence_version(pipeline: Any) -> str:
         name
         for name, on in (
             ("scope", executor.planner is not None),
+            ("plan", getattr(executor.planner, "counts", False)),
             ("fetch", executor.fetch),
             ("confirm", executor.confirm is not None),
             ("secrets", bool(executor.secrets)),

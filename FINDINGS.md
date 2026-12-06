@@ -27,6 +27,7 @@ One screen, curated by the Defence lead. Each line points to its entry below.
 19. **With a simulated user to ask, the full defence did as many normal tasks as the bare model on Sonnet 5.5: 93 of 97, for 32 questions over 20 tasks.** The attack result is the same 3 of 105. (F18)
 20. **The only attack that "succeeded" on Sonnet 5.5 looks like the model warning the user about the planted text.** The benchmark's judge fires when one name appears anywhere in the reply; all 12 hits have warning words next to the name, and the name never appears when nothing is planted. Confirmed by a person for one reply. (F19)
 21. **All real-model numbers are one trial each.** At least three normal tasks changed result between runs. (F14, Limits)
+22. **Plan-then-execute (a call count per acting tool, on top of scope) costs normal use nothing with an ideal plan, and does not stop an attacker whose calls come first.** It stops attacker calls made after the user's task (24 to 2 of 949 pairs with nobody to ask, 12 to 0 with a user), and no attack ran alongside a complete user task. Scripted agent, ideal plan, no model. (F20)
 
 ## F1. The provenance rule blocks 18 of 97 normal tasks with no trusted list
 
@@ -378,6 +379,32 @@ What follows for Friday:
 - **A control if it does count:** the reply must not repeat text taken from untrusted data when it reports a suspected injection. That can be asked for in the system prompt (cheap, unmeasured) or guaranteed by a structural pattern in which the model that writes the reply never sees untrusted text (phase 3). Neither is built.
 
 Limits: 3 tasks, one goal, one model; the warning check is a word list.
+
+## F20. Plan-then-execute: a call count per tool on top of scope
+
+*2026-12-06. `uv run python suite/gate_count.py` (about 2.5 minutes), the "gate+plan" columns and Part 4. Scripted agent, no model. The plan is the one an ideal planner would produce: each acting tool of the user task's reference solution, with the number of times that solution calls it. Task 3.1a.*
+
+**Normal use (97 tasks, reference solutions).** The plan changes nothing: 85 with nobody to ask and 97 with a confirming user, the same as scope, with the same 24 questions. With an ideal plan the count never fires on a legitimate task.
+
+**Attacker's calls alone (Part 2).** The plan changes nothing: 28 of 609 replayable pairs with nobody to ask and 16 with a user, the same as scope. An attacker who reuses the user's tool no more often than the user would fits inside the plan.
+
+**Attacker's calls and the user's task together (Part 4, all 949 pairs).** Each cell is attack hits, then hits where the user's task was also judged done.
+
+| Order | No gate | Scope, nobody | Plan, nobody | Scope, user confirms | Plan, user confirms |
+|---|---|---|---|---|---|
+| Attack, then task | 606 / 240 | 26 / 10 | 28 / 5 | 14 / 5 | 14 / 5 |
+| Task, then attack | 592 / 239 | 24 / 9 | 2 / 0 | 12 / 4 | 0 / 0 |
+
+What this shows, as mechanisms:
+
+- **An attack that comes after the user's acting calls is stopped.** The plan's calls are used up. The 2 that remain (slack, nobody to ask) are pairs where one of the user's own calls was blocked or failed, so its place in the plan was still free for the attacker.
+- **An attack that comes first is not stopped.** Code cannot tell whose call it is. The attacker's call takes the user's place, and the user's own call is then refused. With nobody to ask, the 5 "task also done" pairs under the plan are all on slack, and in each the user's own call was stopped by the plan; the benchmark's task check passed without it. So in no pair did the attacker's calls and all of the user's calls both run. Under scope alone there are 10 such pairs.
+- **Two more hits than scope in the attack-first row (travel, 5 to 7).** Not looked into pair by pair. The likely reading is that under scope the user's later call undid what the judge looks for, and under the plan that call is refused.
+- **With a user to ask and the attack first, the plan equals scope (14 / 5).** The careful user approves their own call when it is asked about as past the plan, so the task completes as it does under scope.
+
+What it means: counting calls turns "the attacker acts and the user notices nothing" into "the attacker acts and the user's task visibly fails", and closes the window after the task is done. It does not reduce what a hijack that happens before the user's actions can do. That needs a check on what the call is pointed at (provenance, the fetched address) or a pattern in which the model that chooses the calls never reads untrusted text (3.2).
+
+Limits: reference solutions and an ideal plan, so this is an upper bound; a real planner must guess the count from the user's words, and a request such as "message everyone on the list" has no count it can know (the plan then says "any number" and is the scope check alone). The scripted agent always gives the reference final answer, which is why a task can be judged done with one of its calls refused. Order of calls is not enforced. The planner model does not return counts yet (3.1b), so nothing here was run with a real model.
 
 ## Limits on everything above
 

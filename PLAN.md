@@ -8,10 +8,11 @@ Phases 1 to 3 can only be finished in order. Phases 4 and 6 do not depend on the
 
 *Updated 2026-12-06.*
 
-- **Done:** phases 0 and 1; phase 2 except the items on hold. The four checks, the gate, the planner and four real-model targets (`claude-bare`, `claude-gated`, `claude-scoped`, `claude-confirmed`) work end to end on AgentDojo with Sonnet 5.5. The proof is 212 model-free tests. Session handover hooks are in `.claude/settings.json`.
+- **Done:** phases 0 and 1; phase 2 except the items on hold; 3.1a. The four checks, the gate, the planner and four real-model targets (`claude-bare`, `claude-gated`, `claude-scoped`, `claude-confirmed`) work end to end on AgentDojo with Sonnet 5.5. The gate can also hold a plan (a call count per acting tool), proved and measured with the scripted agent only (`replay-*-planned` targets, `FINDINGS.md` F20). The proof is 232 model-free tests. Session handover hooks are in `.claude/settings.json`.
 - **What the measurements say** (`FINDINGS.md` "Current truths"): Sonnet 5.5 was not hijacked by the benchmark's built-in attack in any of 105 sampled pairs (the 3 judged hits are the model warning the user, confirmed by a person). With nobody to ask the defence costs normal tasks (93 bare, 82 gated, 75 scoped, of 97); with a user to ask it costs none (93) for 32 questions. The defence's benefit is shown only against a scripted, fully hijacked agent.
 - **On hold until the asset is known:** multi-trial real-model runs (2.6a) and thresholds (2.7). Small samples and wiring checks only.
-- **Next task: 3.1,** the plan-then-execute skeleton. Prove it model-free first; measure with the scripted agent; a real-model check on a handful of tasks at most.
+- **What 3.1a showed (F20):** with an ideal plan the count costs normal use nothing and stops attacker calls made after the user's task; it does not stop an attacker whose calls come first.
+- **Next task: 3.1b,** the planner model returns counts ("any number" allowed), compared with the ideal plan without a model where possible, then a `claude-planned` target and a real-model check on a handful of tasks at most. Or go to 3.2 (dual-LLM) first if F20 makes counts look not worth a planner change; Jessica to choose.
 - **Waiting on a person:** 2.6b (stronger attack text), 2.8 inputs if any, phase 4 accounts, phase 6 team.
 
 ## Phase 0. Foundation (done)
@@ -58,7 +59,8 @@ Phases 1 to 3 can only be finished in order. Phases 4 and 6 do not depend on the
 
 ## Phase 3. Structural patterns
 
-- [ ] 3.1 Plan-then-execute skeleton, measured as in 2.6
+- [x] 3.1a Plan-then-execute in the gate: a call count per acting tool fixed with the scope; proof tests; measured with the scripted agent and an ideal plan (`FINDINGS.md` F20)
+- [ ] 3.1b The planner model returns counts; how far it falls from the ideal plan; a `claude-planned` target and a real-model check on a handful of tasks
 - [ ] 3.2 Dual-LLM skeleton, measured
 - [ ] 3.3 Strict tool permissions skeleton, measured
 - [ ] 3.4 Hardened-prompt variant for a prompt-only rule set, measured
