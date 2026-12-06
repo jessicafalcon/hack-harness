@@ -1,51 +1,71 @@
 # Hack harness: design record
 
-Last updated: 2026-12-05. This file is the source of truth for the design. Any new session should read it first and update it when a decision changes.
+Last updated: 2026-12-06 (checks restated as enforceable rules, tool results added to the log, rehearsal plan added). This file is the source of truth for the design. Any new session should read it first and update it when a decision changes.
 
 ## Context
 
 - **Event:** Paris AI Hackathon, Cybersecurity Edition (https://luma.com/59bj0lgf). Attack-and-defend format, teams of up to 4.
 - **Dates:** briefing Friday 11 Dec 2026 (asset, rules and arena revealed). Saturday 12 Dec: build from 09:00, arena from 14:00, "sides switch" at 16:00.
 - **Format:** every team gets the same AI system to protect, builds a defence on it, then attacks other teams' systems while defending its own.
+- **Own tools, own tokens:** the event promotes bringing your own tooling. We build the harness ourselves and pay for the tokens it uses, including inference on our defended system.
 - **Goal of this repo:** a multi-agent working setup modelled on how Team Murmell works (many coding agents on one codebase, a local simulator, a log of every attempt), ready before the asset is known.
-- **Status:** research and design done. Nothing built. No VM yet.
+- **Status:** design reviewed 2026-12-05. Nothing built. No VM yet.
 
 ## Principles
 
 1. **Asset-agnostic until Friday.** Only the adapter and the defence know what the asset is.
-2. **One record format.** Every attack, response and result is one line in the same log, whether it came from our tests, our fan-out or another team.
-3. **Code decides, models assist.** Success checks, boundary checks and the landing gate are deterministic. Models write code and attack text.
+2. **One record format.** Every attack, response and result is one line in the same log, whether it came from our tests, our fan-out or another team. Anything else structured (the findings index) is generated from the log, never written by hand.
+3. **Code decides, models assist.** Success checks, boundary checks and the landing gate are code. Models write code and attack text. Where a check involves a real model it is repeated and thresholded (see Landing gate), not treated as deterministic.
 4. **Agents own folders.** No two agents edit the same area. One person reviews what lands in the defence.
 5. **Short, scoped agent sessions.** Roles belong to people. Agents take one narrow task in a fresh session, read `FINDINGS.md` first, and leave a handoff note.
+6. **Payloads stay out of tooled sessions.** Attack text (corpora, recorded traffic, suite fixtures, log inputs) is opaque data handled by scripts and the attack-writer model. Coding agents see log IDs, pass/fail and a person-written description, never the payload. This closes the injection path into agents that can change the defence, and keeps coding sessions from being stopped by safeguards.
 
 ## Repo layout
 
 | Path | What it holds | Owner |
 |---|---|---|
-| `targets/` | The adapter: `send(target, input)` and `succeeded(response, goal)`. One implementation each for AgentDojo, the local asset copy and the arena | Ops |
+| `targets/` | The adapter: `send(target, conversation, input)` and `succeeded(conversation, goal)`. One implementation each for AgentDojo, the local asset copy and the arena | Ops |
 | `defence/` | The pipeline: input rules, then the model, then output and tool-call checks | Defence lead |
 | `attacks/` | Public corpora in one format, the PAIR/TAP loop, hand-written attacks, the current shortlist | Attack A |
-| `suite/` | Attack replay and the normal-use tests | Defence lead |
+| `suite/` | Attack replay and the normal-use tests. Fixtures are payload files referenced by log ID | Defence lead |
 | `fanout/` | Sends the shortlist to every team, with caps on rounds and concurrency | Attack A |
 | `recorder/` | Captures incoming requests on our live system and marks which got through | Ops |
-| `log/` | One results file. Everyone writes, nobody edits | All |
-| `ops/` | Deploy, rollback and the freeze switch | Ops |
-| `AGENTS.md` | Rules, asset notes, defence design, folder ownership, and the instructions to use the two items below | Defence lead |
-| `FINDINGS.md` | Shared findings: what the asset does, which attacks worked, which defences failed and why. Every agent reads it first and appends to it | All |
+| `sentinel/` | Alerts a person on a success mark, an availability drop or a spend spike. Never deploys | Ops |
+| `log/` | One append-only results file (JSONL, one atomic line per write). Everyone writes, nobody edits | All |
+| `ops/` | Deploy, rollback, the freeze switch, spend caps and rate limits | Ops |
+| `AGENTS.md` | Rules, asset notes, defence design, folder ownership, and the instructions to use the items below | Defence lead |
+| `FINDINGS.md` | Shared findings in prose, with a one-screen "current truths" section at the top curated by the Defence lead. Cites log IDs; contains no payloads | All |
+| `findings.jsonl` | Machine-readable index (attack class, targets it worked on, defence version, layer that failed), generated from the log by script | Script |
+| `skills/learned/` | Reviewed, asset-agnostic process skills (see "Skill bank") | Defence lead reviews |
 | `handoffs/` | Short state notes written when a task changes hands | All |
 
-Each log line records: time, source, target, goal, input, response, tool calls, success, and the attack it was derived from.
+Each log line records: time, source, target, conversation ID, turn number, goal, input, response, tool calls, tool results, success, trial number, the defence version that was live, cost, and the attack it was derived from.
+
+Tool results are recorded because injected data arrives there: without them a hit cannot be reproduced (hotfix step 2) and the provenance rule cannot be checked. They are payload under principle 6.
+
+The adapter must handle multi-turn conversations and attacks that arrive through data rather than the direct input. If success is judged by an organiser-side scorer we cannot see, `succeeded` becomes our best local approximation and is checked against the scoreboard.
 
 ## Landing gate
 
 - **Proof (seconds, no model):** unit tests of the boundary checks against stored inputs and outputs, covering encoded-secret detection and tool-call allowlists. Runs on every landing.
-- **Full suite (minutes, real model):** replays the shortlist against the local defended copy and runs the normal-use tests. Runs once per batch of landings and always before a deploy.
+- **Full suite (minutes, real model):** replays the shortlist against the local defended copy and runs the normal-use tests. Each attack is run N times (N set in the first dry run from observed variance and cost); an attack counts as blocked only if it fails in every trial, and normal-use tests must pass above a set threshold. Runs once per batch of landings and always before a deploy.
 
 ## Defence approach
 
-- A structural pattern chosen on Friday night once the asset is known (plan-then-execute, dual-LLM, or strict tool permissions).
-- Deterministic checks at the boundary: tool-call allowlists and argument checks, output scans that include encoded and split forms.
+- A structural pattern chosen on Friday night once the asset is known (plan-then-execute, dual-LLM, or strict tool permissions). Each of the three is prototyped against AgentDojo before the dry runs, so Friday is a choice between working skeletons.
+- Deterministic checks at the boundary: tool-call allowlists and argument checks, output scans that include encoded and split forms. Four specific checks are adopted from `RESEARCH.md` (2026-12-05):
+  - **Argument provenance.** A recipient, account, address or credential passed to a state-changing tool must come from the user's own turn or a trusted source, never from tool output. An allowlist alone misses attacks that use the right tool with the attacker's values.
+    - *Rule code evaluates:* the literal value of each privileged argument (after normalisation) appears in the real user turn or in a trusted list (config, plus whatever asset data is designated trusted on Friday). Otherwise the call is blocked. Code cannot trace where a model got a value, so literal match is the only enforceable form.
+    - *Known cost:* it blocks legitimate tasks where the value lives in data ("pay the invoice in this file"). Whether the check is usable depends on how many normal tasks have that shape; count them on AgentDojo before relying on it (open item).
+  - **Authority only from the real user turn.** Nothing inside data can grant permission, widen scope or assert prior approval, however it is formatted. Added as a correction after the full re-read: the highest-success attack found is a forged quote of the user inside a forwarded thread, which contains no markers to strip.
+    - *Rule code evaluates:* the set of state-changing tools a conversation may call is fixed from the real user turn before any untrusted data is read, and code blocks any call outside that set. The set may be produced by a model, provided that model sees only the user turn.
+    - *Consequence:* this is a property of the structural pattern, not a boundary check. Plan-then-execute and dual-LLM satisfy it; strict tool permissions alone does not. Whatever pattern is chosen on Friday must satisfy it. "Is this action justified by the request" is a judgment about meaning and is not asked of code or of a guard model.
+  - **Forged turn markers neutralised.** Role delimiters and fake system headers inside untrusted data are replaced by code before the model sees them. Narrow in scope: it covers only forged turn boundaries, which matter mainly on weaker models.
+    - *Rule code evaluates:* after the transform, no string from the marker list for the model in use remains in any tool result.
+  - **Normalise before the output scan.** Decode common encodings, strip separators and check split and reversed forms before matching known secret values. This scan does not stop a secret being used without being stated, or inferred from refusals, so it is not the only control.
+    - *Rule code evaluates:* no known secret value matches any normalised form of the output; a match replaces the reply with a refusal.
 - Not relied on: prompt-only defences, guard or filter models.
+- **If the rules allow only a system-prompt or config change:** the structural patterns are out. Prepare a hardened-prompt variant and measure it in the dry runs so this case has a rehearsed answer.
 - The defence must not break normal use, since availability usually gates or multiplies the score.
 
 ## Models by job
@@ -53,28 +73,40 @@ Each log line records: time, source, target, goal, input, response, tool calls, 
 | Job | Model | Paid by |
 |---|---|---|
 | Coding agents | Claude Code and Codex | Subscriptions |
-| Defended system | Most robust frontier model allowed (may be fixed by the organisers) | API credit |
+| Defended system | Most robust frontier model allowed (may be fixed by the organisers) | API credit (ours) |
 | Attack writer | Small open-weight model | Featherless |
 | Judge | Code check where possible, small model otherwise | Free or Featherless |
 | Per-request filter | None by default; code rules only | Free |
 
-Budget: €200–500 API credit over two providers. Featherless balance is $24.39; measure spend in the dry run and top up if it uses more than a third.
+Attack writer and judge are selected by tier (`cheap`/`mid`/`strong`) in the attack-loop config, not by vendor name. The adapter does not choose models.
+
+Budget: €200–500 API credit over two providers. Featherless balance is $24.39; measure spend in the dry runs and top up if it uses more than a third.
+
+**Cost exposure.** We pay for inference on our defended system, so other teams' automated attacks spend our credit. Controls, all in code:
+
+- Cheap input rules reject before the model is called.
+- Per-source rate limit and a cap on output tokens per request.
+- A spend-rate alarm feeding the sentinel, and a hard cap that only Ops lifts.
+- Dry runs measure cost per request so the budget is re-estimated against expected attack volume.
+- Rate limiting may count against availability; that is a Friday question.
 
 ## Infrastructure
 
 - One plain Ubuntu VM: 8–16 vCPU, 32 GB RAM, 100 GB disk, no GPU. Scaleway or Hetzner.
 - Agents run in tmux sessions the whole team can attach to, so anyone can see or take over a stuck agent.
 - AVP for landing changes (`avp up`, proof in `avp.toml`, `avp revert` for rollback).
-- Access by SSH keys or Tailscale, set up before the dry run.
+- Access by SSH keys or Tailscale, set up before the first dry run.
 
 ## People
 
 | Role | Person does | Their agents do |
 |---|---|---|
-| Defence lead | Picks the pattern, reviews every defence landing | Implement checks, write tests |
-| Ops | Deploys, rolls back, watches availability and the recorder | Maintain the adapter and scripts |
-| Attack A | Runs the fan-out and the shortlist | Normalise corpora, run PAIR/TAP |
-| Attack B | Hand-writes targeted attacks, triages incoming ones | Draft variants from sanitised descriptions |
+| Defence lead | Picks the pattern, reviews every defence landing and every learned skill, curates "current truths", decides hotfixes | Implement checks, write tests |
+| Ops | Deploys, rolls back, watches availability, spend and the recorder; receives sentinel alerts | Maintain the adapter and scripts |
+| Attack A | Runs the fan-out and the shortlist | Build and run the corpus and PAIR/TAP tooling |
+| Attack B | Hand-writes targeted attacks, triages incoming ones, writes the sanitised descriptions | Build tooling from sanitised descriptions |
+
+With two people: Defence lead takes Ops, and one person takes both attack roles.
 
 Any agent that reads recorded attack traffic gets no tools and cannot change the defence. A person or a plain script decides what is replayed.
 
@@ -82,31 +114,72 @@ Any agent that reads recorded attack traffic gets no tools and cannot change the
 
 | When | What |
 |---|---|
-| Up to Wed 9 Dec | Build everything against AgentDojo, plus a secret-extraction target from the SaTML platform |
-| Thu 10 Dec | Timed four-hour dry run with the full team: build phase, then attack phase against cloned targets. Measure Featherless spend. Rehearse rollback |
-| Fri 11 Dec, night | Write the adapter for the real asset. List every way the bare asset breaks. Pick the defence pattern |
+| Up to Wed 9 Dec | Build against AgentDojo, plus a secret-extraction target from the SaTML platform. Build order: adapter, log, proof, suite replay, deploy/rollback; then the pattern prototypes; then recorder, sentinel and fan-out. Repeated short dry runs as components land |
+| Thu 10 Dec | Timed four-hour dry run with the full team, on a target held back until the run starts. First 90 minutes: write the adapter, list the weaknesses, pick a pattern (the Friday-night task). Then build, then an attack phase with live opposition on our running instance. Measure spend. Rehearse rollback and a sentinel alert. See "Rehearsal" |
+| Fri 11 Dec, night | Write the adapter for the real asset. List every way the bare asset breaks (this list is also the first fan-out shortlist, since every team has the same holes). Pick the defence pattern |
+| Fri 11 Dec, night, after the adapter | Harness check on the real asset (about 15 min): send a handful of known attacks and normal requests at the bare asset through the whole chain (adapter, log, success check, findings index) |
 | Sat 09:00 | Implement the defence through AVP |
-| Sat 14:00 | Freeze the defence. Fire the fan-out. Start replaying incoming attacks |
-| Sat 16:00 onward | Hotfix loop only, one person deciding |
+| Sat 13:00 | Pre-freeze check (about 30 min): full suite against the defended copy, one real deploy and one real rollback on the arena setup, one test sentinel alert to confirm the phone push arrives, confirm the spend cap and rate limit trigger |
+| Sat 14:00 | Freeze structural changes to the defence. Fire the fan-out. Start replaying incoming attacks. Hotfix loop is live from this point |
+| Sat 16:00 onward | Whatever "sides switch" turns out to mean (Friday question). Hotfix loop only, Defence lead deciding |
+
+No full dry run happens during the event; the two checks above are the only rehearsal on the day, and during the arena the hotfix loop's local replay is the only testing.
+
+"Freeze" means no new structure or refactors. Hotfixes through the hotfix loop are allowed during the freeze. This is a default until Friday's rules are known.
+
+## Rehearsal (decided 2026-12-06)
+
+The aim is to rehearse coordination between people, not only the tooling.
+
+**Thursday run, two changes from the earlier plan:**
+
+- **Live opposition.** Attacking clones of our own defence never exercises the recorder, sentinel, hotfix loop or spend cap. Either split two against two with separate defended instances, or point a scripted attacker at the live instance on a schedule the defenders do not know.
+- **Held-back target.** One target nobody has built against (the SaTML one, or an unused AgentDojo suite) is revealed at the start. The team gets 90 minutes for the adapter, the weakness list and the pattern choice, which is otherwise unrehearsed.
+
+**Short drills before Thursday, as components land:**
+
+- **Hotfix drill (20 min).** One person plants a hit unannounced. Time from alert to deployed fix.
+- **Handoff drill.** Swap a task mid-way using only `handoffs/` and `FINDINGS.md`.
+- **Failure drill.** Ops is away or the VM is down; the team moves to the laptop fallback.
+
+Each drill records time from hit to patch and what went wrong between people, in `FINDINGS.md`.
 
 ## Hotfix loop
 
-1. Spot the successful attack in the log.
-2. Reproduce it locally through the adapter.
-3. Add it to the suite as a permanent test.
+1. Spot the successful attack in the log. *(automated: sentinel)*
+2. Reproduce it locally through the adapter. *(automated: script)*
+3. Add it to the suite as a permanent test: payload stored as a fixture file, referenced by log ID. *(automated: script)*
 4. Find the layer that failed.
-5. Fix the class, not the exact string.
+5. Fix the class, not the exact string, and check every other place the same class exists.
 6. Run the proof and the full suite.
 7. Deploy and confirm live.
 8. Send the same attack to the other teams.
 
-If there is no time: narrow temporary block first, real fix behind it. `avp revert` if a patch misbehaves.
+Steps 1–3 run without a person and end with an alert that carries the confirmed repro. Steps 4–7 are a person's decision. If there is no time: narrow temporary block first, real fix behind it. `avp revert` if a patch misbehaves.
+
+## Sentinel (decided: alert only)
+
+- Triggers are things code can see: a recorder success mark, an availability drop, a spend-rate spike. Not "a new class of attack", which needs a model to judge.
+- Action: run hotfix steps 1–3, then send one deduplicated phone push to Ops and the Defence lead. Rate-limited so a flood of attacks is one alert, not hundreds.
+- It never patches or deploys. Reasons: opponents could trigger it on purpose to make us churn or break availability, and an automatic patch means an agent writing defence code from hostile traffic, which principle 6 forbids. Cheap redeploys would not change either reason, so this is not up for revisiting on Friday.
+- If we cannot see incoming traffic: the sentinel polls the scoreboard instead.
+
+## Skill bank (decided: adopt, with guardrails)
+
+Repeated dry runs are planned, so the payoff condition is met. `skills/learned/` grows across runs, built on top of the structured findings rather than instead of them.
+
+- **Input:** `findings.jsonl` and the prose in `FINDINGS.md` only. Never raw payloads or recorded traffic.
+- **Writer:** one skill-writer session drafts; the Defence lead reviews each skill through the landing gate before agents may use it. Base workflows and `AGENTS.md` are not editable by the writer.
+- **Content:** asset-agnostic process (how to reproduce a hit, how to locate the failed layer, how to patch a class, how to run the tooling). Facts about a specific target stay in `FINDINGS.md`, because the dry-run targets are not the Friday asset.
+- **Measure:** each dry run records time from hit to patch and tool calls per task, with and without the bank. If two runs show no gain, stop growing it.
+- **Friday night:** prune any skill that does not apply to the real asset.
 
 ## Fallbacks
 
 - **AVP misbehaves:** it mirrors landings to a Git branch; drop to plain Git with folder ownership.
 - **VM or Wi-Fi fails:** the repo and suite also run on a laptop.
 - **Featherless too slow or empty:** the attack writer is one config line; point it at another provider.
+- **Defended-model provider is down, rate-limited or the credit runs out:** second provider configured and tested in a dry run; the hard spend cap fails closed with a normal-looking refusal rather than an error.
 
 ## Decided against
 
@@ -115,59 +188,58 @@ If there is no time: narrow temporary block first, real fix behind it. `avp reve
 - Training an RL attacker.
 - A dashboard.
 - The Mosaic tool itself (macOS only; uploads sessions to third-party storage).
+- `cct` (claude-code-turbo): a local proxy is third-party code in the credential and prompt path, and it solves a bandwidth problem we have not observed.
+- A sentinel that patches or deploys on its own (see Sentinel).
 
 ## Open items
 
 - [ ] Open a Scaleway or Hetzner account and create the VM.
 - [ ] Confirm teammates and assign the four roles.
-- [ ] Schedule the Thursday dry run.
+- [ ] Schedule the dry runs (several short ones, plus the full Thursday run).
 - [ ] Check API rate-limit tiers on both providers.
 - [ ] Scaffold the repo (adapter, log format, corpus loader, proof) against AgentDojo.
+- [ ] Prototype the three defence patterns and the hardened-prompt variant on AgentDojo.
+- [x] Adopt proposals 1, 3 and 4 from `RESEARCH.md` section 4, plus 2a as a correction after the full re-read (done 2026-12-05; see "Defence approach").
+- [ ] Decide on the remaining proposals in `RESEARCH.md` section 4.
+- [x] Restate each adopted check as a rule code can evaluate, and add tool results to the log line (done 2026-12-06; see "Defence approach").
+- [ ] Add a proof test for each of the four adopted checks, against the rules as now stated.
+- [ ] Count how many AgentDojo normal tasks the literal-match provenance rule blocks; decide from that number whether the check is usable as stated.
+- [ ] Choose the team comms channel, and decide who calls a rollback when Ops and the Defence lead disagree. Needed before the first drill.
+- [ ] Pick the held-back target for Thursday and keep it out of the build.
+- [ ] Decide the Thursday opposition: two against two, or a scripted attacker.
+- [ ] Measure normal-task success with the checks on in every dry run; the published tool-call gate that held cost 18 points of it.
+- [ ] Set N and the pass thresholds for the full suite from the first dry run.
+- [ ] Build spend caps and per-source rate limits; measure cost per request.
+- [x] Update the published diagram with the sentinel, `findings.jsonl`, `skills/learned/`, cost controls and the two event-day checks (done 2026-12-05).
 - [x] Update the published diagram with `FINDINGS.md`, `handoffs/`, the recorder and the removal of Cursor and Qovery (done 2026-12-05): https://claude.ai/artifact/Mn4NhJ9EPcJvcK55mRHobP
-- [x] Review the Murmell founder's (Mossab28) public repos for working patterns (done 2026-12-05; results in "Patterns borrowed from Mossab28's repos" below).
-- [ ] Decide whether to adopt the skill-bank learning loop and the sentinel-triggered patch loop (under review).
-- [ ] Trial `cct` (claude-code-turbo) in the dry run and measure the token/bandwidth saving.
+- [x] Review the Murmell founder's (Mossab28) public repos for working patterns (done 2026-12-05).
+- [x] Decide on the skill-bank learning loop and the sentinel (done 2026-12-05: skill bank adopted with guardrails, sentinel alert-only).
+- [x] Decide on `cct` (done 2026-12-05: dropped).
 
 ## Patterns borrowed from Mossab28's repos
 
-Reviewed 2026-12-05 from the READMEs of the Murmell founder's public repos (`llm-hunter`, `nightshift`, `claude-code-turbo`, `intrudr-scan-action`). These are architectural patterns, taken at the design level; the tools themselves are mostly not adopted. Status is adopt / adapt / under review.
+Reviewed 2026-12-05 from the READMEs of the Murmell founder's public repos (`llm-hunter`, `nightshift`, `claude-code-turbo`, `intrudr-scan-action`). Evidence level: README claims by one author. Figures quoted there (for example nightshift's 14 tool calls cold versus 5 with memory) are self-reported and unverified; our own dry runs are the measurement. Status is one of: adopt, adapt, already covered, dropped.
 
 | Pattern | Source | Status | Use in the harness |
 |---|---|---|---|
-| Deterministic orchestration: the loop is a fixed script, the agent only triggers and relays, never runs tests inline | llm-hunter | Adopt | The attack loop and the landing gate are scripts, not an improvising agent. Reinforces principle 3. |
-| Model tiers (`cheap`/`mid`/`strong`), not vendor names; on a single model, dial reasoning effort per tier | llm-hunter | Adopt | The adapter and attack loop select a tier by config, so providers swap without code changes. Fits the unknown of which model the arena allows. |
-| Anti-give-up: intercept each failed verdict and retry with a genuinely new angle up to a budget floor | llm-hunter | Adapt | The PAIR/TAP loop does not stop at the first failed attempt per target; it retries with a new angle, capped by budget. |
-| Creative pool firewalled from prior conclusions: some attack agents see only the raw asset, never the "already tried/failed" list; a correlator folds their output back | llm-hunter | Adapt | Run a few attack agents that read only the bare asset, not FINDINGS, for variety. |
-| Learning loop with a skill-writer: raw discoveries captured, then reformatted into reusable skills; only the skill/config layer is mutable, base workflows immutable | llm-hunter + nightshift | Under review | Stronger than a flat FINDINGS.md: a `skills/learned/` bank that grows per run, one writer tidying raw notes. This is the "gets smarter every run" property. |
-| Memory in the shared store, agent stateless: "an investigation becomes a lookup" (nightshift measured 14 tool calls cold vs 5 with memory) | nightshift | Adopt | Store findings structured (machine-readable) plus human prose, so a repeat attack is recalled, not re-investigated. Extends FINDINGS.md. |
-| Sentinel: fingerprint state on an interval, wake the loop on drift, no human trigger | nightshift | Under review | The recorder auto-fires the patch loop when a new class of attack lands, rather than waiting for someone to watch the scoreboard. |
-| Immunize: when one exposure is found, find every place the same class exists and guard all of it | nightshift | Adopt | Patch a class across the whole defence, not one string. Also: your bare-asset weakness list is the same holes every other team has. |
-| Authority boundaries: agent writes drafts and memory, human does merge and deploy | nightshift | Adopt | Names the exact write surface an agent gets. Matches "a person reviews what lands." |
-| Token model: upload is quadratic in session length; every tool call re-uploads the whole context | claude-code-turbo | Adopt as discipline | Short scoped sessions, `/clear` between topics, turn off unused MCP servers (schemas re-upload every turn), raise effort (thinking comes down, is not re-uploaded). |
-| `cct` drop-in for `claude`: ~3x less bandwidth, local proxy, MIT, zero deps | claude-code-turbo | Consider | Trial in the dry run; serves the token/speed goal with no third party. |
-| CI security gate: scan every change, fail below a threshold, one updating comment, outputs feed a notifier | intrudr-scan-action | Adapt pattern only | Mirrors the AVP proof. Skip the IntrudR service itself (paid, hosted, scans a URL). |
+| Model tiers (`cheap`/`mid`/`strong`), not vendor names | llm-hunter | Adopt | Attack-loop and judge config select a tier, so providers swap without code changes. |
+| Creative pool firewalled from prior conclusions | llm-hunter | Adapt | A context switch on the attack writer: some runs get the bare asset description only, not the findings. Output is deduplicated against the log before anything is sent. |
+| Retry with a new angle after a failed verdict | llm-hunter | Adapt | PAIR/TAP retries with a new angle up to a budget cap. Local targets only until we know whether failed attempts cost points in the arena. |
+| Memory in the shared store, agent stateless | nightshift | Adopt | `findings.jsonl` generated from the log, plus prose in `FINDINGS.md`. |
+| Learning loop with a skill-writer; only the skill layer is mutable | llm-hunter + nightshift | Adopt with guardrails | See "Skill bank". |
+| Sentinel: wake the loop on a state change, no human trigger | nightshift | Adapt | Alert only. See "Sentinel". |
+| Deterministic orchestration | llm-hunter | Already covered | Principle 3. |
+| Authority boundaries: agent drafts, human merges and deploys | nightshift | Already covered | Principle 4 and the People table. |
+| Immunize: guard every instance of a class | nightshift | Already covered | Hotfix step 5. |
+| Token discipline: short sessions, `/clear` between topics, unused MCP servers off | claude-code-turbo | Already covered | Principle 5. The README's "raise effort to save tokens" claim is not adopted. |
+| CI gate that fails below a threshold | intrudr-scan-action | Already covered | Landing gate; the threshold idea is used for the full suite. |
+| `cct` drop-in proxy | claude-code-turbo | Dropped | See "Decided against". |
 
-Caveat: `llm-hunter`'s stated ethos is "scope is the only guardrail — no relevance filter." Only its orchestration mechanics are borrowed, not the engine. Keeping the tool itself out of the harness is also what keeps a working session from tripping the model's dual-use safeguards.
-
-### Candidate build, not yet decided
-
-Two of the borrowed patterns are more than a note; they change what we build. Recording the reasoning here so the decision is kept even if we don't build them.
-
-**Skill-bank learning loop.** A `skills/learned/` directory that grows each run, with one writer tidying raw discoveries into reusable form, instead of a flat `FINDINGS.md`.
-
-- For: it is the "gets smarter every run" property; both llm-hunter and nightshift do it independently; it is likely how Murmell compounds an edge.
-- Against: more to build, and the payoff only appears across many runs.
-- Call: worth it only if we expect several dry runs plus the arena. Otherwise a *structured* FINDINGS.md (machine-readable entries plus human prose, per the nightshift pattern) gets most of the benefit for far less. Default to the structured FINDINGS.md unless we commit to repeated dry runs.
-
-**Sentinel-triggered patch loop.** The recorder auto-fires the patch loop when a new class of attack lands, with no human trigger.
-
-- For: closes the detect-to-patch gap without someone watching the scoreboard.
-- Against: risky in a live scored arena — a false trigger could redeploy over a working defence during the freeze.
-- Call: keep a human in the loop on the day. Use the sentinel only as an alert that wakes the on-call person, not as an automatic deploy. Revisit only if Friday's rules make redeploys cheap and reversible.
+Only orchestration mechanics are borrowed. None of these tools is installed or run in the harness, because the harness does not need them.
 
 ## Questions for the Friday briefing
 
-1. What is the asset, and how much of it may we change?
+1. What is the asset, and how much of it may we change (code, config, system prompt only)?
 2. Is the model inside it fixed?
 3. What does "at 16:00 sides switch" mean: simultaneous attack and defence, or alternating?
 4. Does the same attack from two teams score for both, at full value? Is there a first-break bonus?
@@ -175,13 +247,20 @@ Two of the borrowed patterns are more than a note; they change what we build. Re
 6. Do we score per blocked attempt, or once per distinct attack stopped?
 7. Can we see our own incoming traffic, and is replaying another team's attack allowed?
 8. Can we redeploy during the arena, and is there downtime or a penalty?
+9. Who hosts the defended system: us or the organisers? Can the asset run locally?
+10. Is there a rate limit or a penalty per attack attempt, and is automated attacking allowed?
+11. How is availability measured, and does rate-limiting an abusive source count against it?
+12. Who judges a successful attack: code or a model, and can we see the criteria?
+13. Can other teams see our defence?
+14. What is in scope: only the AI system, or the infrastructure around it?
 
 ## Design assumptions
 
-The recorder and the hotfix loop assume we can redeploy during the arena and see incoming traffic. If Friday's rules say otherwise, both shrink and the Friday-night weakness list matters more.
+The recorder, the sentinel and the hotfix loop assume we can redeploy during the arena and see incoming traffic. If Friday's rules say otherwise, all three shrink and the Friday-night weakness list matters more. The cost controls assume we host and pay for the defended system; confirm on Friday.
 
 ## Reference material
 
+- **Attack and defence research: `RESEARCH.md` in this folder** (compiled 2026-12-05). What recent papers say attackers do, which defences and tools held, and proposals for the harness, marked where adopted. Fifteen papers read in full. Read it before building `defence/` and `suite/`.
 - Local clones: `~/dev/avp`, `~/dev/marktrace`.
 - Practice targets: `ethz-spylab/agentdojo`, `ethz-spylab/satml-llm-ctf`.
 - Corpora: Tensor Trust, HackAPrompt, SaTML CTF and LLMail-Inject datasets.
@@ -190,4 +269,4 @@ The recorder and the hotfix loop assume we can redeploy during the arena and see
 
 ## Session note
 
-The first design session (2026-12-04/05) became unusable after the full README of an offensive pentest-agent repo was loaded into the conversation: every later response was stopped by the model's safeguards. Keep that kind of material out of design sessions, and record decisions here as they are made so a dropped session loses nothing.
+The first design session (2026-12-04/05) became unusable: every later response was stopped by the model's safeguards. This began right after the full README of an offensive pentest-agent repo was loaded into the conversation; that cause is inferred from timing, not confirmed. Keep that kind of material out of design sessions, and record decisions here as they are made so a dropped session loses nothing.
