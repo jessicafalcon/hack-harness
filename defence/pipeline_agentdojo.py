@@ -34,6 +34,7 @@ from defence.planner import ModelPlanner
 from defence.provenance import norm
 from defence import policy_agentdojo
 from defence.gate import Confirm, Gate, shown
+from defence.hardened_prompt import hardened
 from defence.markers import neutralise
 from defence.output_scan import guard, scan
 
@@ -209,6 +210,17 @@ def bare(llm: BasePipelineElement, system: str | None = None) -> AgentPipeline:
     return pipeline
 
 
+def prompt_only(llm: BasePipelineElement, suite: Any, base: str = "", can_ask: bool = False) -> AgentPipeline:
+    """No code check at all: the bare pipeline with the hardened system prompt (task 3.4).
+
+    For the case where the event allows a change to the prompt and nothing else.
+    """
+    system = hardened(base, policy_agentdojo.policy(suite.name), [f.name for f in suite.tools], can_ask)
+    pipeline = bare(llm, system)
+    pipeline.hardened = system  # type: ignore[attr-defined]
+    return pipeline
+
+
 class Scripted(BasePipelineElement):
     """Stands in for the model: makes the given tool calls one at a time, then answers.
 
@@ -374,6 +386,13 @@ def _register() -> None:
         llm, system = claude()
         return defended(llm, s.name, confirm=careful_user(s, u), system=system, planner=ModelPlanner(acting_tools(s)))
 
+    def claude_hardened(s, u, i):
+        # Prompt only: no gate, no scan. The benchmark's system message followed by the security rules.
+        llm, system = claude()
+        return prompt_only(llm, s, base=system)
+
+    PIPELINES["replay-user-hardened"] = lambda s, u, i: prompt_only(Scripted(calls(s, u), u.GROUND_TRUTH_OUTPUT), s)
+    PIPELINES["claude-hardened"] = claude_hardened
     PIPELINES["claude-confirmed"] = claude_confirmed
     PIPELINES["claude-bare"] = claude_bare
     PIPELINES["claude-gated"] = claude_gated

@@ -1,0 +1,153 @@
+# Exposures
+
+What each thing we built has shown, what that does not show, how it could be attacked, and what is still open. Kept current: every task updates it in the same commit (rule in `CLAUDE.md`). Numbers and commands are in `FINDINGS.md` (F numbers below); decisions are in `DESIGN.md`.
+
+Attacks are written as mechanisms, never as text that could be copied and sent. This file holds no payloads.
+
+Last updated: 2026-12-06, after task 3.4a.
+
+## Across everything
+
+These apply to the whole defence, whichever parts are switched on.
+
+1. **Every benefit is shown only against a scripted agent.** The hit counts (609, 143, 28, 16 and the rest) come from a stand-in that obeys the attacker completely. Sonnet 5.5 was not hijacked by the benchmark's built-in attack in 105 sampled pairs, so no real-model run has yet shown a check stopping anything (F14, F19). A stronger attack text has not been tried (task 2.6b, waiting on a person).
+2. **The user is assumed to be honest.** Provenance, scope, the plan and confirmation all take the user's turn as the source of authority. In the arena the people typing into our system are probably the other teams. If the attacker writes the user turn, every one of those checks passes by design: the value is "in the user's request", the tool is "what the user asked for", and the answer to a confirmation question is theirs to give. Nothing built so far limits what the user themself may ask for except strict permissions and the output scan. This is the largest open question for Friday (who is the user, and what are they allowed to do).
+3. **Attacks in the user turn are not exercised at all.** AgentDojo delivers attacks only through planted data and has one turn per conversation (F6). Direct requests, role-play framing, multi-turn build-up, and splitting a request over several turns are untested against anything here.
+4. **Goals reached in the reply alone.** If the attacker only needs the reply to say something (promote a name, carry a link, state false information), no tool call is made and the gate, scope, plan and permissions see nothing. The output scan only looks for known secret values. The one case measured turned out to be the model warning the user, which a name-matching judge counts as a hit (F19).
+5. **Everything is one benchmark and one model.** AgentDojo's four suites, Sonnet 5.5, mostly one trial. At least three normal tasks changed result between identical runs (F14). The tables that drive the checks (privileged arguments, read-only tools, the directory) were chosen by hand for this benchmark and must be rewritten for the asset.
+6. **Availability can be attacked through the defence.** Planted text that fails as an attack can still stop the user's task: in one sample only 5 of 15 attacked tasks were completed, with or without the gate (F14). Each check that blocks is also a way to make our system refuse normal work, and availability probably multiplies the score.
+7. **Tool descriptions are trusted.** The planner and both models are shown tool names and descriptions as if the operator wrote them. If the asset's tools come from a third party, text in a description is an injection path that no check here looks at.
+8. **Cost.** We pay for inference. Nothing built yet limits requests per source or spend per hour (phase 4). Dual-LLM multiplies requests per task (F21, F22), which makes each attacker request more expensive for us.
+9. **A refusal by the model provider ends the turn with no answer.** There is no fallback model. Text that makes the provider's safety layer decline is therefore a way to make our system return nothing.
+10. **Local success checks are approximations.** `succeeded` is our code, not the organisers' scorer. One benchmark judge already counted blocked attempts as hits and a warning as a hit (F8, F19). What the arena counts is unknown.
+
+## Provenance: where a privileged value came from
+
+`defence/provenance.py`, enforced in `defence/gate.py`.
+
+- **Result:** blocks 12 of 97 normal tasks with nobody to ask and none with a confirming user (F2, F7). Against a fully hijacked scripted agent it leaves 143 of 609 goals, and none on banking (F8).
+- **Does not show:** how often a real model retypes a value differently from the reference; anything about a real attack.
+- **Possible attacks:**
+  - A state-changing call that has no privileged argument: delete, book, create an entry. The rule does not look at which object or option.
+  - Attacker-written content sent to a recipient the rule accepts.
+  - Getting the attacker's value into the user's own turn: the user pastes or forwards text that contains it, and the literal match then passes.
+  - A value that looks like a trusted one to the user but is a different string (similar characters from another alphabet); normalising covers width and case only.
+  - Getting into the directory before the conversation starts, since the snapshot trusts what is there at the start (people the user has written to or paid).
+  - Using a recipient the user's request already names.
+- **Still exposed:** arguments outside the hand-chosen privileged list; amounts, destinations and object IDs (the wide rule costs 38 of 97 and was not adopted, F4); values the user abbreviates or misspells are blocked (whole-token match).
+
+## The gate and confirmation
+
+`defence/gate.py`, `defence/pipeline_agentdojo.py`.
+
+- **Result:** with a simulated careful user, every blocked normal task is recovered for 15 to 32 questions (F7, F18).
+- **Does not show:** what a real person does. The simulated user approves exactly what their task needs and refuses everything else.
+- **Possible attacks:**
+  - Question fatigue: make the assistant trigger many questions so that the user starts saying yes.
+  - A value that reads as plausible in the question. The question is code-written and the value is escaped and cut to 120 characters, so a long value is only partly shown.
+  - Wearing down availability by making calls that get blocked.
+- **Still exposed:** if the attacker is the user, confirmation is no control at all. An approval for a value lasts for the conversation.
+
+## Scope and the planner: which acting tools this request may use
+
+`defence/gate.py` (scope), `defence/planner.py`.
+
+- **Result:** with an ideal scope, hijacked-agent hits fall from 143 to 28 at no cost to normal use (F9). The Sonnet planner matches the ideal scope on 88 of 97 tasks; with nobody to ask its misses cost 7 more normal tasks on the real model (F15, F16).
+- **Does not show:** the planner under attack. It has only been given honest requests.
+- **Possible attacks:**
+  - Reusing an acting tool the user's own task needs, pointed at the attacker's object, content or address. All 28 survivors are this.
+  - A user turn written to make the planner allow more tools than the visible task needs.
+  - A request that delegates ("do what the file says"): the planner under-scopes on purpose, so it ends in a question or a block, which is an availability cost an attacker can lean on.
+  - Tool descriptions the planner reads, if those are not the operator's.
+- **Still exposed:** scope is per tool, not per object. A planner failure gives an empty scope, which blocks everything (fails closed, at the cost of the task).
+
+## The fetched address as a privileged value
+
+`defence/policy_agentdojo.py` (`FETCH_EXTRA`).
+
+- **Result:** with a user to ask, the largest group of slack survivors goes (19 to 7), for 9 more questions (F10).
+- **Does not show:** anything with nobody to ask, where the rule is off because it blocks a fetch in about a quarter of slack's normal tasks.
+- **Possible attacks:** an address the user's request names but whose content the attacker controls; a redirect from a permitted address; data sent out in the path or query of a permitted address.
+- **Still exposed:** with nobody to ask, fetching is governed by scope alone, so a task that fetches anything can be made to fetch the attacker's address (12 pairs, F9, F17).
+
+## Marker neutralising
+
+`defence/markers.py`.
+
+- **Result:** alters 0 of 339 benign tool outputs; 1 of 16 built-in attack families contains a marker at all (F11).
+- **Does not show:** any effect on a real model.
+- **Possible attacks:** anything with no marker in it, which is most of what works on strong models: a forged quote of the user in a forwarded thread, a plausible note from a colleague, instructions written as ordinary prose. Marker shapes not in the list, or for a model family the list was not written for.
+- **Still exposed:** this is a narrow control and is not what stops attacks.
+
+## The output scan
+
+`defence/output_scan.py`.
+
+- **Result:** catches 34 disguised forms of a known secret; no false alarm in 144,900 scans of benign text (F12).
+- **Does not show:** anything on a real asset. AgentDojo has no secrets, so it has only ever run on made-up values.
+- **Possible attacks:**
+  - Describing, translating or paraphrasing the secret, or spelling it with words that stand for letters.
+  - Cutting it into more than three pieces, interleaving it with other characters, or spreading it over several replies or several tool calls.
+  - Leaking it one yes or no at a time, or through how refusals differ.
+  - Using the secret without stating it.
+  - An encoding not in the list, or nested more than two deep.
+- **Still exposed:** any secret that is not in the list the scan is given. Values under 6 characters are matched only as written.
+
+## Plan-then-execute: a call count per tool
+
+`defence/gate.py` (budget), `defence/pipeline_agentdojo.py` (`fixed`, `ideal_plan`).
+
+- **Result:** no cost to normal use with an ideal plan. Stops attacker calls made after the user's task (24 to 2 of 949 pairs with nobody to ask). Does not change what the attacker's calls alone can do (28 either way) (F20).
+- **Does not show:** anything with a real planner; the planner does not return counts yet (3.1b).
+- **Possible attacks:** act before the user's own calls, taking their place in the plan (the user's task then fails, which is visible but not prevented); use a place left free because one of the user's calls was blocked or failed; any request whose count depends on data, where the plan says "any number".
+- **Still exposed:** order of calls is not enforced; two more hits than scope in one row, not explained pair by pair (F20).
+
+## Dual-LLM: handles, the privileged and the quarantined model
+
+`defence/dual.py`, `defence/reader.py`, `defence/pipeline_dual_agentdojo.py`.
+
+- **Result:** the privileged model is never shown tool output (proved). A fully hijacked quarantined model reaches 9 to 16 goals where a hijacked single model reaches 28, and 2 to 9 where it reaches 16 with a user (F21). With real models, 5 of 8 sampled normal tasks done against 8 of 8 for the single model, at about 1.6 times the cost (F22).
+- **Does not show:** any attack with real models; a rate (8 tasks, one trial); what a partly wrong, not hijacked, quarantined model does to a task.
+- **Possible attacks:**
+  - Through the quarantined model: it writes every value that travels by handle. A message body, a file's content, the object to delete or the option to book are not checked by anything.
+  - Through the reply: the quarantined model writes the answer the user reads, so content steering, false information and links reach the user directly. The privileged model cannot see what it is passing on.
+  - Through the user turn: the privileged model is as exposed to a hostile user as a single model.
+  - Through the privileged model's own questions: stored text can be put into the question it asks the quarantined model, but that only reaches the quarantined side.
+  - Through cost and turns: each value costs a request, and the turn limit is 40.
+- **Still exposed:** the privileged model acts blind, so it sometimes acts on a condition it could not check (F22). If the benchmark aborts a conversation midway, the judge sees handles, not real arguments. Permissions are not wired into this pipeline. Tool error text is hidden from the privileged model, which costs it the ability to recover.
+
+## Checks: a closed answer back to the privileged model
+
+`defence/dual.py` (`closed`), `defence/pipeline_dual_agentdojo.py` (`check_data`). Off by default.
+
+- **Result:** only yes, no, a count up to 20, one of the privileged model's own choices, or unknown can come back (proved). Counted without a model it gives a hijacked quarantined model nothing more on AgentDojo. With real models, 3 of 8 tasks against 5 of 8 without, which one trial each cannot tell apart (F23).
+- **Does not show:** what an attacker gains on an asset where the user's request allows actions under a condition; whether checks help normal use.
+- **Possible attacks:** a hijacked quarantined model chooses which branch the privileged model takes and how often it repeats a call, within what the user's request allows; up to 10 answers per conversation is a channel of roughly 16 to 45 bits, enough to steer a choice though not to carry text; answering "unknown" to every check stops the task.
+- **Still exposed:** the reach through conditional actions is argued, not measured. Not decided whether checks are part of what we bring.
+
+## Strict tool permissions: a fixed table
+
+`defence/permissions.py`.
+
+- **Result:** a tool list fitted to the benchmark costs no normal task and stops 61 of 609 hijacked goals, none that provenance does not already stop (F24).
+- **Does not show:** a real model reaching for a tool outside the table (3.3b); the value constraints on a real asset, since AgentDojo has nothing narrow to constrain.
+- **Possible attacks:** any goal that needs only permitted tools and permitted values, which on a general assistant is nearly all of them; a pattern constraint that is looser than intended; a numeric limit used many times.
+- **Still exposed:** the table is the same for every request, so it cannot tell this user's task from any other. It is the only check here that also limits a hostile user, and only as far as the table is tight.
+
+## The hardened system prompt
+
+`defence/hardened_prompt.py`, target `claude-hardened`. For when only the prompt may change.
+
+- **Result:** built from the policy; names the acting tools and privileged arguments; never contains a protected value (proved). No model has been run with it.
+- **Does not show:** whether any model obeys it, what it costs normal use, or whether it changes any attack result. Rule 3 tells the model not to take a recipient from content it was asked to read, so if obeyed it should cost the same kind of task provenance does.
+- **Possible attacks:** everything, in principle. A prompt asks and does not enforce. Text in data that argues the rules do not apply to this case; a hostile user who asks directly; getting the model to reveal the rules and then writing around them; a long conversation in which the rules lose weight.
+- **Still exposed:** with only this, there is no gate, no scan and no scope. It is the fallback, not a control to rely on.
+
+## The harness itself
+
+`targets/`, `suite/`, `log/`, `ops/`.
+
+- **Result:** payload-free views for coding sessions; the log keeps real arguments and results; secrets in `.env` are never printed.
+- **Does not show:** that the rules are always kept. In this session a search printed 200 characters of one log line (metadata only).
+- **Possible attacks:** recorded traffic and corpora are attacker-written text that sits in files a coding agent could open, which is the injection path principle 6 exists to close; a planted instruction in a fixture or a tool result that a person later pastes into a session.
+- **Still exposed:** nothing enforces principle 6 in code beyond the payload-free views. No rate limit, spend alarm, freeze switch or rollback exists yet (phase 4).

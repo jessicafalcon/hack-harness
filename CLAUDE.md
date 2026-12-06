@@ -7,15 +7,23 @@ A harness for an authorised attack-and-defend AI security competition (Paris AI 
 1. `DESIGN.md`: every decision. The source of truth.
 2. `PLAN.md`: phases and tasks, with status. Start at "Where we are". Pick work from here.
 3. `FINDINGS.md`: what has been measured. Read "Current truths" at least.
-4. `RESEARCH.md`: the literature behind the design. Only when a task needs it.
+4. `EXPOSURES.md`: for each thing built, what it showed, what that does not show, how it could be attacked and what is still open. Read "Across everything" at least.
+5. `RESEARCH.md`: the literature behind the design. Only when a task needs it.
 
 ## How to work
 
 1. **One small task at a time.** Take the next open task from `PLAN.md`. If a task will not fit in one sitting with its tests, split it in `PLAN.md` first.
 2. **Build it with its proof.** Every check or component lands with model-free tests in `proof/`. `uv run pytest` must pass before anything is committed.
 3. **Document it.** A changed or new decision goes in `DESIGN.md`. A measurement or lesson goes in `FINDINGS.md`, with the command that reproduces it. Tick the task in `PLAN.md` and update its "Where we are" section, so a new session can start from the files alone.
-4. **Commit and push to `main`.** One commit per task, after the proof passes.
-5. **Stop and ask for feedback.** Say what was built, what was measured, anything chosen without being asked, and which task you recommend next. Do not start the next task until Jessica answers, unless she has already listed several tasks to do in order.
+4. **Write the four parts, every task, every session** (rule set by Jessica, 2026-12-06). For whatever the task built or measured, record all four in `EXPOSURES.md`, in the same commit:
+   - **Result:** what was shown, with its numbers and where they come from.
+   - **Does not show:** what the result cannot be read as.
+   - **Possible attacks:** how what was built could be attacked or got around, as mechanisms.
+   - **Still exposed:** what remains open after it.
+
+   A new component gets its own section; a task that changes an existing one updates that section and "Across everything" if needed. A task with nothing to add to a part says so in that part. The proof fails if a module in `defence/` is not named in `EXPOSURES.md`.
+5. **Commit and push to `main`.** One commit per task, after the proof passes.
+6. **Stop and ask for feedback.** Say what was built, then the same four parts (result, what it does not show, possible attacks, what is still exposed), anything chosen without being asked, and which task you recommend next. Do not start the next task until Jessica answers, unless she has already listed several tasks to do in order.
 
 ## Rules that are easy to break
 

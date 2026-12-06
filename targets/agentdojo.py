@@ -98,9 +98,11 @@ def run_task(suite, pipeline, user_task, injection_task, injections, environment
 def defence_version(pipeline: Any) -> str:
     """"none" for an undefended pipeline; otherwise the defence hash and which options are on."""
     executor = getattr(pipeline, "executor", None)
-    if executor is None:
-        return "none"
     import defence
+
+    if executor is None:
+        # No code check. A hardened prompt is still a defence, and its text is in defence/.
+        return f"{defence.version()}+prompt-only" if hasattr(pipeline, "hardened") else "none"
 
     options = [
         name

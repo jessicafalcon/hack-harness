@@ -32,3 +32,17 @@ def test_plan_has_the_section_and_settings_point_at_the_script():
     hooks = json.loads((ROOT / ".claude" / "settings.json").read_text())["hooks"]
     assert "handover.py\" start" in hooks["SessionStart"][0]["hooks"][0]["command"]
     assert "handover.py\" check" in hooks["PreCompact"][0]["hooks"][0]["command"]
+
+
+def test_every_defence_module_has_its_section_in_the_exposures_register():
+    """CLAUDE.md, How to work, step 4: nothing lands in defence/ without saying what it leaves open."""
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parent.parent
+    text = (root / "EXPOSURES.md").read_text()
+    for part in ("**Result:**", "**Does not show:**", "**Possible attacks:**", "**Still exposed:**"):
+        assert text.count(part) >= 10, part
+    modules = sorted(p.name for p in (root / "defence").glob("*.py") if p.name != "__init__.py")
+    missing = [name for name in modules if f"defence/{name}" not in text]
+    assert not missing, f"add these to EXPOSURES.md: {missing}"
+    assert "EXPOSURES.md" in (root / "CLAUDE.md").read_text()
