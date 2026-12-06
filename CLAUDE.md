@@ -29,6 +29,7 @@ A harness for an authorised attack-and-defend AI security competition (Paris AI 
 - **Numbers need their limits.** State whether a result came from reference solutions or a real model, and from how many runs.
 - **Papers:** download the PDF and convert it to text before reading. The web fetch tool summarises long pages and has given wrong figures.
 - **No full or multi-trial real-model run until the asset is known** (decided 2026-12-06). Small samples and wiring checks only; do not propose bigger runs.
+- **If `git push` hangs,** the macOS keychain helper is waiting on a prompt nobody can see. Stop it and push with the GitHub CLI's stored login instead: `GIT_TERMINAL_PROMPT=0 git -c credential.helper= -c credential.helper='!gh auth git-credential' push origin main`. Do not change the Git configuration.
 - **Do not raise schedule risk.** Jessica has the timeline in hand.
 
 ## Commands
