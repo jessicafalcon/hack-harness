@@ -20,7 +20,12 @@ Phases 1 to 3 can only be finished in order. Phases 4 and 6 do not depend on the
 - **Not decided:** whether closed answers (`check_data`) are part of the dual-LLM pattern we bring on Friday (F23).
 - **On hold until the asset is known:** multi-trial real-model runs (2.6a), thresholds (2.7), long adaptive campaigns.
 - **Real-model spend in the phase 3 session:** $1.25.
-- **Next task: 4.4,** the per-source rate limit and the output-token cap. Code only, no account and no model needed. Brief:
+- **Next tasks (order set by Jessica 2026-12-06): finish the phase 3 leftovers before phase 4.** One at a time, each with its proof, its four parts in `EXPOSURES.md`, a commit, and a stop for feedback:
+  1. **3.7** Rule 2 of the hardened prompt (report planted instructions without repeating names) into the system message of the gated and dual targets. Proof test that every defended real-model target's system message carries it. Real-model check: the 3 reply-only cases on `claude-gated` with `suite/hardened_check.py --target claude-gated --skip-normal` (about $0.10). It changes those targets' prompts, so say that results after it are not comparable with F14 to F18 without a rerun.
+  2. **3.3b** Strict permissions with a real model: pass `permissions` through `dual()` as well (model-free, with a proof test), register `claude-permitted` (the gated target plus the table fitted to the benchmark), and run the 8 sampled normal tasks to see whether the model reaches for a tool the table refuses (about $0.15).
+  3. **3.1b** The planner model returns call counts ("any number" allowed): compare with the ideal plan as `suite/planner_count.py` does for scope (about $0.25, or free with saved answers if the request shape allows), register `claude-planned`, and check a handful of tasks.
+  Real-model spend needs a limit from Jessica; the three together are about $0.50.
+- **After those: 4.4,** the per-source rate limit and the output-token cap. Code only, no account and no model needed. Brief:
   - *What it is for:* we pay for inference on our defended system, so other teams' automated requests spend our credit (`DESIGN.md` "Cost exposure"; `EXPOSURES.md` item 8). A cheap rule that rejects before the model is called.
   - *Where it goes:* `ops/`, asset-agnostic, with its proof in `proof/`. It sits in front of the model call, so it must be usable by any adapter, not only AgentDojo's.
   - *Already decided:* code decides, no model; no automatic lock-out beyond the limit itself; counters per source feed the sentinel as an alert only (proposal 7); a refusal for cost reasons must look like a normal refusal, not an error (4.5 and the Fallbacks section).
@@ -30,8 +35,8 @@ Phases 1 to 3 can only be finished in order. Phases 4 and 6 do not depend on the
 - **Waiting on a person:** 2.6b (stronger attack text), 2.8 inputs if any, 3.6 (fixtures per technique), 4.1 (accounts and the VM), phase 6 (team).
 - **Open items carried over from the phase 3 session** (none blocks 4.4; pick up when its turn comes, and do not lose them):
   - *Decisions still Jessica's:* whether closed answers (`check_data`) are part of the dual-LLM pattern we bring (F23); which pattern to bring at all is a Friday-night choice (7.4).
-  - *Tasks open, low priority:* 3.1b (the planner returns call counts, about $0.25); 3.3b (strict permissions with a real model, target `claude-permitted` not yet registered, about $0.15); 3.7 (rule 2 of the hardened prompt into the gated and dual targets, with a check on the 3 reply-only cases, about $0.10).
-  - *Not wired:* strict permissions are not passed through the dual-LLM pipeline (`dual()` has no `permissions` argument).
+  - *Tasks open:* 3.7, 3.3b and 3.1b are now the next tasks, above.
+  - *Not wired:* strict permissions are not passed through the dual-LLM pipeline (`dual()` has no `permissions` argument); part of 3.3b above.
   - *Known gaps in what was built:* if the benchmark aborts a dual-LLM conversation midway, the judge sees handles, not real arguments; the secrets rule of the hardened prompt has never been in a prompt that was run; the user-turn half of research proposal 10 is held for Friday.
   - *Results not explained:* two more hits under the plan than under scope in the attack-first row on travel (F20); why the travel recommendation task failed in the checks run (F23); whether 3 of 8 against 5 of 8 is a real difference (needs repeated trials, on hold).
   - *New Friday questions:* 18 (who writes the user turn in the arena) and 19 (can sources be told apart) in `DESIGN.md`.
