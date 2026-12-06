@@ -337,3 +337,5 @@ def _register() -> None:
 
 
 _register()
+
+from defence import pipeline_dual_agentdojo  # noqa: E402, F401 - registers the dual-LLM targets

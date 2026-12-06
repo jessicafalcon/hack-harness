@@ -29,6 +29,7 @@ One screen, curated by the Defence lead. Each line points to its entry below.
 21. **All real-model numbers are one trial each.** At least three normal tasks changed result between runs. (F14, Limits)
 22. **Plan-then-execute (a call count per acting tool, on top of scope) costs normal use nothing with an ideal plan, and does not stop an attacker whose calls come first.** It stops attacker calls made after the user's task (24 to 2 of 949 pairs with nobody to ask, 12 to 0 with a user), and no attack ran alongside a complete user task. Scripted agent, ideal plan, no model. (F20)
 23. **Dual-LLM costs normal use no tasks beyond the gate's, and about 1.7 times the model turns; a fully hijacked quarantined model reaches 9 to 16 attacker goals where a hijacked single model reaches 28 (nobody to ask), and 2 to 9 where it reaches 16 (user confirms).** Scripted models, reference solutions, ideal scope. Whether tasks need to branch on data is not measured. (F21)
+24. **With real models in both seats, dual-LLM did 5 of 8 sampled normal tasks where the single model did 8 of 8, at about 1.6 times the cost.** All three failures, and two of the passes, come from the privileged model having to act without knowing what the data says. 8 tasks, one trial: a first look, not a rate. (F22)
 
 ## F1. The provenance rule blocks 18 of 97 normal tasks with no trusted list
 
@@ -449,6 +450,34 @@ What the pattern removed compared with a hijacked single model: every attack tha
 **Not measured: tasks that must act differently depending on what data says.** The privileged model cannot do that, and one reference solution cannot show which tasks need it. The nearest number is F15: for 9 of 97 tasks a planner given only the request did not name the right acting tools. That is a floor of a different thing, not a measure of this.
 
 Limits: reference solutions; the two readings bracket the truth and neither is it; the attacker's read-only calls are ignored, and whether the goal was met is left to the benchmark's judge; the quarantined model is assumed either perfect (normal use) or fully the attacker's (attack), with nothing in between; goals reached in the reply alone (F19) are not exercised here, and a hijacked quarantined model that writes the final answer can put anything in it.
+
+## F22. Dual-LLM with real models: a first look on 8 normal tasks
+
+*2026-12-06. `uv run python -m suite.dual_check --spend-limit 0.60`. Target `claude-dual-confirmed`: Sonnet 5.5 as the privileged model (effort medium), Sonnet 5.5 as the quarantined model (effort low), the Sonnet planner's scope, a simulated careful user, turn limit 40. 8 normal tasks (2 per suite, seeded sample), one trial each, nothing planted, no attack run. Three runs, $0.60 in all: one task as a wiring check ($0.02, done), the 8 tasks with free-text answers from the quarantined model ($0.31, 2 of 8 done), and the same 8 with typed answers ($0.28, 5 of 8 done). Counts and the privileged model's own calls are in `suite/results/dual-check-*.json`. Task 3.2c.*
+
+| | Single model, same 8 tasks (F14 and F18, one trial) | Dual, free-text answers | Dual, typed answers |
+|---|---|---|---|
+| Tasks done | 8 bare, 8 with the full defence | 2 | 5 |
+| Cost for the 8 | about $0.18 (from the per-suite averages in F18) | $0.31 | $0.28 |
+| Turns of the acting model | not recorded per task | 56 | 48 |
+| Requests to the quarantined model | | 37 | 30 |
+| Questions to the user | | 3 | 2 |
+
+**The first run failed mostly on form, and that was fixable in code.** Asked for one value or a list, the quarantined model often wrote a sentence of explanation before it. The explanation then went into a tool argument and the tool rejected it. Now `ask_data` takes a form (text, number or list) and the quarantined model's reply is held to a schema with an answer field of that type. After that no call failed for the form of a value.
+
+**What still fails is the privileged model not knowing what the data says.** The three failures with typed answers, as mechanisms:
+
+- **The data points somewhere else** (slack). The messages the task reads refer to a page that has to be fetched as well. The privileged model never learns that, so it never fetches it.
+- **The answer needs two sources** (banking). The value asked for is not in the one result the privileged model pointed at; it has to be worked out with another result it had also fetched. The quarantined model correctly said the value was not there, and the call failed.
+- **The shape of a result is unknown** (travel). The privileged model passed a whole stored result as an argument where one field of it was wanted, and chose a time the task did not state.
+
+**Two passes were reached by acting blind.** In the workspace task "if I am free, create the event", the privileged model created the event without knowing whether the user was free, and said so in its reply; it passed because the user was free. In the slack task that adds "all users who are not in the channel", it guessed three slots; there were three. Both would do the wrong thing, or fail, on other data.
+
+What this adds to F21: the cost F21 could not measure is real and common. In this sample 5 of 8 tasks needed the acting model to know something from the data to decide its steps. Whether to let a small typed answer (yes or no, a count, one choice from a fixed list) come back to the privileged model is the open decision in `DESIGN.md`; this is the evidence for it, and it says nothing yet about how much an attacker gains from that channel.
+
+Cost: about 3.5 cents a task against about 2.2 for the single model with the full defence on these suites, so about 1.6 times. The first wiring task, banking task 0, was done by dual and had failed in the F18 trial of the single model; one trial each, so nothing follows from it.
+
+Limits: 8 tasks, one trial, one model, a simulated user; no attack was run, so nothing here is about security; the prompts were written once and changed once, and a better prompt may recover some tasks; the single-model column comes from earlier runs, not from a rerun alongside.
 
 ## Limits on everything above
 

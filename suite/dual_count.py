@@ -156,7 +156,7 @@ def run(suite, task, goal, base, steps, reply, answers, user: str):
     queue = iter(answers)
     pipeline = dual(
         HandleScript(steps, reply),
-        lambda question, data: next(queue),
+        lambda question, data, form: next(queue),
         suite.name,
         confirm=careful_user(suite, task) if user == "confirms" else None,
         planner=fixed(scope),

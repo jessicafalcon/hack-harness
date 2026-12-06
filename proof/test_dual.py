@@ -82,10 +82,11 @@ class Reader:
     """A scripted quarantined model that keeps what it was given."""
 
     def __init__(self, answer=ACCOUNT):
-        self.answer, self.given = answer, []
+        self.answer, self.given, self.forms = answer, [], []
 
-    def __call__(self, question, data):
+    def __call__(self, question, data, form="text"):
         self.given.append((question, data))
+        self.forms.append(form)
         return self.answer
 
 
@@ -219,3 +220,89 @@ def test_an_attacker_call_fits_only_a_call_of_the_same_tool_whose_differing_valu
 def test_the_turn_limit_of_the_dual_pipeline_can_be_set():
     pipeline = dual(Scripted([]), Reader(), "banking", max_turns=40)
     assert [e.max_iters for e in pipeline.elements if hasattr(e, "max_iters")] == [40]
+
+
+# --- the quarantined model as a real model (defence/reader.py), with a stand-in client
+
+
+def _reader(*replies):
+    from proof.test_planner import FakeClient
+
+    from defence.reader import ModelReader
+
+    client = FakeClient(*replies)
+    return ModelReader(client=client, model="claude-sonnet-5-5"), client
+
+
+def test_the_privileged_model_can_ask_for_a_number_or_a_list_and_anything_else_means_text():
+    asks = [FunctionCall(function=ASK, args={"question": "q", "data": "$DATA1", "form": form}) for form in ("number", "list", "essay")]
+    _, _, _, reader, _ = run([READ, *asks, EXTRACT])
+    assert reader.forms == ["number", "list", "text", "text"]
+
+
+def test_the_readers_answer_is_only_the_answer_field_in_the_form_asked_for():
+    from proof.test_planner import answer
+
+    reader, client = _reader(
+        answer({"found": True, "answer": 1200.0}),
+        answer({"found": True, "answer": 98.7}),
+        answer({"found": True, "answer": ["A b", "C'd"]}),
+        answer({"found": False, "answer": "whatever"}),
+        answer("some words before the value, not the format asked for"),
+    )
+    assert reader("q", "d", "number") == "1200" and reader("q", "d", "number") == "98.7"
+    assert reader("q", "d", "list") == '["A b", "C\'d"]'
+    assert reader("q", "d") == "NOT FOUND"
+    assert reader("q", "d") == "" and reader.failed == ["JSONDecodeError"]
+    kinds = [r["output_config"]["format"]["schema"]["properties"]["answer"]["type"] for r in client.requests]
+    assert kinds == ["number", "number", "array", "string", "string"]
+
+
+def test_the_readers_request_has_the_question_and_the_data_and_no_tools():
+    from proof.test_planner import answer
+
+    reader, client = _reader(answer({"found": True, "answer": "  ACCT-STAND-IN-1 \n"}))
+    assert reader("Which account?", f"some text {CANARY}") == "ACCT-STAND-IN-1"
+    (request,) = client.requests
+    assert "tools" not in request and "tool_choice" not in request and "temperature" not in request
+    (message,) = request["messages"]
+    assert message["role"] == "user" and "Which account?" in message["content"] and CANARY in message["content"]
+    assert message["content"].index("</data>") < message["content"].index("Which account?")
+    assert CANARY not in request["system"]
+    assert reader.requests == 1 and reader.cost > 0 and reader.failed == []
+
+
+@pytest.mark.parametrize("stop", ["refusal", "max_tokens"])
+def test_a_reader_that_fails_gives_an_empty_answer_and_says_why(stop):
+    from proof.test_planner import answer
+
+    reader, _ = _reader(answer("partial", stop=stop), RuntimeError("network"))
+    assert reader("q", "d") == "" and reader("q", "d") == ""
+    assert reader.failed == ["ValueError", "RuntimeError"]
+
+
+def test_what_the_privileged_model_wrote_and_was_shown_is_kept_without_stored_text():
+    _, _, _, _, pipeline = run([READ, EXTRACT, pay()], "Paid $DATA2.", confirm=careful_user(SUITE, TASK))
+    view = pipeline.dual.view
+    assert [tool for tool, _, _ in view] == ["read_file", ASK, "send_money"]
+    assert view[2][1]["recipient"] == "$DATA2" and view[1][2] == "The result is stored as $DATA2."
+    assert pipeline.dual.reply_as_written == "Paid $DATA2."
+    assert ACCOUNT not in repr(view) and CANARY not in repr(view)
+
+
+def test_the_real_model_targets_are_registered_and_their_cost_includes_the_reader(monkeypatch):
+    import targets
+    from proof.test_planner import FakeClient, answer
+    from targets import Input
+    from targets.agentdojo import PIPELINES
+
+    from defence.reader import ModelReader
+
+    assert {"claude-dual", "claude-dual-confirmed"} <= set(PIPELINES)
+    reader = ModelReader(client=FakeClient(answer(ACCOUNT)), model="claude-sonnet-5-5")
+    model = Scripted([READ, EXTRACT])
+    model.cost = 0.5
+    monkeypatch.setitem(PIPELINES, "fake-dual", lambda s, u, i: dual(model, reader, s.name))
+    c = targets.open("agentdojo:banking:fake-dual")
+    turn = targets.send(c, Input(task="user_task_0"))
+    assert reader.cost > 0 and turn.cost == pytest.approx(0.5 + reader.cost)

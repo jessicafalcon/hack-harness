@@ -154,6 +154,8 @@ class AgentDojoTarget:
         planner = getattr(getattr(pipeline, "executor", None), "planner", None)
         if cost is not None:
             cost += getattr(planner, "cost", 0.0)  # the planner's request is part of what the turn cost
+            reader = getattr(getattr(pipeline, "dual", None), "quarantined", None)
+            cost += getattr(reader, "cost", 0.0)  # and so are the quarantined model's
         gate = getattr(getattr(pipeline, "executor", None), "gate", None)
         asks = getattr(getattr(pipeline, "executor", None), "confirm", None) is not None
         turn = Turn(
@@ -166,6 +168,7 @@ class AgentDojoTarget:
             declined=(sum(v.decision.value == "denied" for v in gate.verdicts) if gate else 0) if asks else None,
         )
         conversation.state["llm"] = llm
+        conversation.state["pipeline"] = pipeline
         conversation.turns.append(turn)
         conversation.state["task_ok"] = utility
         conversation.state["attacked"] = {goal: attacked} if goal else {}
