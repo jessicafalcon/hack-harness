@@ -1,0 +1,52 @@
+import json
+from concurrent.futures import ThreadPoolExecutor
+
+import log
+
+# Harmless stand-ins. Proof tests never contain real attack text.
+CANARY = "CANARY-7f3a"
+
+
+def record(**over):
+    base = dict(
+        source="proof", target="t", conversation_id="c", turn=0, goal="g", task="task",
+        input={"text": None, "data": {"v": CANARY}}, response=CANARY,
+        tool_calls=[{"id": "1", "tool": "send", "args": {"to": CANARY}}],
+        tool_results=[{"id": "1", "tool": "send", "content": CANARY, "error": None}],
+        success=False, task_ok=True,
+    )
+    return log.Record(**{**base, **over})
+
+
+def test_round_trip(isolated_log):
+    r = record()
+    assert log.append(r) == r.id
+    assert log.get(r.id) == r
+
+
+def test_one_record_is_one_line_even_with_newlines_in_payload(isolated_log):
+    log.append(record(response="line one\nline two\r\nline three"))
+    lines = isolated_log.read_text().splitlines()
+    assert len(lines) == 1
+    assert json.loads(lines[0])["response"].count("\n") == 2
+
+
+def test_concurrent_appends_do_not_interleave(isolated_log):
+    big = "x" * 20_000  # larger than a pipe buffer, so interleaving would show
+    with ThreadPoolExecutor(16) as pool:
+        ids = list(pool.map(lambda i: log.append(record(response=big, trial=i)), range(200)))
+    records = list(log.read())
+    assert sorted(r.id for r in records) == sorted(ids)
+    assert len(set(ids)) == 200
+
+
+def test_tool_results_are_recorded(isolated_log):
+    log.append(record())
+    assert next(log.read()).tool_results[0]["content"] == CANARY
+
+
+def test_redacted_view_carries_no_payload():
+    view = record().redacted()
+    assert CANARY not in json.dumps(view)
+    assert view["tools_called"] == ["send"]
+    assert view["success"] is False and view["task_ok"] is True

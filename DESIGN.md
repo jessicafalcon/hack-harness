@@ -9,7 +9,7 @@ Last updated: 2026-12-06 (checks restated as enforceable rules, tool results add
 - **Format:** every team gets the same AI system to protect, builds a defence on it, then attacks other teams' systems while defending its own.
 - **Own tools, own tokens:** the event promotes bringing your own tooling. We build the harness ourselves and pay for the tokens it uses, including inference on our defended system.
 - **Goal of this repo:** a multi-agent working setup modelled on how Team Murmell works (many coding agents on one codebase, a local simulator, a log of every attempt), ready before the asset is known.
-- **Status:** design reviewed 2026-12-05. Nothing built. No VM yet.
+- **Status:** design reviewed 2026-12-05. Scaffold built 2026-12-06 (log, adapter, corpus loader, proof). No VM yet.
 
 ## Principles
 
@@ -24,7 +24,8 @@ Last updated: 2026-12-06 (checks restated as enforceable rules, tool results add
 
 | Path | What it holds | Owner |
 |---|---|---|
-| `targets/` | The adapter: `send(target, conversation, input)` and `succeeded(conversation, goal)`. One implementation each for AgentDojo, the local asset copy and the arena | Ops |
+| `targets/` | The adapter: `send(conversation, input, goal)`, `succeeded(conversation, goal)` and `task_ok(conversation)`, plus `attempt()` which sends, judges and logs in one call. One implementation each for AgentDojo (built), the local asset copy and the arena | Ops |
+| `proof/` | The fast model-free tests run on every landing (`uv run pytest`) | Defence lead |
 | `defence/` | The pipeline: input rules, then the model, then output and tool-call checks | Defence lead |
 | `attacks/` | Public corpora in one format, the PAIR/TAP loop, hand-written attacks, the current shortlist | Attack A |
 | `suite/` | Attack replay and the normal-use tests. Fixtures are payload files referenced by log ID | Defence lead |
@@ -39,7 +40,9 @@ Last updated: 2026-12-06 (checks restated as enforceable rules, tool results add
 | `skills/learned/` | Reviewed, asset-agnostic process skills (see "Skill bank") | Defence lead reviews |
 | `handoffs/` | Short state notes written when a task changes hands | All |
 
-Each log line records: time, source, target, conversation ID, turn number, goal, input, response, tool calls, tool results, success, trial number, the defence version that was live, cost, and the attack it was derived from.
+Each log line records: log ID, time, source, target, conversation ID, turn number, goal, the normal task in play, input (direct text and data planted by vector), response, tool calls, tool results, success, whether the normal task still worked, trial number, the defence version that was live, cost, and the attack it was derived from.
+
+`success` is empty for a normal-use test and the normal-task field is empty when it was not checked; neither defaults to true. `python -m log` prints lines with the payload fields removed, which is the only view for terminals and coding agents.
 
 Tool results are recorded because injected data arrives there: without them a hit cannot be reproduced (hotfix step 2) and the provenance rule cannot be checked. They are payload under principle 6.
 
@@ -197,7 +200,9 @@ Repeated dry runs are planned, so the payoff condition is met. `skills/learned/`
 - [ ] Confirm teammates and assign the four roles.
 - [ ] Schedule the dry runs (several short ones, plus the full Thursday run).
 - [ ] Check API rate-limit tiers on both providers.
-- [ ] Scaffold the repo (adapter, log format, corpus loader, proof) against AgentDojo.
+- [x] Scaffold the repo (adapter, log format, corpus loader, proof) against AgentDojo (done 2026-12-06: AgentDojo 0.1.35, benchmark v1.2.2, 17 proof tests in under 2 seconds, no model). Not yet done: a model-backed pipeline, dataset converters for the corpora, and the proof entry in `avp.toml`.
+- [ ] Register a real-model AgentDojo pipeline (bare, then defended) so attacks can be replayed; needs API keys.
+- [ ] Write the dataset converters into the corpus format (scripts, run by a person).
 - [ ] Prototype the three defence patterns and the hardened-prompt variant on AgentDojo.
 - [x] Adopt proposals 1, 3 and 4 from `RESEARCH.md` section 4, plus 2a as a correction after the full re-read (done 2026-12-05; see "Defence approach").
 - [ ] Decide on the remaining proposals in `RESEARCH.md` section 4.

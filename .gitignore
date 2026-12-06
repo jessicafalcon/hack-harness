@@ -1,0 +1,7 @@
+.venv/
+__pycache__/
+.pytest_cache/
+# Payload-bearing data stays out of Git and out of agent sessions (principle 6).
+log/*.jsonl
+attacks/corpora/
+suite/fixtures/
