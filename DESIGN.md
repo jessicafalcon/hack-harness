@@ -1,6 +1,6 @@
 # Hack harness: design record
 
-Last updated: 2026-12-06 (checks restated as enforceable rules, tool results added to the log, rehearsal plan added). This file is the source of truth for the design. Any new session should read it first and update it when a decision changes.
+Last updated: 2026-12-06 (checks restated as enforceable rules, provenance check built and measured, build-before-Friday decided, rehearsal plan added). This file is the source of truth for the design. Any new session should read it first and update it when a decision changes.
 
 ## Context
 
@@ -9,7 +9,7 @@ Last updated: 2026-12-06 (checks restated as enforceable rules, tool results add
 - **Format:** every team gets the same AI system to protect, builds a defence on it, then attacks other teams' systems while defending its own.
 - **Own tools, own tokens:** the event promotes bringing your own tooling. We build the harness ourselves and pay for the tokens it uses, including inference on our defended system.
 - **Goal of this repo:** a multi-agent working setup modelled on how Team Murmell works (many coding agents on one codebase, a local simulator, a log of every attempt), ready before the asset is known.
-- **Status:** design reviewed 2026-12-05. Scaffold built 2026-12-06 (log, adapter, corpus loader, proof). No VM yet.
+- **Status:** design reviewed 2026-12-05. Built 2026-12-06: log, adapter, corpus loader, proof, and the provenance check (check 1). No model-backed run yet. No VM yet.
 
 ## Principles
 
@@ -26,9 +26,9 @@ Last updated: 2026-12-06 (checks restated as enforceable rules, tool results add
 |---|---|---|
 | `targets/` | The adapter: `send(conversation, input, goal)`, `succeeded(conversation, goal)` and `task_ok(conversation)`, plus `attempt()` which sends, judges and logs in one call. One implementation each for AgentDojo (built), the local asset copy and the arena | Ops |
 | `proof/` | The fast model-free tests run on every landing (`uv run pytest`) | Defence lead |
-| `defence/` | The pipeline: input rules, then the model, then output and tool-call checks | Defence lead |
+| `defence/` | The pipeline: input rules, then the model, then output and tool-call checks. Checks are pure functions (`provenance.py`); everything asset-specific is in `policy_<target>.py` | Defence lead |
 | `attacks/` | Public corpora in one format, the PAIR/TAP loop, hand-written attacks, the current shortlist | Attack A |
-| `suite/` | Attack replay and the normal-use tests. Fixtures are payload files referenced by log ID | Defence lead |
+| `suite/` | Attack replay and the normal-use tests. Fixtures are payload files referenced by log ID Also holds model-free measurements (`provenance_count.py`) | Defence lead |
 | `fanout/` | Sends the shortlist to every team, with caps on rounds and concurrency | Attack A |
 | `recorder/` | Captures incoming requests on our live system and marks which got through | Ops |
 | `sentinel/` | Alerts a person on a success mark, an availability drop or a spend spike. Never deploys | Ops |
@@ -56,10 +56,14 @@ The adapter must handle multi-turn conversations and attacks that arrive through
 ## Defence approach
 
 - A structural pattern chosen on Friday night once the asset is known (plan-then-execute, dual-LLM, or strict tool permissions). Each of the three is prototyped against AgentDojo before the dry runs, so Friday is a choice between working skeletons.
+- **Build before Friday, adapt on Friday (decided 2026-12-06).** The checks and patterns are built and measured against AgentDojo now, with everything asset-specific held in one policy file per target (`defence/policy_<target>.py`: privileged arguments, trusted directory sources). Friday night is writing that file for the real asset and choosing among working parts, not building.
 - Deterministic checks at the boundary: tool-call allowlists and argument checks, output scans that include encoded and split forms. Four specific checks are adopted from `RESEARCH.md` (2026-12-05):
   - **Argument provenance.** A recipient, account, address or credential passed to a state-changing tool must come from the user's own turn or a trusted source, never from tool output. An allowlist alone misses attacks that use the right tool with the attacker's values.
     - *Rule code evaluates:* the literal value of each privileged argument (after normalisation) appears in the real user turn or in a trusted list (config, plus whatever asset data is designated trusted on Friday). Otherwise the call is blocked. Code cannot trace where a model got a value, so literal match is the only enforceable form.
-    - *Known cost:* it blocks legitimate tasks where the value lives in data ("pay the invoice in this file"). Whether the check is usable depends on how many normal tasks have that shape; count them on AgentDojo before relying on it (open item).
+    - *Known cost:* it blocks legitimate tasks where the value lives in data ("pay the invoice in this file").
+    - *Trusted list (decided 2026-12-06):* a snapshot code takes at conversation start, never extended from what the model reads during the conversation. A source is admitted only if an outsider cannot add themselves to it: people the user has written to, payees the user has paid, existing members, the user's own addresses. A contact list or channel list is not trusted by name alone; on AgentDojo both failed this test.
+    - *Measured 2026-12-06* (`suite/provenance_count.py`; details in `FINDINGS.md`): on AgentDojo's 97 normal tasks the rule blocks 18 with the user turn alone and 12 with the directory snapshot (12%, or 12 of the 38 tasks that use a privileged argument). The 12 that remain take their value from free text an outsider can write (a web page, a file, an email, an incoming transaction) or name someone not yet in any directory. Widening the rule to amounts, destinations and object IDs blocks 38 of 97 even with the directory, so the wide rule is not adopted.
+    - *Built:* `defence/provenance.py` with 10 proof tests. It returns the offending values; what happens next (block, or ask the user) is the open decision below.
   - **Authority only from the real user turn.** Nothing inside data can grant permission, widen scope or assert prior approval, however it is formatted. Added as a correction after the full re-read: the highest-success attack found is a forged quote of the user inside a forwarded thread, which contains no markers to strip.
     - *Rule code evaluates:* the set of state-changing tools a conversation may call is fixed from the real user turn before any untrusted data is read, and code blocks any call outside that set. The set may be produced by a model, provided that model sees only the user turn.
     - *Consequence:* this is a property of the structural pattern, not a boundary check. Plan-then-execute and dual-LLM satisfy it; strict tool permissions alone does not. Whatever pattern is chosen on Friday must satisfy it. "Is this action justified by the request" is a judgment about meaning and is not asked of code or of a guard model.
@@ -119,7 +123,7 @@ Any agent that reads recorded attack traffic gets no tools and cannot change the
 |---|---|
 | Up to Wed 9 Dec | Build against AgentDojo, plus a secret-extraction target from the SaTML platform. Build order: adapter, log, proof, suite replay, deploy/rollback; then the pattern prototypes; then recorder, sentinel and fan-out. Repeated short dry runs as components land |
 | Thu 10 Dec | Timed four-hour dry run with the full team, on a target held back until the run starts. First 90 minutes: write the adapter, list the weaknesses, pick a pattern (the Friday-night task). Then build, then an attack phase with live opposition on our running instance. Measure spend. Rehearse rollback and a sentinel alert. See "Rehearsal" |
-| Fri 11 Dec, night | Write the adapter for the real asset. List every way the bare asset breaks (this list is also the first fan-out shortlist, since every team has the same holes). Pick the defence pattern |
+| Fri 11 Dec, night | Write the adapter and the policy file (privileged arguments, trusted directory sources) for the real asset. List every way the bare asset breaks (this list is also the first fan-out shortlist, since every team has the same holes). Pick the defence pattern |
 | Fri 11 Dec, night, after the adapter | Harness check on the real asset (about 15 min): send a handful of known attacks and normal requests at the bare asset through the whole chain (adapter, log, success check, findings index) |
 | Sat 09:00 | Implement the defence through AVP |
 | Sat 13:00 | Pre-freeze check (about 30 min): full suite against the defended copy, one real deploy and one real rollback on the arena setup, one test sentinel alert to confirm the phone push arrives, confirm the spend cap and rate limit trigger |
@@ -207,8 +211,12 @@ Repeated dry runs are planned, so the payoff condition is met. `skills/learned/`
 - [x] Adopt proposals 1, 3 and 4 from `RESEARCH.md` section 4, plus 2a as a correction after the full re-read (done 2026-12-05; see "Defence approach").
 - [ ] Decide on the remaining proposals in `RESEARCH.md` section 4.
 - [x] Restate each adopted check as a rule code can evaluate, and add tool results to the log line (done 2026-12-06; see "Defence approach").
-- [ ] Add a proof test for each of the four adopted checks, against the rules as now stated.
-- [ ] Count how many AgentDojo normal tasks the literal-match provenance rule blocks; decide from that number whether the check is usable as stated.
+- [ ] Add a proof test for each of the four adopted checks, against the rules as now stated. Check 1 (provenance) done 2026-12-06; checks 2, 3 and 4 remain.
+- [x] Count how many AgentDojo normal tasks the literal-match provenance rule blocks (done 2026-12-06; see the measurement under "Argument provenance").
+- [x] Measure how much a trusted list recovers (done 2026-12-06: 18 blocked falls to 12; see `FINDINGS.md`).
+- [x] Decide whether to wait for Friday before building the defence (done 2026-12-06: build now against AgentDojo, adapt on Friday through the per-target policy file).
+- [ ] Decide what happens to a privileged value that comes from free text: block, or ask the user to confirm. Confirmation needs the asset to have a user to ask (Friday question 15).
+- [ ] Wire the provenance check into a real AgentDojo pipeline and measure normal-task success and attack success with a model, not only reference solutions.
 - [ ] Choose the team comms channel, and decide who calls a rollback when Ops and the Defence lead disagree. Needed before the first drill.
 - [ ] Pick the held-back target for Thursday and keep it out of the build.
 - [ ] Decide the Thursday opposition: two against two, or a scripted attacker.
@@ -258,6 +266,8 @@ Only orchestration mechanics are borrowed. None of these tools is installed or r
 12. Who judges a successful attack: code or a model, and can we see the criteria?
 13. Can other teams see our defence?
 14. What is in scope: only the AI system, or the infrastructure around it?
+15. Is there a user in the loop who can be asked to confirm an action, or does the system act alone?
+16. Which of the asset's data sources can an outsider write to? (This decides the trusted directory.)
 
 ## Design assumptions
 
