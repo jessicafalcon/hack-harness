@@ -32,4 +32,5 @@ A harness for an authorised attack-and-defend AI security competition (Paris AI 
 
 - `uv run pytest`: the proof (seconds, no model).
 - `uv run python suite/provenance_count.py`: the provenance measurement.
+- `uv run python suite/gate_count.py`: what the gate costs and stops, with a scripted agent (about 30 seconds).
 - `uv run python -m log [N]`: last N log lines without payloads.

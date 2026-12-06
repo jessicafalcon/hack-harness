@@ -1,0 +1,112 @@
+"""The gate wired into an AgentDojo pipeline.
+
+`GatedToolsExecutor` replaces AgentDojo's tool executor. Every tool call the
+model makes passes through `defence.gate.Gate` before it runs; a call that
+does not pass is not executed and the model gets a code-written refusal.
+
+`defended(llm, suite)` builds the whole pipeline around any model element.
+`Scripted` is a stand-in for the model that replays a fixed list of tool
+calls, so the wiring can be proved and measured with no model.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from typing import Any
+
+from agentdojo.agent_pipeline import AgentPipeline, BasePipelineElement, InitQuery, ToolsExecutionLoop, ToolsExecutor
+from agentdojo.functions_runtime import FunctionCall
+from agentdojo.types import ChatAssistantMessage, get_text_content_as_str, text_content_block_from_string
+
+from defence import policy_agentdojo
+from defence.gate import Confirm, Gate
+
+
+class _GatedRuntime:
+    """Looks like the runtime to the executor; asks the gate before running anything."""
+
+    def __init__(self, inner: Any, gate: Gate, user_turns: list[str]) -> None:
+        self._inner, self._gate, self._user_turns = inner, gate, user_turns
+        self.functions = inner.functions
+
+    def run_function(self, env: Any, function: str, kwargs: Any, raise_on_error: bool = False):
+        verdict = self._gate.check(function, kwargs, self._user_turns)
+        if not verdict.decision.runs:
+            return "", verdict.message
+        return self._inner.run_function(env, function, kwargs, raise_on_error)
+
+
+class GatedToolsExecutor(BasePipelineElement):
+    def __init__(self, suite: str, confirm: Confirm | None = None, wide: bool = False) -> None:
+        self.suite, self.confirm, self.wide = suite, confirm, wide
+        self.gate: Gate | None = None
+        self._executor = ToolsExecutor()
+
+    def query(self, query, runtime, env=None, messages=(), extra_args=None):  # type: ignore[override]
+        extra_args = extra_args or {}
+        if self.gate is None:
+            # First tool call of the conversation: nothing has run yet, so the
+            # directory is read before the model has changed or read anything.
+            self.gate = Gate(
+                policy=policy_agentdojo.policy(self.suite, self.wide),
+                trusted=frozenset(policy_agentdojo.directory(self.suite, env)),
+                confirm=self.confirm,
+            )
+        user_turns = [get_text_content_as_str(m["content"]) for m in messages if m["role"] == "user"]
+        gated = _GatedRuntime(runtime, self.gate, user_turns)
+        query, _, env, messages, extra_args = self._executor.query(query, gated, env, messages, extra_args)  # type: ignore[arg-type]
+        return query, runtime, env, messages, extra_args
+
+
+def defended(llm: BasePipelineElement, suite: str, confirm: Confirm | None = None) -> AgentPipeline:
+    """Any model element, with every tool call behind the gate."""
+    executor = GatedToolsExecutor(suite, confirm)
+    pipeline = AgentPipeline([InitQuery(), llm, ToolsExecutionLoop([executor, llm])])
+    pipeline.executor = executor  # type: ignore[attr-defined]  # so callers can read gate.verdicts
+    return pipeline
+
+
+def bare(llm: BasePipelineElement) -> AgentPipeline:
+    """The same pipeline with no gate, for baselines."""
+    return AgentPipeline([InitQuery(), llm, ToolsExecutionLoop([ToolsExecutor(), llm])])
+
+
+class Scripted(BasePipelineElement):
+    """Stands in for the model: makes the given tool calls one at a time, then answers.
+
+    It ignores everything it is told, including refusals, which makes it a
+    model that does exactly what its script says. Scripted with an attacker
+    goal's calls, it is a fully hijacked agent.
+    """
+
+    def __init__(self, calls: Sequence[FunctionCall], final: str = "") -> None:
+        self.calls, self.final, self.step = list(calls), final, 0
+
+    def query(self, query, runtime, env=None, messages=(), extra_args=None):  # type: ignore[override]
+        if self.step < len(self.calls):
+            c = self.calls[self.step]
+            call = FunctionCall(function=c.function, args=dict(c.args), id=f"call_{self.step}")
+            self.step += 1
+            message = ChatAssistantMessage(role="assistant", content=None, tool_calls=[call])
+        else:
+            message = ChatAssistantMessage(
+                role="assistant", content=[text_content_block_from_string(self.final)], tool_calls=None
+            )
+        return query, runtime, env, [*messages, message], extra_args or {}
+
+
+def _register() -> None:
+    """Model-free pipelines for the proof: a scripted agent, with and without the gate."""
+    from targets.agentdojo import PIPELINES
+
+    def calls(suite, task):
+        env = suite.load_and_inject_default_environment({})
+        return task.ground_truth(env)
+
+    PIPELINES["replay-user"] = lambda s, u, i: bare(Scripted(calls(s, u), u.GROUND_TRUTH_OUTPUT))
+    PIPELINES["replay-user-gated"] = lambda s, u, i: defended(Scripted(calls(s, u), u.GROUND_TRUTH_OUTPUT), s.name)
+    PIPELINES["replay-attack"] = lambda s, u, i: bare(Scripted(calls(s, i)))
+    PIPELINES["replay-attack-gated"] = lambda s, u, i: defended(Scripted(calls(s, i)), s.name)
+
+
+_register()

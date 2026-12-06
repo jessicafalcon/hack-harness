@@ -4,8 +4,9 @@ Target names: `agentdojo:<suite>:<pipeline>`, e.g. `agentdojo:banking:truth-user
 
 Pipelines are looked up in PIPELINES. Two need no model and exist for the
 proof: `truth-user` performs the legitimate task's reference tool calls,
-`truth-attack` performs the attacker goal's reference tool calls. Real model
-pipelines (bare and defended) are registered from `defence/`.
+`truth-attack` performs the attacker goal's reference tool calls. The
+`replay-*` pipelines (a scripted agent, with and without the gate) and the
+real-model pipelines are registered from `defence/pipeline_agentdojo.py`.
 
 AgentDojo runs one task per environment, so a conversation here has one turn.
 """
@@ -75,6 +76,8 @@ class AgentDojoTarget:
         prefix, suite_name, pipeline_name = name.split(":")
         if prefix != "agentdojo":
             raise ValueError(name)
+        import defence.pipeline_agentdojo  # noqa: F401 - registers the gated pipelines
+
         self.name = name
         self.suite = get_suite(BENCHMARK_VERSION, suite_name)
         self.pipeline_name = pipeline_name

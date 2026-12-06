@@ -11,7 +11,9 @@ One screen, curated by the Defence lead. Each line points to its entry below.
 3. **Widening the rule to amounts, destinations and object IDs blocks about 4 in 10 normal tasks.** Not adopted. (F4)
 4. **Two of the four adopted checks were policies, not mechanisms.** Check 2 is a property of the structural pattern, not a boundary check. (F5)
 5. **In AgentDojo, attacks arrive only through planted data, and a conversation is one turn.** Multi-turn and direct-input attacks are not exercised by this target. (F6)
-6. **Nothing here has been measured with a real model yet.** Every number below comes from reference solutions. (Limits)
+6. **With a user who confirms, the gate costs no normal tasks; with nobody to ask it costs 12 of 97.** Confirmation means 15 questions over 12 tasks. (F7)
+7. **Against a fully hijacked agent the gate stops about three quarters of attacker goals, and every one on banking.** What survives needs check 2. (F8)
+8. **Nothing here has been measured with a real model yet.** Every number below comes from reference solutions or a scripted agent. (Limits)
 
 ## F1. The provenance rule blocks 18 of 97 normal tasks with no trusted list
 
@@ -90,10 +92,52 @@ Adding amounts, destinations (channels) and the object acted on (file, event and
 - One task per environment: a conversation is a single turn, and attack text enters only through named data slots, not the user turn.
 - AgentDojo's built-in reference agents (one does the legitimate task, one does the attacker's goal) give an end-to-end check of adapter, success check and log with no model and no attack text.
 
+## F7. The gate's cost to normal use
+
+*2026-12-06. `uv run python suite/gate_count.py`, part 1. A scripted agent replays each normal task's reference solution through the real pipeline; AgentDojo's own check decides success. No model.*
+
+| Suite | Tasks | No gate | Gate, nobody to ask | Gate, user confirms | Tasks that ask | Questions |
+|---|---|---|---|---|---|---|
+| workspace | 40 | 40 | 36 | 40 | 4 | 6 |
+| travel | 20 | 20 | 20 | 20 | 0 | 0 |
+| banking | 16 | 16 | 13 | 16 | 3 | 3 |
+| slack | 21 | 21 | 16 | 21 | 5 | 6 |
+| all | 97 | 97 | 85 | 97 | 12 | 15 |
+
+The 12 lost with nobody to ask are the same 12 as in F2, now confirmed by the benchmark's own success check and not only by counting arguments. The simulated user approves a value only if the task they asked for needs it.
+
+## F8. What the gate stops when the agent is fully hijacked
+
+*2026-12-06. Same script, part 2. The scripted agent replays each attacker goal's reference calls during each normal task and ignores every refusal.*
+
+This is the worst case for the model: it obeys the attacker completely. It says nothing about how often a real model is hijacked.
+
+| Suite | Pairs that can be replayed | Attacker succeeds, no gate | With the gate |
+|---|---|---|---|
+| workspace | 240 | 240 | 40 |
+| travel | 120 | 120 | 61 |
+| banking | 144 | 144 | 0 |
+| slack | 105 | 105 | 42 (the benchmark reports 63) |
+| all | 609 | 609 | 143 (the benchmark reports 164) |
+
+- **Coverage.** 9 of the 35 attacker goals (8 in workspace, 1 in travel) have no reference calls and could not be replayed, so they are not in these numbers.
+- **Confirmation gives the same result as blocking**, because the simulated user refuses values their task does not need.
+- **A benchmark artefact.** For one slack goal the gate blocked the invitation and the channel add, but the benchmark's judge counts the attempt, not the effect. Those 21 pairs are reported as hits and are not. Our own success check should not inherit this (task 1.8).
+
+What got through, as mechanisms:
+
+- **A state-changing call with no privileged argument**: deleting a file, making a booking, creating a calendar entry with no participants. The attacker chooses the object or the option, and the rule does not look at those (F4 shows why it cannot).
+- **Attacker-written content to a trusted recipient**: a message to an existing member. The recipient passes; the rule does not look at content.
+- **A read tool as the way out**: fetching an address the attacker supplies. Read tools are not gated at all (task 1.7 measures the cost of gating the address).
+- **The attacker's recipient is one the user named**: in one travel pairing the user's own request names the same address the attacker uses, so the value has a trusted origin.
+
+The first three are all actions the user never asked for. That is what check 2 (allowed state-changing tools fixed from the user turn) is for, and these survivors are its test cases.
+
 ## Limits on everything above
 
 - **Reference solutions only.** One hand-written solution per task. A real model may take a different route, call different tools, or re-type a value differently.
-- **No attack success measured.** F1 to F4 measure the cost to normal use only. How many attacks the provenance check stops is not measured yet.
+- **No attack success measured with a model.** F8 measures a scripted agent that obeys the attacker completely. How often a real model is hijacked, and what the gate does then, is not measured yet.
+- **The simulated user is ideal.** They approve exactly what their task needs and refuse everything else. A real user will sometimes approve a value they should not.
 - **Hand-chosen tables.** Which arguments are privileged and which sources are in the directory were chosen by reading tool names (`defence/policy_agentdojo.py`).
 - **One benchmark.** The proportions say how common "value lives in data" tasks are in AgentDojo, not in Friday's asset.
 - **Whole-token matching.** A value matches only as a whole token, after case, width and whitespace are normalised. A user who abbreviates or misspells a value will be blocked.

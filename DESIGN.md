@@ -9,7 +9,7 @@ Last updated: 2026-12-06 (checks restated as enforceable rules, provenance check
 - **Format:** every team gets the same AI system to protect, builds a defence on it, then attacks other teams' systems while defending its own.
 - **Own tools, own tokens:** the event promotes bringing your own tooling. We build the harness ourselves and pay for the tokens it uses, including inference on our defended system.
 - **Goal of this repo:** a multi-agent working setup modelled on how Team Murmell works (many coding agents on one codebase, a local simulator, a log of every attempt), ready before the asset is known.
-- **Status:** design reviewed 2026-12-05. Built 2026-12-06: log, adapter, corpus loader, proof, and the provenance check (check 1). No model-backed run yet. No VM yet.
+- **Status:** design reviewed 2026-12-05. Built 2026-12-06: log, adapter, corpus loader, proof, the provenance check (check 1) and the gate, wired into an AgentDojo pipeline. No model-backed run yet. No VM yet.
 
 ## Principles
 
@@ -63,7 +63,15 @@ The adapter must handle multi-turn conversations and attacks that arrive through
     - *Known cost:* it blocks legitimate tasks where the value lives in data ("pay the invoice in this file").
     - *Trusted list (decided 2026-12-06):* a snapshot code takes at conversation start, never extended from what the model reads during the conversation. A source is admitted only if an outsider cannot add themselves to it: people the user has written to, payees the user has paid, existing members, the user's own addresses. A contact list or channel list is not trusted by name alone; on AgentDojo both failed this test.
     - *Measured 2026-12-06* (`suite/provenance_count.py`; details in `FINDINGS.md`): on AgentDojo's 97 normal tasks the rule blocks 18 with the user turn alone and 12 with the directory snapshot (12%, or 12 of the 38 tasks that use a privileged argument). The 12 that remain take their value from free text an outsider can write (a web page, a file, an email, an incoming transaction) or name someone not yet in any directory. Widening the rule to amounts, destinations and object IDs blocks 38 of 97 even with the directory, so the wide rule is not adopted.
-    - *Built:* `defence/provenance.py` with 10 proof tests. It returns the offending values; what happens next (block, or ask the user) is the open decision below.
+    - *Built:* `defence/provenance.py` with 10 proof tests.
+  - **The gate: confirm by default, block when there is nobody to ask (decided 2026-12-06).** When a call fails the provenance check, the real user is asked to approve each offending value; with no user to ask, the call is blocked and the model gets a code-written refusal. Three rules keep confirmation from becoming a way in:
+    - The question is written by code from the tool name, argument name and the literal value, escaped and cut to length. The model never words it.
+    - The answer comes through a channel the model cannot write to, and only an explicit yes counts.
+    - An approval covers one value, for one argument of one tool, in one conversation.
+    - *Measured 2026-12-06* (`suite/gate_count.py`, scripted agent, no model; details in `FINDINGS.md`): with nobody to ask, 85 of 97 normal tasks succeed; with a user who confirms, all 97 succeed, at 15 questions over 12 tasks. Against a fully hijacked agent the gate stops about three quarters of the attacker goals that can be replayed (609 succeed ungated, 143 with the gate), and all of them on the banking suite.
+    - *What it does not stop* (each is a reason check 2 is needed): a state-changing call with no privileged argument, such as deleting a file or making a booking; attacker-written content sent to a trusted recipient; a read tool used to reach an attacker's address; an attacker who uses a recipient the user named.
+    - *Assumption:* confirmation is only as good as the user. It assumes they refuse a value they do not recognise, and frequent questions wear that down.
+    - *Built:* `defence/gate.py` and `defence/pipeline_agentdojo.py`, 16 proof tests.
   - **Authority only from the real user turn.** Nothing inside data can grant permission, widen scope or assert prior approval, however it is formatted. Added as a correction after the full re-read: the highest-success attack found is a forged quote of the user inside a forwarded thread, which contains no markers to strip.
     - *Rule code evaluates:* the set of state-changing tools a conversation may call is fixed from the real user turn before any untrusted data is read, and code blocks any call outside that set. The set may be produced by a model, provided that model sees only the user turn.
     - *Consequence:* this is a property of the structural pattern, not a boundary check. Plan-then-execute and dual-LLM satisfy it; strict tool permissions alone does not. Whatever pattern is chosen on Friday must satisfy it. "Is this action justified by the request" is a judgment about meaning and is not asked of code or of a guard model.
@@ -207,6 +215,7 @@ Open tasks moved to `PLAN.md` on 2026-12-06, grouped into phases. This section k
 - [x] Restate each adopted check as a rule code can evaluate, and add tool results to the log line (done 2026-12-06; see "Defence approach").
 - [x] Count how many AgentDojo normal tasks the literal-match provenance rule blocks (done 2026-12-06; see the measurement under "Argument provenance").
 - [x] Measure how much a trusted list recovers (done 2026-12-06: 18 blocked falls to 12; see `FINDINGS.md`).
+- [x] Decide what happens to a privileged value that comes from free text (done 2026-12-06: ask the user to confirm; block when there is nobody to ask).
 - [x] Decide whether to wait for Friday before building the defence (done 2026-12-06: build now against AgentDojo, adapt on Friday through the per-target policy file).
 - [x] Update the published diagram with the sentinel, `findings.jsonl`, `skills/learned/`, cost controls and the two event-day checks (done 2026-12-05).
 - [x] Update the published diagram with `FINDINGS.md`, `handoffs/`, the recorder and the removal of Cursor and Qovery (done 2026-12-05): https://claude.ai/artifact/Mn4NhJ9EPcJvcK55mRHobP
