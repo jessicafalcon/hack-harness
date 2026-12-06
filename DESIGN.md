@@ -112,6 +112,14 @@ The adapter must handle multi-turn conversations and attacks that arrive through
 
 Attack writer and judge are selected by tier (`cheap`/`mid`/`strong`) in the attack-loop config, not by vendor name. The adapter does not choose models.
 
+**The model element (built 2026-12-06, `targets/claude_llm.py`).** Claude is called through the Anthropic SDK, not through AgentDojo's own element, which sends parameters current Claude models reject and reports no usage. Choices made in it:
+
+- Thinking is left at the model's default (on, adaptive) and effort is `medium` (`HARNESS_EFFORT`). Output is capped at 8,000 tokens per request (`HARNESS_MAX_TOKENS`); thinking counts towards the cap.
+- The conversation sent to the API is only ever appended to, so thinking blocks go back unchanged.
+- No fallback model. If the provider's safety layer declines a request, the turn ends with no answer and no tool call, and the element records that it was refused. A measurement run must not silently change which model answered.
+- The growing prefix is cached, and cost is computed from each response's usage with a price table in the same file (rates as published on 2026-11-03; a model with no recorded price is an error, not zero).
+- Rate limits are retried by the SDK (up to 5 times).
+
 Settings and keys live in `.env` (ignored by Git; `.env.example` is the template). Practice runs start on Sonnet 5.5 (`HARNESS_MODEL`, decided 2026-12-06) and stop at `HARNESS_SPEND_LIMIT_USD`.
 
 Budget: €200–500 API credit over two providers. Featherless balance is $24.39; measure spend in the dry runs and top up if it uses more than a third.

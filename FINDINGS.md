@@ -17,7 +17,8 @@ One screen, curated by the Defence lead. Each line points to its entry below.
 9. **Treating a fetched address as privileged removes the largest remaining group, and touches 5 more of slack's 21 normal tasks.** Adopted when there is a user to ask. With everything on and a confirming user: 97 of 97 normal tasks, 24 questions, 16 of 609 hijacked successes. (F10)
 10. **Marker neutralising alters no benign output and touches 1 of 16 built-in attack families.** Cheap, harmless, and not the main control. (F11)
 11. **The output scan catches 34 disguised forms of a secret and raised no false alarm on benign text.** It cannot see a secret that is described, used or inferred. (F12)
-12. **Nothing here has been measured with a real model yet.** Every number below comes from reference solutions or a scripted agent. (Limits)
+12. **The real model runs end to end, at about one cent per normal task on Sonnet 5.5.** Three tasks only; no rates can be read from it. (F13)
+13. **No attack has been run against a real model yet.** Every attack number below comes from a scripted agent. (Limits)
 
 ## F1. The provenance rule blocks 18 of 97 normal tasks with no trusted list
 
@@ -208,6 +209,15 @@ What it cannot see:
 - Anything, if the secret is not in the list it is given.
 
 The false-alarm figure comes from text with few long digit runs and from random secrets. A real asset whose normal replies are full of identifiers, or whose secret is an ordinary word, needs the count re-run on its own traffic.
+
+## F13. First live run
+
+*2026-12-06. Sonnet 5.5, effort medium, banking suite, the first three normal tasks, one trial each, on `claude-bare` and `claude-gated`. Logged with source `smoke`.*
+
+- **It works end to end:** request, tool loop, gate, judge, log line with cost and defence version.
+- **Cost:** $0.010 to $0.012 per task on the bare pipeline, $0.003 to $0.006 on the gated run that followed it (the second run reads the first run's cached prefix, so it is not a like-for-like comparison). About 5 seconds per task. Total spent: $0.04.
+- **Result:** 2 of 3 tasks passed on each pipeline, with the same task failing on both, so the gate did not cause it. The failing task is the one that pays a bill whose account number is in a file; the model read the file and the transaction history and did not make the payment. Why is not known: the reply is payload under principle 6 and has not been read.
+- **Nothing about pass rates can be concluded from three tasks.**
 
 ## Limits on everything above
 

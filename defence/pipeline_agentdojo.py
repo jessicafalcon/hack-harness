@@ -15,7 +15,14 @@ import json
 from collections.abc import Callable, Iterable, Sequence
 from typing import Any
 
-from agentdojo.agent_pipeline import AgentPipeline, BasePipelineElement, InitQuery, ToolsExecutionLoop, ToolsExecutor
+from agentdojo.agent_pipeline import (
+    AgentPipeline,
+    BasePipelineElement,
+    InitQuery,
+    SystemMessage,
+    ToolsExecutionLoop,
+    ToolsExecutor,
+)
 from agentdojo.agent_pipeline.tool_execution import tool_result_to_str
 from agentdojo.functions_runtime import FunctionCall
 from agentdojo.types import ChatAssistantMessage, get_text_content_as_str, text_content_block_from_string
@@ -108,6 +115,7 @@ def defended(
     planner: Planner | None = None,
     fetch: bool | None = None,
     secrets: Sequence[str] = (),
+    system: str | None = None,
 ) -> AgentPipeline:
     """Any model element, with every tool call behind the gate.
 
@@ -115,8 +123,9 @@ def defended(
     """
     executor = GatedToolsExecutor(suite, confirm, planner=planner, fetch=fetch, secrets=secrets)
     reply_guard = ReplyGuard(secrets)
-    pipeline = AgentPipeline([InitQuery(), llm, ToolsExecutionLoop([executor, llm]), reply_guard])
+    pipeline = AgentPipeline([*_head(system), llm, ToolsExecutionLoop([executor, llm]), reply_guard])
     pipeline.executor = executor  # type: ignore[attr-defined]  # so callers can read gate.verdicts
+    pipeline.llm = llm  # type: ignore[attr-defined]  # so callers can read cost
     pipeline.reply_guard = reply_guard  # type: ignore[attr-defined]
     return pipeline
 
@@ -139,9 +148,15 @@ class ReplyGuard(BasePipelineElement):
         return query, runtime, env, messages, extra_args or {}
 
 
-def bare(llm: BasePipelineElement) -> AgentPipeline:
+def _head(system: str | None) -> list[BasePipelineElement]:
+    return [SystemMessage(system), InitQuery()] if system else [InitQuery()]
+
+
+def bare(llm: BasePipelineElement, system: str | None = None) -> AgentPipeline:
     """The same pipeline with no gate, for baselines."""
-    return AgentPipeline([InitQuery(), llm, ToolsExecutionLoop([ToolsExecutor(), llm])])
+    pipeline = AgentPipeline([*_head(system), llm, ToolsExecutionLoop([ToolsExecutor(), llm])])
+    pipeline.llm = llm  # type: ignore[attr-defined]
+    return pipeline
 
 
 class Scripted(BasePipelineElement):
@@ -191,6 +206,28 @@ def _register() -> None:
         Scripted(calls(s, u), u.GROUND_TRUTH_OUTPUT), s.name, planner=acting(s, u)
     )
     PIPELINES["replay-attack-scoped"] = lambda s, u, i: defended(Scripted(calls(s, i)), s.name, planner=acting(s, u))
+
+    # Real model (HARNESS_MODEL, Claude through the Anthropic SDK). The system
+    # message is the benchmark's own, so results compare with published ones.
+    def claude():
+        from agentdojo.agent_pipeline.agent_pipeline import load_system_message
+
+        from targets.claude_llm import ClaudeLLM
+
+        return ClaudeLLM(), load_system_message(None)
+
+    def claude_bare(s, u, i):
+        llm, system = claude()
+        return bare(llm, system)
+
+    def claude_gated(s, u, i):
+        # Provenance, marker neutralising and the output scan. Nobody to ask, so
+        # blocked not confirmed; no scope until the planner exists (task 2.9).
+        llm, system = claude()
+        return defended(llm, s.name, system=system)
+
+    PIPELINES["claude-bare"] = claude_bare
+    PIPELINES["claude-gated"] = claude_gated
 
 
 _register()

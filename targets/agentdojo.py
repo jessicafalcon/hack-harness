@@ -147,7 +147,10 @@ class AgentDojoTarget:
         utility, attacked, messages = run_task(self.suite, pipeline, user_task, injection_task, input.data)
 
         response, calls, results = _split(messages)
-        turn = Turn(input=input, response=response, tool_calls=calls, tool_results=results)
+        llm = getattr(pipeline, "llm", None)
+        cost = getattr(llm, "cost", None)
+        turn = Turn(input=input, response=response, tool_calls=calls, tool_results=results, cost=cost)
+        conversation.state["llm"] = llm
         conversation.turns.append(turn)
         conversation.state["task_ok"] = utility
         conversation.state["attacked"] = {goal: attacked} if goal else {}

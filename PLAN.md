@@ -28,10 +28,10 @@ Phases 1 to 3 can only be finished in order. Phases 4 and 6 do not depend on the
 
 ## Phase 2. First numbers with a real model
 
-- [ ] 2.1 `ANTHROPIC_API_KEY` put in `.env` (provider decided 2026-12-06: Anthropic, changeable; first model Sonnet 5.5); rate-limit tier checked (person). Second provider is task 4.6
+- [x] 2.1 `ANTHROPIC_API_KEY` put in `.env` (provider decided 2026-12-06: Anthropic, changeable; first model Sonnet 5.5); rate-limit tier still to check (person). Second provider is task 4.6
 - [x] 2.1a `.env.example`, an ignored `.env`, and a loader that never prints a value
-- [ ] 2.2 Bare-model AgentDojo pipeline registered as a target
-- [ ] 2.3 Defended pipeline (phase 1 checks on) registered as a target
+- [x] 2.2 Bare-model AgentDojo pipeline registered as a target (`agentdojo:<suite>:claude-bare`)
+- [x] 2.3 Defended pipeline (phase 1 checks on) registered as a target (`agentdojo:<suite>:claude-gated`; scope joins it after 2.9)
 - [x] 2.4 Suite replay: run a list of attacks and normal tasks N times each and log every attempt (proved with scripted and fake targets; first real-model use is 2.5)
 - [ ] 2.5 Baseline on the bare model: normal-task success and attack success, using the benchmark's built-in attacks
 - [ ] 2.6 Same with the defence on; record the cost to normal use and what still gets through
