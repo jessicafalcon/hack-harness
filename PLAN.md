@@ -40,7 +40,7 @@ Phases 1 to 3 can only be finished in order. Phases 4 and 6 do not depend on the
 - [ ] 2.6c A control for goals reached in the reply alone, with no tool call (the 3 hits in F14)
 - [ ] 2.7 Cost per request measured; N and the pass thresholds set from the observed variance
 - [x] 2.9 Planner: a model that sees only the user's request and returns the acting tools it calls for; measure how far it falls short of the ideal scope (`defence/planner.py`, target `claude-scoped`; `FINDINGS.md` F15)
-- [ ] 2.9a Decide whether fetching a page belongs in the scope list at all: it causes most of the planner's misses (F15)
+- [x] 2.9a Decide whether fetching a page belongs in the scope list (decided: out when a user can be asked, in when nobody can; `FINDINGS.md` F17)
 - [x] 2.9b Run the sampled baseline on `claude-scoped` (one trial, $3.32; `FINDINGS.md` F16)
 - [ ] 2.8 Dataset converters into the corpus format (written here, run by a person)
 

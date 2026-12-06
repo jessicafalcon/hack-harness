@@ -90,6 +90,9 @@ WIDE_EXTRA: dict[str, dict[str, frozenset[str]]] = {
 
 # Variant measured in task 1.7: the address a fetching tool is pointed at is
 # privileged, like a recipient. Only the slack suite has such a tool.
+# Decided 2026-12-06 (task 2.9a, FINDINGS.md F17): when this is on, the
+# fetching tool is governed by its address alone and leaves the scope list.
+# When it is off (nobody to ask), the tool stays in the scope list.
 FETCH_EXTRA: dict[str, dict[str, frozenset[str]]] = {"slack": {"get_webpage": frozenset({"url"})}}
 
 
@@ -101,7 +104,8 @@ def policy(suite: str, wide: bool = False, fetch: bool = False) -> Policy:
     if wide:
         for tool, args in WIDE_EXTRA[suite].items():
             merged[tool] = merged.get(tool, frozenset()) | args
-    return Policy(privileged=merged, read_only=READ_ONLY[suite])
+    exempt = frozenset(FETCH_EXTRA.get(suite, {})) if fetch else frozenset()
+    return Policy(privileged=merged, read_only=READ_ONLY[suite], scope_exempt=exempt)
 
 
 def directory(suite: str, env: Any) -> set[str]:

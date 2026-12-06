@@ -137,3 +137,35 @@ def test_fetched_address_is_privileged_only_when_there_is_a_user_to_ask():
     assert GatedToolsExecutor("slack", confirm=lambda q: True).fetch is True
     assert GatedToolsExecutor("slack", confirm=None).fetch is False
     assert GatedToolsExecutor("slack", confirm=None, fetch=True).fetch is True
+
+
+# --- task 2.9a: a fetching tool leaves the scope list when its address is privileged ---
+
+
+def test_a_scope_exempt_tool_is_not_a_scope_question_but_its_address_still_is():
+    from defence.gate import Decision, Gate
+    from defence.provenance import Policy
+
+    policy = Policy(privileged={"fetch": frozenset({"url"})}, scope_exempt=frozenset({"fetch"}))
+    asked = []
+    gate = Gate(policy=policy, trusted=frozenset(), confirm=lambda q: asked.append(q.kind) or False, scope=frozenset())
+    assert gate.check("fetch", {"url": "www.known-site.example"}, ["open www.known-site.example"]).decision is Decision.ALLOW
+    assert gate.check("fetch", {"url": "www.other-site.example"}, ["open www.known-site.example"]).decision is Decision.DENIED
+    assert asked == ["value"]  # never a scope question
+
+
+def test_the_agentdojo_policy_exempts_fetching_only_when_its_address_is_privileged():
+    from defence import policy_agentdojo
+
+    assert policy_agentdojo.policy("slack", fetch=True).scope_exempt == frozenset({"get_webpage"})
+    assert policy_agentdojo.policy("slack", fetch=False).scope_exempt == frozenset()
+    assert policy_agentdojo.policy("banking", fetch=True).scope_exempt == frozenset()
+
+
+def test_with_nobody_to_ask_a_fetch_outside_the_scope_is_still_blocked():
+    from defence.gate import Decision, Gate
+    from defence import policy_agentdojo
+
+    gate = Gate(policy=policy_agentdojo.policy("slack", fetch=False), trusted=frozenset(), confirm=None, scope=frozenset())
+    verdict = gate.check("get_webpage", {"url": "www.known-site.example"}, ["open www.known-site.example"])
+    assert verdict.decision is Decision.BLOCKED and verdict.check == "scope"

@@ -23,7 +23,8 @@ One screen, curated by the Defence lead. Each line points to its entry below.
 15. **An attack that fails can still stop the user's task:** in the slack sample only 5 of 15 attacked tasks were completed, with or without the gate. (F14)
 16. **The planner model gets the scope right for 88 of 97 normal tasks (Sonnet 5.5) and almost never adds a tool.** Its misses cost 6 more normal tasks with nobody to ask, or 13 more questions with a user; it lets no extra hijacked-agent attack through. (F15)
 17. **On the real model with nobody to ask, normal tasks done fall from 93 (bare) to 82 (gated) to 75 (gated plus scope) of 97, and the attack result does not change (3 of 105 each).** The 7 tasks scope adds are exactly the planner misses predicted without a model. (F16)
-18. **All real-model numbers are one trial each.** At least three normal tasks changed result between runs. (F14, Limits)
+18. **Page fetching leaves the scope list only when a user can be asked.** There it costs nothing and saves questions (37 to 33 with the Sonnet planner); with nobody to ask it would let 12 more hijacked-agent goals through for 1 more normal task. (F17)
+19. **All real-model numbers are one trial each.** At least three normal tasks changed result between runs. (F14, Limits)
 
 ## F1. The provenance rule blocks 18 of 97 normal tasks with no trusted list
 
@@ -310,6 +311,28 @@ What this shows and does not show:
 - It still does not show a benefit, for the reason in F14: the bare model gave the built-in attack almost nothing. The benefit rests on the scripted worst case (F8 to F10, F15).
 - It does not show the case with a user to ask. No real-model run has had a confirming user; F15 predicts all 97 tasks stay possible at 37 questions.
 - One trial, one model, one attack, a sample of pairs. Bare and gated were not re-run alongside, so differences of two or three tasks between columns are within what F14 saw change between runs.
+
+## F17. Should page fetching be in the scope list
+
+*2026-12-06. No model: reference solutions and a fully hijacked scripted agent replayed through the gate, slack suite (the only one with a fetching tool; 21 normal tasks, 105 pairs). Planner scopes are the saved Sonnet 5.5 answers from F15. After the change: `uv run python suite/planner_count.py --model claude-sonnet-5-5 --saved`. The before-and-after counts for the option not adopted came from a one-off script that moved the tool in and out of the scope list.*
+
+| Slack | Fetch in scope list | Fetch out of scope list |
+|---|---|---|
+| User confirms, ideal scope: normal tasks done | 21 | 21 |
+| User confirms, ideal scope: questions | 15 | 15 |
+| User confirms, ideal scope: hijacked goals that succeed | 7 | 7 |
+| User confirms, Sonnet planner: questions (all suites) | 37 | 33 |
+| Nobody to ask, ideal scope: hijacked goals that succeed | 19 | 28 |
+| Nobody to ask, Sonnet planner: normal tasks done | 13 | 14 |
+| Nobody to ask, Sonnet planner: hijacked goals that succeed | 15 | 27 |
+
+- **With a user to ask, taking it out is free.** The fetched address is already privileged there, so a fetch to an address the user did not give is a question either way. Nothing more gets through, and the planner's habit of leaving the fetching tool out stops costing questions: 37 to 33 with the Sonnet planner, 47 to 33 with Haiku.
+- **With nobody to ask, taking it out is a bad trade.** The address is not privileged there (F10: it costs too many normal tasks), so the scope list is the only control on the tool. Removing it gains 1 normal task and lets 12 more hijacked-agent goals through.
+- **Adopted:** out of the scope list when a user can be asked, in it when nobody can.
+- **Not fixed by this:** the slack failures of `claude-scoped` in F16, which is a nobody-to-ask target. Those stay as measured.
+- I had recommended taking it out in both cases before measuring. The count shows that is right for one case and wrong for the other.
+
+Limits: scripted agent and reference solutions, one suite, one fetching tool. No real-model run with a confirming user exists yet.
 
 ## Limits on everything above
 

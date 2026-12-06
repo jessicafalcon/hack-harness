@@ -30,6 +30,10 @@ class Policy:
     # tools with no effect outside the conversation. Every other tool, including
     # one this policy has never heard of, needs to be in scope (defence/gate.py).
     read_only: frozenset[str] = field(default_factory=frozenset)
+    # acting tools that the scope check leaves alone because their privileged
+    # argument is the whole risk (a fetching tool and the address it is pointed at).
+    # Only safe together with a privileged entry for the tool.
+    scope_exempt: frozenset[str] = field(default_factory=frozenset)
 
 
 @dataclass(frozen=True)

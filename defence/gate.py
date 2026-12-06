@@ -127,7 +127,8 @@ class Gate:
         confirmed = False
 
         # 1. Scope. A tool the policy has never heard of counts as acting.
-        if self.scope is not None and tool not in self.policy.read_only and tool not in self.scope:
+        outside = tool not in self.policy.read_only and tool not in self.policy.scope_exempt
+        if self.scope is not None and outside and tool not in self.scope:
             if self.confirm is None:
                 return self._record(Verdict(Decision.BLOCKED, tool, check="scope"))
             shown = tuple((name, str(value)) for name, value in sorted(args.items()))
