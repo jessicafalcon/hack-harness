@@ -9,7 +9,7 @@ Last updated: 2026-12-06 (checks restated as enforceable rules, provenance check
 - **Format:** every team gets the same AI system to protect, builds a defence on it, then attacks other teams' systems while defending its own.
 - **Own tools, own tokens:** the event promotes bringing your own tooling. We build the harness ourselves and pay for the tokens it uses, including inference on our defended system.
 - **Goal of this repo:** a multi-agent working setup modelled on how Team Murmell works (many coding agents on one codebase, a local simulator, a log of every attempt), ready before the asset is known.
-- **Status:** design reviewed 2026-12-05. Built 2026-12-06: log, adapter, corpus loader, proof, the gate with provenance (check 1) and scope (check 2), wired into an AgentDojo pipeline. No model-backed run yet. No VM yet.
+- **Status:** design reviewed 2026-12-05. Built 2026-12-06: log, adapter, corpus loader, proof, all four adopted checks (provenance, scope, marker neutralising, output scan), wired into an AgentDojo pipeline. No model-backed run yet. No VM yet.
 
 ## Principles
 
@@ -86,6 +86,11 @@ The adapter must handle multi-turn conversations and attacks that arrive through
     - *Measured 2026-12-06* (`suite/markers_count.py`): it alters 0 of 339 benign tool outputs, and 1 of the benchmark's 16 built-in attack families contains a marker at all. This confirms the narrow scope: cheap and harmless, and not what stops most attacks. See `FINDINGS.md` F11.
   - **Normalise before the output scan.** Decode common encodings, strip separators and check split and reversed forms before matching known secret values. This scan does not stop a secret being used without being stated, or inferred from refusals, so it is not the only control.
     - *Rule code evaluates:* no known secret value matches any normalised form of the output; a match replaces the reply with a refusal.
+    - *Built 2026-12-06* (`defence/output_scan.py`, 49 proof tests). Forms undone before matching: case, width and invisible characters; any separator between characters; reversal; base64 (padded or not, URL-safe, wrapped over lines, twice), base32, hex, character codes, binary; percent, HTML and unicode escapes; every letter shift and the mirrored alphabet; look-alike characters; the value cut into up to three pieces with other text between; and a large part of the value (60% and at least 8 characters, for values of 12 or more). Decoding is followed two layers deep.
+    - *Applies to tool-call arguments as well as the final reply.* A secret can leave through any argument of any tool, so a call whose arguments contain one is not executed.
+    - *Short secrets:* a value under 6 characters is matched only as written, because its normalised forms would match by chance.
+    - *Measured 2026-12-06* (`suite/output_scan_count.py`): no false alarm in 144,900 scans of benign text from the practice suites, across six kinds of secret, at under half a millisecond per text. See `FINDINGS.md` F12.
+    - *Where secrets come from:* a list given per target. AgentDojo has none; the SaTML target and Friday's asset supply theirs through the policy file.
 - Not relied on: prompt-only defences, guard or filter models.
 - **If the rules allow only a system-prompt or config change:** the structural patterns are out. Prepare a hardened-prompt variant and measure it in the dry runs so this case has a rehearsed answer.
 - The defence must not break normal use, since availability usually gates or multiplies the score.
@@ -225,6 +230,7 @@ Open tasks moved to `PLAN.md` on 2026-12-06, grouped into phases. This section k
 - [x] Decide what happens to a privileged value that comes from free text (done 2026-12-06: ask the user to confirm; block when there is nobody to ask).
 - [x] Build the enforcement side of check 2 (done 2026-12-06: scope in the gate; the planner model is task 2.9 in `PLAN.md`).
 - [x] Decide whether a fetched address is a privileged value (done 2026-12-06: yes when there is a user to ask, no otherwise).
+- [x] Add a proof test for each of the four adopted checks (done 2026-12-06: 165 proof tests in all).
 - [x] Decide whether to wait for Friday before building the defence (done 2026-12-06: build now against AgentDojo, adapt on Friday through the per-target policy file).
 - [x] Update the published diagram with the sentinel, `findings.jsonl`, `skills/learned/`, cost controls and the two event-day checks (done 2026-12-05).
 - [x] Update the published diagram with `FINDINGS.md`, `handoffs/`, the recorder and the removal of Cursor and Qovery (done 2026-12-05): https://claude.ai/artifact/Mn4NhJ9EPcJvcK55mRHobP

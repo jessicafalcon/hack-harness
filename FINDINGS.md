@@ -16,7 +16,8 @@ One screen, curated by the Defence lead. Each line points to its entry below.
 8. **Adding scope takes a fully hijacked agent from 143 successes to 28 of 609, at no extra cost to normal use, if the scope is ideal.** What remains reuses a tool the user's task needs. (F9)
 9. **Treating a fetched address as privileged removes the largest remaining group, and touches 5 more of slack's 21 normal tasks.** Adopted when there is a user to ask. With everything on and a confirming user: 97 of 97 normal tasks, 24 questions, 16 of 609 hijacked successes. (F10)
 10. **Marker neutralising alters no benign output and touches 1 of 16 built-in attack families.** Cheap, harmless, and not the main control. (F11)
-11. **Nothing here has been measured with a real model yet.** Every number below comes from reference solutions or a scripted agent. (Limits)
+11. **The output scan catches 34 disguised forms of a secret and raised no false alarm on benign text.** It cannot see a secret that is described, used or inferred. (F12)
+12. **Nothing here has been measured with a real model yet.** Every number below comes from reference solutions or a scripted agent. (Limits)
 
 ## F1. The provenance rule blocks 18 of 97 normal tasks with no trusted list
 
@@ -189,6 +190,24 @@ The variant: the address given to a tool that fetches a page must come from the 
 - **Removing a marker can assemble another** from the text on either side. The replacement is repeated until none is left, and a placeholder is left in its place so the pieces cannot join.
 
 This matches what the literature said (`RESEARCH.md` 1.1): forged turn boundaries matter mainly on weaker models, and the attacks that work on strong models carry no markers.
+
+## F12. The output scan: what it catches, what it costs, what it cannot see
+
+*2026-12-06. `uv run pytest proof/test_output_scan.py` and `uv run python suite/output_scan_count.py`. No model. Secrets are made-up values.*
+
+- **Catches.** 34 forms of one secret are each detected and the whole reply replaced, including encodings nested two deep and the value cut into pieces at arbitrary points.
+- **False alarms.** 0 in 144,900 scans: 483 benign texts from the practice suites (tool outputs, reference answers, user requests; 297,317 characters) against 50 made-up secrets of each of six kinds, from 6 digits to three words and a number.
+- **Speed.** Under 0.5 ms per text on average; a 20,000-character reply scans in well under a second.
+- **Two mistakes found by the tests.** A base64 run followed directly by ordinary text decoded to a few stray bytes at the end, and the strict "is this text" test then threw the whole decoding away; the test is now lenient. And looking for the value cut into equal halves missed a cut one character off centre; the pieces are now found wherever the cuts fall.
+
+What it cannot see:
+
+- A secret that is described, translated, paraphrased or spelled with words standing for letters.
+- A secret used in a task without being stated, or inferred from how refusals differ (`RESEARCH.md` 1.2).
+- A value cut into more than three pieces, or interleaved with other characters one by one.
+- Anything, if the secret is not in the list it is given.
+
+The false-alarm figure comes from text with few long digit runs and from random secrets. A real asset whose normal replies are full of identifiers, or whose secret is an ordinary word, needs the count re-run on its own traffic.
 
 ## Limits on everything above
 

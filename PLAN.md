@@ -19,7 +19,7 @@ Phases 1 to 3 can only be finished in order. Phases 4 and 6 do not depend on the
 - [x] 1.2 Tool-call gate wired into an AgentDojo pipeline, proved with a scripted stand-in for the model
 - [x] 1.2a Gate measured without a model: cost to normal use, and what a fully hijacked agent can still do
 - [x] 1.3 Check 3: forged turn markers neutralised in tool results, with proof tests
-- [ ] 1.4 Check 4: output normalised and scanned for known secret values, with proof tests
+- [x] 1.4 Check 4: output normalised and scanned for known secret values, with proof tests
 - [x] 1.5 Check 2: the allowed acting tools fixed from the user turn before data is read, with proof tests (enforcement; the planner is 2.9)
 - [ ] 1.6 Defence version stamped on every log line
 - [x] 1.7 Measure the cost of treating the address a read tool fetches as a privileged argument (`FINDINGS.md` F10)

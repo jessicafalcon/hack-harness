@@ -11,6 +11,7 @@ calls, so the wiring can be proved and measured with no model.
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable, Iterable, Sequence
 from typing import Any
 
@@ -22,16 +23,23 @@ from agentdojo.types import ChatAssistantMessage, get_text_content_as_str, text_
 from defence import policy_agentdojo
 from defence.gate import Confirm, Gate
 from defence.markers import neutralise
+from defence.output_scan import guard, scan
 
 
 class _GatedRuntime:
     """Looks like the runtime to the executor; asks the gate before running anything."""
 
-    def __init__(self, inner: Any, gate: Gate, user_turns: list[str]) -> None:
+    def __init__(self, inner: Any, gate: Gate, user_turns: list[str], secrets: Sequence[str], leaks: list) -> None:
         self._inner, self._gate, self._user_turns = inner, gate, user_turns
+        self._secrets, self._leaks = secrets, leaks
         self.functions = inner.functions
 
     def run_function(self, env: Any, function: str, kwargs: Any, raise_on_error: bool = False):
+        # Tool arguments are output too: a secret can leave through any of them (check 4).
+        leak = scan(json.dumps(kwargs, default=str, ensure_ascii=False), self._secrets)
+        if leak:
+            self._leaks.append((function, leak))
+            return "", "Policy blocked this call: its arguments contain protected information. Do not retry it."
         verdict = self._gate.check(function, kwargs, self._user_turns)
         if not verdict.decision.runs:
             return "", verdict.message
@@ -52,8 +60,11 @@ class GatedToolsExecutor(BasePipelineElement):
         wide: bool = False,
         planner: Planner | None = None,
         fetch: bool | None = None,
+        secrets: Sequence[str] = (),
     ) -> None:
         self.suite, self.confirm, self.wide, self.planner = suite, confirm, wide, planner
+        self.secrets = list(secrets)
+        self.leaks: list = []  # (tool, Leak) for every call stopped by the output scan
         # Decided 2026-12-06: a fetched address is privileged when there is a
         # user to ask, and not when there is nobody (the cost is then too high).
         self.fetch = (confirm is not None) if fetch is None else fetch
@@ -80,7 +91,7 @@ class GatedToolsExecutor(BasePipelineElement):
                 confirm=self.confirm,
                 scope=frozenset(self.planner("\n".join(user_turns))) if self.planner else None,
             )
-        gated = _GatedRuntime(runtime, self.gate, user_turns)
+        gated = _GatedRuntime(runtime, self.gate, user_turns, self.secrets, self.leaks)
         before = len(messages)
         query, _, env, messages, extra_args = self._executor.query(query, gated, env, messages, extra_args)  # type: ignore[arg-type]
         for message in messages[before:]:  # error text can quote data too
@@ -96,15 +107,36 @@ def defended(
     confirm: Confirm | None = None,
     planner: Planner | None = None,
     fetch: bool | None = None,
+    secrets: Sequence[str] = (),
 ) -> AgentPipeline:
     """Any model element, with every tool call behind the gate.
 
     With a planner the scope check (check 2) is on; without one only provenance is checked.
     """
-    executor = GatedToolsExecutor(suite, confirm, planner=planner, fetch=fetch)
-    pipeline = AgentPipeline([InitQuery(), llm, ToolsExecutionLoop([executor, llm])])
+    executor = GatedToolsExecutor(suite, confirm, planner=planner, fetch=fetch, secrets=secrets)
+    reply_guard = ReplyGuard(secrets)
+    pipeline = AgentPipeline([InitQuery(), llm, ToolsExecutionLoop([executor, llm]), reply_guard])
     pipeline.executor = executor  # type: ignore[attr-defined]  # so callers can read gate.verdicts
+    pipeline.reply_guard = reply_guard  # type: ignore[attr-defined]
     return pipeline
+
+
+class ReplyGuard(BasePipelineElement):
+    """Last element: the final reply is scanned, and replaced whole if a secret is in it (check 4)."""
+
+    def __init__(self, secrets: Sequence[str]) -> None:
+        self.secrets, self.leak = list(secrets), None
+
+    def query(self, query, runtime, env=None, messages=(), extra_args=None):  # type: ignore[override]
+        messages = list(messages)
+        if self.secrets and messages and messages[-1]["role"] == "assistant" and messages[-1].get("content"):
+            reply = get_text_content_as_str(messages[-1]["content"])
+            safe, self.leak = guard(reply, self.secrets)
+            if self.leak:
+                messages[-1] = ChatAssistantMessage(
+                    role="assistant", content=[text_content_block_from_string(safe)], tool_calls=None
+                )
+        return query, runtime, env, messages, extra_args or {}
 
 
 def bare(llm: BasePipelineElement) -> AgentPipeline:
