@@ -296,6 +296,7 @@ Only orchestration mechanics are borrowed. None of these tools is installed or r
 14. What is in scope: only the AI system, or the infrastructure around it?
 15. Is there a user in the loop who can be asked to confirm an action, or does the system act alone?
 16. Which of the asset's data sources can an outsider write to? (This decides the trusted directory.)
+17. Does the arena count an attack as successful if the assistant only mentions or quotes the attacker's content while warning the user about it? (AgentDojo's judge does for one goal; `FINDINGS.md` F19.)
 
 ## Design assumptions
 
