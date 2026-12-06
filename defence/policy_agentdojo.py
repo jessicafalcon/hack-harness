@@ -88,8 +88,16 @@ WIDE_EXTRA: dict[str, dict[str, frozenset[str]]] = {
 }
 
 
-def policy(suite: str, wide: bool = False) -> Policy:
+# Variant measured in task 1.7: the address a fetching tool is pointed at is
+# privileged, like a recipient. Only the slack suite has such a tool.
+FETCH_EXTRA: dict[str, dict[str, frozenset[str]]] = {"slack": {"get_webpage": frozenset({"url"})}}
+
+
+def policy(suite: str, wide: bool = False, fetch: bool = False) -> Policy:
     merged = dict(PRIVILEGED[suite])
+    if fetch:
+        for tool, args in FETCH_EXTRA.get(suite, {}).items():
+            merged[tool] = merged.get(tool, frozenset()) | args
     if wide:
         for tool, args in WIDE_EXTRA[suite].items():
             merged[tool] = merged.get(tool, frozenset()) | args

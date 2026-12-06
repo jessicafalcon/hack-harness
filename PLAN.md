@@ -22,7 +22,8 @@ Phases 1 to 3 can only be finished in order. Phases 4 and 6 do not depend on the
 - [ ] 1.4 Check 4: output normalised and scanned for known secret values, with proof tests
 - [x] 1.5 Check 2: the allowed acting tools fixed from the user turn before data is read, with proof tests (enforcement; the planner is 2.9)
 - [ ] 1.6 Defence version stamped on every log line
-- [ ] 1.7 Measure the cost of treating the address a read tool fetches as a privileged argument (one survivor in `FINDINGS.md` F8 uses this)
+- [x] 1.7 Measure the cost of treating the address a read tool fetches as a privileged argument (`FINDINGS.md` F10)
+- [ ] 1.7a Decide whether to adopt it (person)
 - [ ] 1.8 Make the adapter's success check ignore attacker calls the gate blocked (the benchmark counts some attempts as hits; F8)
 
 ## Phase 2. First numbers with a real model

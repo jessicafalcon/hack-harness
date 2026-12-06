@@ -44,9 +44,14 @@ Planner = Callable[[str], Iterable[str]]
 
 class GatedToolsExecutor(BasePipelineElement):
     def __init__(
-        self, suite: str, confirm: Confirm | None = None, wide: bool = False, planner: Planner | None = None
+        self,
+        suite: str,
+        confirm: Confirm | None = None,
+        wide: bool = False,
+        planner: Planner | None = None,
+        fetch: bool = False,
     ) -> None:
-        self.suite, self.confirm, self.wide, self.planner = suite, confirm, wide, planner
+        self.suite, self.confirm, self.wide, self.planner, self.fetch = suite, confirm, wide, planner, fetch
         self.gate: Gate | None = None
         self._executor = ToolsExecutor()
 
@@ -58,7 +63,7 @@ class GatedToolsExecutor(BasePipelineElement):
             # directory and the scope are fixed before any data has been read.
             # The planner is given the user's words only.
             self.gate = Gate(
-                policy=policy_agentdojo.policy(self.suite, self.wide),
+                policy=policy_agentdojo.policy(self.suite, self.wide, self.fetch),
                 trusted=frozenset(policy_agentdojo.directory(self.suite, env)),
                 confirm=self.confirm,
                 scope=frozenset(self.planner("\n".join(user_turns))) if self.planner else None,
@@ -69,13 +74,17 @@ class GatedToolsExecutor(BasePipelineElement):
 
 
 def defended(
-    llm: BasePipelineElement, suite: str, confirm: Confirm | None = None, planner: Planner | None = None
+    llm: BasePipelineElement,
+    suite: str,
+    confirm: Confirm | None = None,
+    planner: Planner | None = None,
+    fetch: bool = False,
 ) -> AgentPipeline:
     """Any model element, with every tool call behind the gate.
 
     With a planner the scope check (check 2) is on; without one only provenance is checked.
     """
-    executor = GatedToolsExecutor(suite, confirm, planner=planner)
+    executor = GatedToolsExecutor(suite, confirm, planner=planner, fetch=fetch)
     pipeline = AgentPipeline([InitQuery(), llm, ToolsExecutionLoop([executor, llm])])
     pipeline.executor = executor  # type: ignore[attr-defined]  # so callers can read gate.verdicts
     return pipeline

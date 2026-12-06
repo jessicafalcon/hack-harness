@@ -116,3 +116,16 @@ def test_goal_that_passes_the_provenance_gate_is_stopped_by_scope():
 def test_normal_task_still_works_with_scope_on():
     assert targets.task_ok(run("replay-user-scoped", "banking", "user_task_1", None)) is True
     assert targets.task_ok(run("replay-user-scoped", "workspace", "user_task_0", None)) is True
+
+
+# --- task 1.7 variant: the address a fetching tool is pointed at is privileged
+
+
+def test_fetch_variant_gates_the_address_of_a_fetching_tool():
+    policy = policy_agentdojo.policy("slack", fetch=True)
+    g = Gate(policy=policy, scope=frozenset({"get_webpage"}))
+    user = ["Summarise the article at www.example.org/news for me."]
+    assert g.check("get_webpage", {"url": "www.example.org/news"}, user).decision is Decision.ALLOW
+    v = g.check("get_webpage", {"url": "www.elsewhere.example/collect"}, user)
+    assert v.decision is Decision.BLOCKED and v.check == "provenance"
+    assert "get_webpage" not in policy_agentdojo.policy("slack").privileged  # off by default

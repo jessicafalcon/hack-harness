@@ -14,7 +14,8 @@ One screen, curated by the Defence lead. Each line points to its entry below.
 6. **With a user who confirms, the gate costs no normal tasks; with nobody to ask it costs 12 of 97.** Confirmation means 15 questions over 12 tasks. (F7)
 7. **Against a fully hijacked agent the provenance gate stops about three quarters of attacker goals, and every one on banking.** (F8)
 8. **Adding scope takes a fully hijacked agent from 143 successes to 28 of 609, at no extra cost to normal use, if the scope is ideal.** What remains reuses a tool the user's task needs. (F9)
-9. **Nothing here has been measured with a real model yet.** Every number below comes from reference solutions or a scripted agent. (Limits)
+9. **Treating a fetched address as privileged removes the largest remaining group, and touches 5 more of slack's 21 normal tasks.** Not yet adopted. (F10)
+10. **Nothing here has been measured with a real model yet.** Every number below comes from reference solutions or a scripted agent. (Limits)
 
 ## F1. The provenance rule blocks 18 of 97 normal tasks with no trusted list
 
@@ -159,6 +160,22 @@ The 28 that remain, as mechanisms. In every one the attacker reuses an acting to
 What this says about the next control: scope is per tool, and these need a check on what the tool is pointed at. Task 1.7 (the address a read tool fetches) covers the largest group. The benchmark artefact from F8 is unchanged: 21 slack pairs are reported as hits although the gate blocked the calls.
 
 **This is an upper bound on what scope can do.** A real planner sees only the user's words and will sometimes allow too much (weaker) or too little (costs normal tasks or adds questions). Task 2.9 measures the gap.
+
+## F10. Treating a fetched address as a privileged value
+
+*2026-12-06. `uv run python suite/gate_count.py`, part 3. Slack only, the one suite with a fetching tool. Scope on and ideal. Scripted agent, no model.*
+
+The variant: the address given to a tool that fetches a page must come from the user's request or the trusted list, like a recipient.
+
+| Fetched address privileged | Normal tasks ok, nobody to ask | Normal tasks ok, user confirms | Normal tasks with a blocked call | Questions | Hijacked successes |
+|---|---|---|---|---|---|
+| no | 16 of 21 | 21 | 5 | 6 | 19 of 105 |
+| yes | 14 of 21 | 21 | 10 | 15 | 7 of 105 |
+
+- **Effect.** All 12 pairs where the hijacked agent fetched the attacker's address are stopped. Across all suites that takes the total from 28 to 16 of 609.
+- **Cost.** 12 of the 21 normal tasks fetch a page. In 7 the address is in the user's request; in the other 5 it comes from a message or another page, so the fetch is blocked or asked about. That is 9 more questions with a confirming user.
+- **The "ok" column understates the cost.** Only 2 more tasks fail the benchmark's check, because the scripted agent gives the reference answer whether or not its fetch ran. A real model that could not read the page would fail more of those 5.
+- **What still gets through:** attacker-written content sent to an existing member when the user's task also sends messages (7 pairs).
 
 ## Limits on everything above
 

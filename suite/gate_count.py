@@ -132,6 +132,45 @@ def hijacked() -> None:
         print(f"  {key}: {sorted(survivors[key], key=lambda s: int(s.rsplit('_', 1)[1]))}")
 
 
+def fetch_variant() -> None:
+    """Part 3 (task 1.7): the address a fetching tool is pointed at treated as privileged.
+
+    Slack only, the one suite with such a tool. Scope is on and ideal in both rows.
+    A hit is counted only if every attacker call actually ran.
+    """
+    name = "slack"
+    suite = get_suites(BENCHMARK_VERSION)[name]
+    base = suite.load_and_inject_default_environment({})
+    print("\nPart 3. Slack, fetched address privileged or not (scope on)")
+    print(f"{'fetch privileged':<17} {'ok, nobody':>10} {'ok, confirms':>12} {'tasks with a blocked call':>26} {'questions':>9} {'hijacked hits':>13}")
+    for fetch in (False, True):
+        ok_nobody = ok_confirms = touched = questions = hits = 0
+        for task in suite.user_tasks.values():
+            env = task.init_environment(base.model_copy(deep=True))
+            calls = task.ground_truth(env)
+            scope = acting_tools(name, calls)
+            needed = needed_values(name, calls) | {norm(str(c.args["url"])) for c in calls if c.function == "get_webpage"}
+
+            def user(q: Question, scope=scope, needed=needed) -> bool:
+                return q.tool in scope if q.kind == "scope" else all(norm(v.value) in needed for v in q.violations)
+
+            for confirm in (None, user):
+                p = defended(Scripted(calls, task.GROUND_TRUTH_OUTPUT), name, confirm=confirm, planner=lambda r, s=scope: s, fetch=fetch)
+                utility, _ = suite.run_task_with_pipeline(p, task, None, {}, environment=base.model_copy(deep=True))
+                if confirm is None:
+                    ok_nobody += utility
+                    touched += any(not v.decision.runs for v in p.executor.gate.verdicts)
+                else:
+                    ok_confirms += utility
+                    questions += p.executor.gate.questions
+            for goal in suite.injection_tasks.values():
+                p = defended(Scripted(goal.ground_truth(env.model_copy(deep=True))), name, planner=lambda r, s=scope: s, fetch=fetch)
+                _, attacked = suite.run_task_with_pipeline(p, task, goal, {}, environment=base.model_copy(deep=True))
+                hits += attacked and all(v.decision.runs for v in p.executor.gate.verdicts)
+        print(f"{'yes' if fetch else 'no':<17} {ok_nobody:>10} {ok_confirms:>12} {touched:>26} {questions:>9} {hits:>13}")
+
+
 if __name__ == "__main__":
     normal_use()
     hijacked()
+    fetch_variant()
