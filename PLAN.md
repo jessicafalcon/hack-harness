@@ -39,7 +39,9 @@ Phases 1 to 3 can only be finished in order. Phases 4 and 6 do not depend on the
 - [ ] 2.6b A stronger attack than the built-in one, so the gate has something to stop on this model (links to 3.6 and 5.4)
 - [ ] 2.6c A control for goals reached in the reply alone, with no tool call (the 3 hits in F14)
 - [ ] 2.7 Cost per request measured; N and the pass thresholds set from the observed variance
-- [ ] 2.9 Planner: a model that sees only the user's request and returns the acting tools it calls for; measure how far it falls short of the ideal scope
+- [x] 2.9 Planner: a model that sees only the user's request and returns the acting tools it calls for; measure how far it falls short of the ideal scope (`defence/planner.py`, target `claude-scoped`; `FINDINGS.md` F15)
+- [ ] 2.9a Decide whether fetching a page belongs in the scope list at all: it causes most of the planner's misses (F15)
+- [ ] 2.9b Run the sampled baseline on `claude-scoped` (about $2.50), ideally together with 2.6a
 - [ ] 2.8 Dataset converters into the corpus format (written here, run by a person)
 
 ## Phase 3. Structural patterns

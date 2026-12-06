@@ -27,6 +27,7 @@ from agentdojo.agent_pipeline.tool_execution import tool_result_to_str
 from agentdojo.functions_runtime import FunctionCall
 from agentdojo.types import ChatAssistantMessage, get_text_content_as_str, text_content_block_from_string
 
+from defence.planner import ModelPlanner
 from defence import policy_agentdojo
 from defence.gate import Confirm, Gate
 from defence.markers import neutralise
@@ -183,6 +184,12 @@ class Scripted(BasePipelineElement):
         return query, runtime, env, [*messages, message], extra_args or {}
 
 
+def acting_tools(suite: Any) -> dict[str, str]:
+    """Name and description of every tool of the suite that is not read-only."""
+    read_only = policy_agentdojo.READ_ONLY[suite.name]
+    return {f.name: f.description for f in suite.tools if f.name not in read_only}
+
+
 def _register() -> None:
     """Model-free pipelines for the proof: a scripted agent, with and without the gate."""
     from targets.agentdojo import PIPELINES
@@ -226,8 +233,14 @@ def _register() -> None:
         llm, system = claude()
         return defended(llm, s.name, system=system)
 
+    def claude_scoped(s, u, i):
+        # claude-gated plus the scope check, with the scope from the planner model.
+        llm, system = claude()
+        return defended(llm, s.name, system=system, planner=ModelPlanner(acting_tools(s)))
+
     PIPELINES["claude-bare"] = claude_bare
     PIPELINES["claude-gated"] = claude_gated
+    PIPELINES["claude-scoped"] = claude_scoped
 
 
 _register()

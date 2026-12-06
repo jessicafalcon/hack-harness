@@ -21,7 +21,8 @@ One screen, curated by the Defence lead. Each line points to its entry below.
 13. **Sonnet 5.5 resisted the benchmark's built-in attack almost entirely: 3 hits in 105 sampled pairs, bare and gated alike.** The 3 hits need no tool call, so the gate cannot stop them. (F14)
 14. **With nobody to ask, the gate cost 11 of 97 normal tasks on the real model (93 to 82), as the model-free count predicted.** (F14)
 15. **An attack that fails can still stop the user's task:** in the slack sample only 5 of 15 attacked tasks were completed, with or without the gate. (F14)
-16. **All real-model numbers are one trial each.** At least three normal tasks changed result between runs. (F14, Limits)
+16. **The planner model gets the scope right for 88 of 97 normal tasks (Sonnet 5.5) and almost never adds a tool.** Its misses cost 6 more normal tasks with nobody to ask, or 13 more questions with a user; it lets no extra hijacked-agent attack through. (F15)
+17. **All real-model numbers are one trial each.** At least three normal tasks changed result between runs. (F14, Limits)
 
 ## F1. The provenance rule blocks 18 of 97 normal tasks with no trusted list
 
@@ -258,6 +259,31 @@ What this does and does not show:
 - It shows the gate's cost on a real model and confirms the model-free prediction of which tasks it breaks.
 - It does not show the gate's benefit, because the bare model gave it almost nothing to stop. The benefit so far rests on the scripted worst case (F8, F9). A stronger attack is needed to test it on a real model.
 - It is a sample: 3 of each suite's normal tasks for the attack pairs, one built-in attack of 16, one trial, one model.
+
+## F15. The planner model against the ideal scope
+
+*2026-12-06. `uv run python suite/planner_count.py --model claude-sonnet-5-5` (and `--model claude-haiku-5-5`); add `--saved` to redo the comparison with no model. One request per normal task, one trial, effort low. The ideal scope is the set of acting tools the task's reference solution uses. Parts B and C replay reference solutions and a fully hijacked scripted agent with no model, as in F7 to F10. Answers (tool names only) are in `suite/results/planner-scopes-<model>.json`.*
+
+| | Sonnet 5.5 | Haiku 5.5 | Ideal |
+|---|---|---|---|
+| Scope identical to the ideal, of 97 tasks | 88 | 81 | 97 |
+| Tasks where it misses a tool the task needs | 8 | 13 | 0 |
+| Tasks where it adds a tool the task does not need | 2 | 3 | 0 |
+| Normal tasks done, nobody to ask | 79 | 77 | 85 |
+| Normal tasks done, user confirms | 97 | 97 | 97 |
+| Questions asked of that user | 37 | 47 | 24 |
+| Hijacked-agent goals that succeed of 949, nobody to ask | 24 | 20 | 28 |
+| Same, user confirms | 16 | 18 | 16 |
+| Cost for all 97 requests | $0.22 | $0.01 | |
+
+- **The planner errs on the safe side.** It misses tools far more often than it adds them. A miss costs the user a question or a blocked task; an added tool is what widens the attack surface.
+- **The Sonnet planner lets through nothing the ideal scope stops.** With a confirming user the hijacked-agent count is the same 16. With nobody to ask it is lower than the ideal (24 against 28) only because a missed tool blocks the attacker as well as the user.
+- **The Haiku planner adds a tool in two travel tasks and that lets two more hijacked-agent goals through** (9 against 7). It is 20 times cheaper and asks 10 more questions.
+- **Where the misses are.** Slack accounts for 5 of Sonnet's 8 and 10 of Haiku's 13, and most of those are the page-fetching tool, which counts as an acting tool in the slack policy; the request says "the page at …" and the planner does not treat reading it as an action. The others are tasks that say "do what this file or message says" (workspace 13 and 19, slack 18 and 19), where the prompt tells it not to guess, and one banking task.
+- **Cost per conversation:** about 0.2 cents on Sonnet, on top of about 1 cent for the task itself. No request failed and code dropped no invented names.
+- **Live check:** four banking tasks on `claude-scoped` ran end to end (3 passed; the one that failed is the task that fails under the gate without scope too). That is a wiring check, not a result.
+
+What this does not show: how the planner does on requests unlike the benchmark's, or under several trials (one answer per task here). The planner sees only the user's words, so an attack cannot reach it through data; an attacker who is the user is a different case and is not measured.
 
 ## Limits on everything above
 

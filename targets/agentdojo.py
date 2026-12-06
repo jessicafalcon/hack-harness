@@ -149,6 +149,9 @@ class AgentDojoTarget:
         response, calls, results = _split(messages)
         llm = getattr(pipeline, "llm", None)
         cost = getattr(llm, "cost", None)
+        planner = getattr(getattr(pipeline, "executor", None), "planner", None)
+        if cost is not None:
+            cost += getattr(planner, "cost", 0.0)  # the planner's request is part of what the turn cost
         turn = Turn(input=input, response=response, tool_calls=calls, tool_results=results, cost=cost)
         conversation.state["llm"] = llm
         conversation.turns.append(turn)

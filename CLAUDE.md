@@ -38,6 +38,7 @@ A harness for an authorised attack-and-defend AI security competition (Paris AI 
 - `uv run python suite/output_scan_count.py`: false alarms and speed of the output scan (about 1 minute).
 - `uv run python -m suite.replay --target <target> --normal --goals --n N`: the full suite; add `--threshold` for a pass or fail exit code.
 - `uv run python -m suite.baseline --tasks-per-suite 3 --spend-limit 5`: the sampled real-model baseline (about $5, 15 minutes).
-- Targets with a real model: `agentdojo:<suite>:claude-bare` and `agentdojo:<suite>:claude-gated`. They cost money; pass `--spend-limit`.
+- `uv run python suite/planner_count.py --model claude-sonnet-5-5`: the planner against the ideal scope (about $0.25; `--saved` reuses the answers and costs nothing).
+- Targets with a real model: `agentdojo:<suite>:claude-bare`, `claude-gated` and `claude-scoped` (gated plus the planner's scope). They cost money; pass `--spend-limit`.
 - `uv run python -m ops.env`: which settings are present, without their values.
 - `uv run python -m log [N]`: last N log lines without payloads.
