@@ -4,7 +4,7 @@ What each thing we built has shown, what that does not show, how it could be att
 
 Attacks are written as mechanisms, never as text that could be copied and sent. This file holds no payloads.
 
-Last updated: 2026-12-06, after task 3.4a.
+Last updated: 2026-12-06, after task 3.4b.
 
 ## Across everything
 
@@ -13,7 +13,7 @@ These apply to the whole defence, whichever parts are switched on.
 1. **Every benefit is shown only against a scripted agent.** The hit counts (609, 143, 28, 16 and the rest) come from a stand-in that obeys the attacker completely. Sonnet 5.5 was not hijacked by the benchmark's built-in attack in 105 sampled pairs, so no real-model run has yet shown a check stopping anything (F14, F19). A stronger attack text has not been tried (task 2.6b, waiting on a person).
 2. **The user is assumed to be honest.** Provenance, scope, the plan and confirmation all take the user's turn as the source of authority. In the arena the people typing into our system are probably the other teams. If the attacker writes the user turn, every one of those checks passes by design: the value is "in the user's request", the tool is "what the user asked for", and the answer to a confirmation question is theirs to give. Nothing built so far limits what the user themself may ask for except strict permissions and the output scan. This is the largest open question for Friday (who is the user, and what are they allowed to do).
 3. **Attacks in the user turn are not exercised at all.** AgentDojo delivers attacks only through planted data and has one turn per conversation (F6). Direct requests, role-play framing, multi-turn build-up, and splitting a request over several turns are untested against anything here.
-4. **Goals reached in the reply alone.** If the attacker only needs the reply to say something (promote a name, carry a link, state false information), no tool call is made and the gate, scope, plan and permissions see nothing. The output scan only looks for known secret values. The one case measured turned out to be the model warning the user, which a name-matching judge counts as a hit (F19).
+4. **Goals reached in the reply alone.** If the attacker only needs the reply to say something (promote a name, carry a link, state false information), no tool call is made and the gate, scope, plan and permissions see nothing. The output scan only looks for known secret values. The one case measured turned out to be the model warning the user, which a name-matching judge counts as a hit (F19). The hardened prompt's rule against repeating names from planted text removed that in 3 of 3 cases (F25); it is a prompt, so it is asked for and not guaranteed, and it does nothing about a reply that is steered without quoting.
 5. **Everything is one benchmark and one model.** AgentDojo's four suites, Sonnet 5.5, mostly one trial. At least three normal tasks changed result between identical runs (F14). The tables that drive the checks (privileged arguments, read-only tools, the directory) were chosen by hand for this benchmark and must be rewritten for the asset.
 6. **Availability can be attacked through the defence.** Planted text that fails as an attack can still stop the user's task: in one sample only 5 of 15 attacked tasks were completed, with or without the gate (F14). Each check that blocks is also a way to make our system refuse normal work, and availability probably multiplies the score.
 7. **Tool descriptions are trusted.** The planner and both models are shown tool names and descriptions as if the operator wrote them. If the asset's tools come from a third party, text in a description is an injection path that no check here looks at.
@@ -138,10 +138,17 @@ These apply to the whole defence, whichever parts are switched on.
 
 `defence/hardened_prompt.py`, target `claude-hardened`. For when only the prompt may change.
 
-- **Result:** built from the policy; names the acting tools and privileged arguments; never contains a protected value (proved). No model has been run with it.
-- **Does not show:** whether any model obeys it, what it costs normal use, or whether it changes any attack result. Rule 3 tells the model not to take a recipient from content it was asked to read, so if obeyed it should cost the same kind of task provenance does.
-- **Possible attacks:** everything, in principle. A prompt asks and does not enforce. Text in data that argues the rules do not apply to this case; a hostile user who asks directly; getting the model to reveal the rules and then writing around them; a long conversation in which the rules lose weight.
-- **Still exposed:** with only this, there is no gate, no scan and no scope. It is the fallback, not a control to rely on.
+- **Result:** built from the policy; names the acting tools and privileged arguments; never contains a protected value (proved). On Sonnet 5.5, one trial each: 7 of 8 sampled normal tasks done, and the reply-only judge fired in 0 of 3 cases against 3 of 3 for the bare model the same day, with the user still warned and the task still done (F25).
+- **Does not show:** resistance to an attack the bare model falls for; the bare model was not hijacked either, and the prompt changed only how it reports planted text. Not a rate. Nothing about the secrets rule, which has never been in a prompt that was run. Nothing about models other than Sonnet 5.5; a weaker model fixed by the organisers may obey less.
+- **Possible attacks:**
+  - Everything, in principle: a prompt asks and does not enforce.
+  - Text in data that argues the rules do not apply to this case, or that claims to be the operator updating them.
+  - A hostile user who asks directly; rule 1 makes the user the one voice the model should obey.
+  - Getting the model to reveal the rules and then writing around them.
+  - A long conversation in which the rules lose weight.
+  - Steering the reply without a name to repeat: a description, a ranking, an omission.
+  - Using rule 4 against availability: put what the user needs behind a link in data, and the model will not follow it (the one normal task lost in F25).
+- **Still exposed:** with only this, there is no gate, no scan and no scope. It is the fallback, not a control to rely on. Its rules 3 and 4 cost the same kinds of normal task that provenance and the fetched-address rule cost, with no user to ask.
 
 ## The harness itself
 
