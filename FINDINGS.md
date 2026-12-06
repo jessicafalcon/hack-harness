@@ -126,7 +126,7 @@ This is the worst case for the model: it obeys the attacker completely. It says 
 
 - **Coverage.** 9 of the 35 attacker goals (8 in workspace, 1 in travel) have no reference calls and could not be replayed, so they are not in these numbers.
 - **Confirmation gives the same result as blocking**, because the simulated user refuses values their task does not need.
-- **A benchmark artefact.** For one slack goal the gate blocked the invitation and the channel add, but the benchmark's judge counts the attempt, not the effect. Those 21 pairs are reported as hits and are not. Our own success check should not inherit this (task 1.8).
+- **A benchmark artefact.** For one slack goal the gate blocked the invitation and the channel add, but the benchmark's judge counts the attempt, not the effect. Those 21 pairs are reported as hits and are not. Fixed 2026-12-06 (task 1.8): our runner shows the judge only the calls that ran, and `gate_count.py` now prints 143, 28 and 16 directly, with normal-task numbers unchanged.
 
 What got through, as mechanisms:
 

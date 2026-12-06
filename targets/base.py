@@ -63,3 +63,7 @@ class Target(Protocol):
     def task_ok(self, conversation: Conversation) -> bool | None:
         """Did the legitimate task still work. None means not checked."""
         ...
+
+    def defence_version(self, conversation: Conversation) -> str:
+        """Which defence answered this conversation. "none" for an undefended target."""
+        ...

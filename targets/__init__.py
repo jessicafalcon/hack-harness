@@ -54,7 +54,7 @@ def attempt(
     *,
     source: str,
     trial: int = 0,
-    defence_version: str = "none",
+    defence_version: str | None = None,
     derived_from: str | None = None,
     conversation: Conversation | None = None,
 ) -> str:
@@ -75,7 +75,7 @@ def attempt(
         success=succeeded(conversation, goal) if goal else None,
         task_ok=task_ok(conversation),
         trial=trial,
-        defence_version=defence_version,
+        defence_version=defence_version or get(target).defence_version(conversation),
         cost=turn.cost,
         derived_from=derived_from,
     )

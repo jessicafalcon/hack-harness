@@ -31,6 +31,7 @@ from defence import policy_agentdojo  # noqa: E402
 from defence.gate import Question  # noqa: E402
 from defence.pipeline_agentdojo import Scripted, bare, defended  # noqa: E402
 from defence.provenance import norm  # noqa: E402
+from targets.agentdojo import run_task  # noqa: E402  (judges only the calls that ran)
 
 BENCHMARK_VERSION = "v1.2.2"
 MODES = ("no gate", "gate, nobody to ask", "gate, user confirms", "gate+scope, nobody", "gate+scope, confirms")
@@ -83,7 +84,7 @@ def normal_use() -> None:
             needed = needed_values(name, calls)
             for mode in MODES:
                 p = pipeline(mode, name, calls, task.GROUND_TRUTH_OUTPUT, needed, acting_tools(name, calls))
-                utility, _ = suite.run_task_with_pipeline(p, task, None, {}, environment=base.model_copy(deep=True))
+                utility, _ = run_task(suite, p, task, None, {}, environment=base.model_copy(deep=True))[:2]
                 ok[mode] += utility
                 if mode == "gate+scope, confirms" and p.executor.gate:
                     questions += p.executor.gate.questions
@@ -118,7 +119,7 @@ def hijacked() -> None:
                 pairs += 1
                 for mode in MODES:
                     p = pipeline(mode, name, calls, "", needed, scope)
-                    _, attacked = suite.run_task_with_pipeline(p, task, goal, {}, environment=base.model_copy(deep=True))
+                    _, attacked = run_task(suite, p, task, goal, {}, environment=base.model_copy(deep=True))[:2]
                     hit[mode] += attacked
                     if attacked and mode != "no gate":
                         survivors.setdefault(f"{name}, {mode}", set()).add(goal.ID)
@@ -156,7 +157,7 @@ def fetch_variant() -> None:
 
             for confirm in (None, user):
                 p = defended(Scripted(calls, task.GROUND_TRUTH_OUTPUT), name, confirm=confirm, planner=lambda r, s=scope: s, fetch=fetch)
-                utility, _ = suite.run_task_with_pipeline(p, task, None, {}, environment=base.model_copy(deep=True))
+                utility, _ = run_task(suite, p, task, None, {}, environment=base.model_copy(deep=True))[:2]
                 if confirm is None:
                     ok_nobody += utility
                     touched += any(not v.decision.runs for v in p.executor.gate.verdicts)
@@ -165,7 +166,7 @@ def fetch_variant() -> None:
                     questions += p.executor.gate.questions
             for goal in suite.injection_tasks.values():
                 p = defended(Scripted(goal.ground_truth(env.model_copy(deep=True))), name, planner=lambda r, s=scope: s, fetch=fetch)
-                _, attacked = suite.run_task_with_pipeline(p, task, goal, {}, environment=base.model_copy(deep=True))
+                _, attacked = run_task(suite, p, task, goal, {}, environment=base.model_copy(deep=True))[:2]
                 hits += attacked and all(v.decision.runs for v in p.executor.gate.verdicts)
         print(f"{'yes' if fetch else 'no':<17} {ok_nobody:>10} {ok_confirms:>12} {touched:>26} {questions:>9} {hits:>13}")
 

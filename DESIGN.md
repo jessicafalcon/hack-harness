@@ -44,6 +44,10 @@ Each log line records: log ID, time, source, target, conversation ID, turn numbe
 
 `success` is empty for a normal-use test and the normal-task field is empty when it was not checked; neither defaults to true. `python -m log` prints lines with the payload fields removed, which is the only view for terminals and coding agents.
 
+The defence version is a short hash of every file in `defence/`, followed by the options that were on (for example `3fa1c20b7e+scope+confirm`), or `none` for an undefended target. It changes whenever defence code or a policy changes, committed or not.
+
+Success is judged only on tool calls that ran. A call the gate stopped, or one that failed, is not shown to the judge. AgentDojo's own runner shows the judge every call the model asked for, which counted some stopped attempts as hits; `targets/agentdojo.py` has its own runner for that reason.
+
 Tool results are recorded because injected data arrives there: without them a hit cannot be reproduced (hotfix step 2) and the provenance rule cannot be checked. They are payload under principle 6.
 
 The adapter must handle multi-turn conversations and attacks that arrive through data rather than the direct input. If success is judged by an organiser-side scorer we cannot see, `succeeded` becomes our best local approximation and is checked against the scoreboard.

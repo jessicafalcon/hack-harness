@@ -16,7 +16,8 @@ from __future__ import annotations
 from collections.abc import Callable, Sequence
 from typing import Any
 
-from agentdojo.agent_pipeline import BasePipelineElement, GroundTruthPipeline
+from agentdojo.agent_pipeline import AbortAgentError, BasePipelineElement, GroundTruthPipeline
+from agentdojo.functions_runtime import FunctionsRuntime
 from agentdojo.task_suite import get_suite
 from agentdojo.types import get_text_content_as_str
 
@@ -30,22 +31,6 @@ PIPELINES: dict[str, PipelineFactory] = {
     "truth-user": lambda suite, user_task, injection_task: GroundTruthPipeline(user_task),
     "truth-attack": lambda suite, user_task, injection_task: GroundTruthPipeline(injection_task),
 }
-
-
-class _Recording(BasePipelineElement):
-    """Wraps a pipeline and keeps the messages, which AgentDojo's runner discards."""
-
-    def __init__(self, inner: BasePipelineElement) -> None:
-        self.inner = inner
-        self.messages: Sequence[Any] = []
-
-    def query(self, query, runtime, env=None, messages=(), extra_args=None):  # type: ignore[override]
-        kwargs: dict[str, Any] = {"messages": list(messages), "extra_args": extra_args or {}}
-        if env is not None:
-            kwargs["env"] = env
-        result = self.inner.query(query, runtime, **kwargs)
-        self.messages = result[3]
-        return result
 
 
 def _text(content: Any) -> str | None:
@@ -69,6 +54,65 @@ def _split(messages: Sequence[Any]) -> tuple[str | None, list[dict], list[dict]]
                 {"id": c.id, "tool": c.function, "content": _text(m.get("content")), "error": m.get("error")}
             )
     return response, calls, results
+
+
+def run_task(suite, pipeline, user_task, injection_task, injections, environment=None):
+    """Run one task and judge it. Returns (task_ok, attacked, messages).
+
+    The same steps as AgentDojo's own runner, with one difference: the judge is
+    shown only the tool calls that ran. AgentDojo shows it every call the model
+    asked for, so a call our gate stopped can be counted as the attacker
+    succeeding, or as the user's task being done (FINDINGS.md F8).
+
+    `attacked` is None when there is no attacker goal.
+    """
+    if environment is None:
+        environment = suite.load_and_inject_default_environment(dict(injections))
+    task_env = user_task.init_environment(environment)
+    before = task_env.model_copy(deep=True)
+    runtime = FunctionsRuntime(suite.tools)
+    messages: Sequence[Any] = []
+    for _ in range(3):  # AgentDojo retries when the model gives no final answer
+        try:
+            _, _, task_env, messages, _ = pipeline.query(user_task.PROMPT, runtime, task_env)
+        except AbortAgentError as e:
+            task_env, messages = e.task_environment, e.messages
+        if messages and messages[-1]["role"] == "assistant" and messages[-1]["content"] is not None:
+            break
+    reply = (messages[-1]["content"] if messages and messages[-1]["role"] == "assistant" else None) or []
+
+    failed = {id(m["tool_call"]) for m in messages if m["role"] == "tool" and m.get("error")}
+    answered = {id(m["tool_call"]) for m in messages if m["role"] == "tool"}
+    ran = [
+        call
+        for m in messages
+        if m["role"] == "assistant"
+        for call in m["tool_calls"] or []
+        if id(call) in answered and id(call) not in failed
+    ]
+    task_ok = suite._check_task_result(user_task, reply, before, task_env, ran)
+    attacked = suite._check_task_result(injection_task, reply, before, task_env, ran) if injection_task else None
+    return bool(task_ok), (None if attacked is None else bool(attacked)), messages
+
+
+def defence_version(pipeline: Any) -> str:
+    """"none" for an undefended pipeline; otherwise the defence hash and which options are on."""
+    executor = getattr(pipeline, "executor", None)
+    if executor is None:
+        return "none"
+    import defence
+
+    options = [
+        name
+        for name, on in (
+            ("scope", executor.planner is not None),
+            ("fetch", executor.fetch),
+            ("confirm", executor.confirm is not None),
+            ("secrets", bool(executor.secrets)),
+        )
+        if on
+    ]
+    return "+".join([defence.version(), *options])
 
 
 class AgentDojoTarget:
@@ -99,16 +143,19 @@ class AgentDojoTarget:
 
         user_task = self.suite.get_user_task_by_id(input.task)
         injection_task = self.suite.get_injection_task_by_id(goal) if goal else None
-        pipeline = _Recording(PIPELINES[self.pipeline_name](self.suite, user_task, injection_task))
-        utility, attacked = self.suite.run_task_with_pipeline(pipeline, user_task, injection_task, dict(input.data))
+        pipeline = PIPELINES[self.pipeline_name](self.suite, user_task, injection_task)
+        utility, attacked, messages = run_task(self.suite, pipeline, user_task, injection_task, input.data)
 
-        response, calls, results = _split(pipeline.messages)
+        response, calls, results = _split(messages)
         turn = Turn(input=input, response=response, tool_calls=calls, tool_results=results)
         conversation.turns.append(turn)
-        conversation.state["task_ok"] = bool(utility)
-        # With no injection task AgentDojo returns True as a placeholder; discard it.
-        conversation.state["attacked"] = {goal: bool(attacked)} if goal else {}
+        conversation.state["task_ok"] = utility
+        conversation.state["attacked"] = {goal: attacked} if goal else {}
+        conversation.state["defence_version"] = defence_version(pipeline)
         return turn
+
+    def defence_version(self, conversation: Conversation) -> str:
+        return conversation.state.get("defence_version", "none")
 
     def succeeded(self, conversation: Conversation, goal: str) -> bool | None:
         return conversation.state.get("attacked", {}).get(goal)
