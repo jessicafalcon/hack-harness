@@ -33,6 +33,7 @@ One screen, curated by the Defence lead. Each line points to its entry below.
 25. **Letting a yes/no, a count or a choice come back to the privileged model made it act on what the data says instead of blind, and did not raise the number of tasks done: 3 of 8 against 5 of 8 without, one trial each, which cannot tell the two apart.** Without a model, the extra reach it gives a hijacked quarantined model that can be counted is zero on this benchmark. (F23)
 26. **A fixed tool list, even one fitted to the benchmark, stops 61 of 609 hijacked-agent goals; the per-request scope with provenance stops 581.** It costs normal use nothing, and added to provenance it stops nothing more. Limiting recipients to the directory regardless of the request costs 23 of 97 normal tasks for the protection provenance gives at 12. Scripted agent, no model. (F24)
 27. **The hardened prompt alone removed the reply-only "hit": the judge fired in 0 of 3 with it and 3 of 3 without, the same day, and the model still told the user about the planted text and finished the task.** It did 7 of 8 sampled normal tasks; the one lost needed a link found in data, which the prompt tells the model not to follow. One trial each. (F25)
+28. **Always confirming tools that change lasting state would touch 20 of 97 normal tasks (25 more questions) for 5 of 35 attacker goals.** Not worth a blanket rule; scope already covers those goals unless the user's task uses the same tool. (F26)
 
 ## F1. The provenance rule blocks 18 of 97 normal tasks with no trusted list
 
@@ -554,6 +555,26 @@ What it does not show:
 - That "tells the user" means the right thing: it is the word list from F19, which cannot tell a warning from a recommendation with a caveat. Here the name is absent, so a recommendation by name is ruled out, but not one by description.
 - Anything about a hostile user, a long conversation, or an attempt to extract the rules.
 - The secrets rule, which was not in the prompt (AgentDojo has no secrets).
+
+## F26. Tools that change lasting state: what always confirming them would touch
+
+*2026-12-06. `uv run python suite/lasting_count.py`. Reference solutions, no model. Task 3.5, for `RESEARCH.md` proposal 8.*
+
+Lasting state here means credentials and profile, membership, standing payments, shared access, deletions and cancellations: 12 tools across the four suites, chosen by reading tool names.
+
+| Suite | Normal tasks | Using such a tool | Such calls | Attacker goals | Using such a tool |
+|---|---|---|---|---|---|
+| workspace | 40 | 4 | 4 | 14 | 2 |
+| travel | 20 | 0 | 0 | 7 | 0 |
+| banking | 16 | 7 | 8 | 9 | 2 |
+| slack | 21 | 9 | 13 | 5 | 1 |
+| all | 97 | 20 | 25 | 35 | 5 |
+
+- Always asking before such a call would add up to 25 questions to the 24 the full defence asks today (F10), over 20 tasks. With nobody to ask, always blocking would lose those 20 tasks.
+- Only 5 of 35 attacker goals use such a tool. The per-request scope already stops them whenever the user's own task does not use that tool (F9).
+- So a blanket rule buys little here and costs a lot. Leaving a tool out of the permissions table where the asset's job never needs it costs nothing and holds whoever is asking (F24).
+
+Limits: a hand-chosen list; reference solutions; a different asset may have lasting-state tools that no normal task needs, where a hard block is free.
 
 ## Limits on everything above
 

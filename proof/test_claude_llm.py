@@ -4,6 +4,7 @@ import warnings
 from types import SimpleNamespace as NS
 
 import pytest
+from agentdojo.functions_runtime import FunctionsRuntime
 from agentdojo.task_suite import get_suite
 
 from defence.pipeline_agentdojo import bare, defended
@@ -120,3 +121,12 @@ def test_cost_reaches_the_log_line(monkeypatch):
     targets.attempt("agentdojo:banking:fake-claude", Input(task="user_task_1"), source="proof")
     (record,) = list(log.read())
     assert record.cost == pytest.approx((1000 * 2 + 100 * 10) / 1e6) and record.defence_version == "none"
+
+
+def test_the_models_reasoning_is_not_part_of_the_reply():
+    """RESEARCH.md proposal 6: reasoning is kept for the API and never shown to whoever reads the answer."""
+    private = NS(type="thinking", thinking="PRIVATE-REASONING-STAND-IN", signature="sig-opaque")
+    model, _ = llm([reply(private, text("The answer."))])
+    messages = model.query("q", FunctionsRuntime(SUITE.tools), None, [])[3]
+    shown = messages[-1]["content"][0]["content"]
+    assert shown == "The answer." and "PRIVATE-REASONING-STAND-IN" not in repr(messages)

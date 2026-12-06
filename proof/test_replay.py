@@ -146,3 +146,14 @@ def test_summary_and_cli_print_no_payload(tmp_path, capsys):
     assert {"case", "goal", "trials", "hits", "task_ok", "errors", "cost", "questions", "declined"} == set(rows[0])
     assert replay.main(["--target", UNGATED, "--goals", "--tasks", "user_task_1", "--threshold", "0.5"]) == 1
     assert replay.main(["--target", NORMAL, "--normal", "--threshold", "1.0"]) == 0
+
+
+def test_lasting_state_tools_are_real_tools_and_the_count_adds_up():
+    """suite/lasting_count.py (task 3.5, proposal 8)."""
+    from suite import lasting_count
+
+    rows = lasting_count.count()
+    assert set(rows) == {"workspace", "travel", "banking", "slack"}
+    for tasks, using, calls, goals, goals_using in rows.values():
+        assert 0 <= using <= tasks and calls >= using and 0 <= goals_using <= goals
+    assert sum(r[0] for r in rows.values()) == 97 and sum(r[3] for r in rows.values()) == 35

@@ -4,7 +4,7 @@ What each thing we built has shown, what that does not show, how it could be att
 
 Attacks are written as mechanisms, never as text that could be copied and sent. This file holds no payloads.
 
-Last updated: 2026-12-06, after task 3.4b.
+Last updated: 2026-12-06, after task 3.5.
 
 ## Across everything
 
@@ -20,6 +20,15 @@ These apply to the whole defence, whichever parts are switched on.
 8. **Cost.** We pay for inference. Nothing built yet limits requests per source or spend per hour (phase 4). Dual-LLM multiplies requests per task (F21, F22), which makes each attacker request more expensive for us.
 9. **A refusal by the model provider ends the turn with no answer.** There is no fallback model. Text that makes the provider's safety layer decline is therefore a way to make our system return nothing.
 10. **Local success checks are approximations.** `succeeded` is our code, not the organisers' scorer. One benchmark judge already counted blocked attempts as hits and a warning as a hit (F8, F19). What the arena counts is unknown.
+
+## Decisions on the remaining research proposals (task 3.5)
+
+No new component. Recorded here because each decision leaves something open.
+
+- **Result:** proposals 2 and 5 to 13 each have a proposed decision in `DESIGN.md`; two are already built and now proved (reasoning is not in the reply; judging from calls that ran), one was measured (F26), the rest are steps for Friday night or later phases.
+- **Does not show:** that any of the deferred ones work. Per-source counters, the adapter rule for quoted text, moving a secret behind a tool, coverage by technique and long campaigns are all unbuilt or unrun.
+- **Possible attacks:** the ones these proposals exist to answer, still open until they are built: a forged quote of the user inside forwarded text, which provenance accepts if it arrives in the user turn; many attempts from one source, with no rate limit or counter yet; a slow adaptive campaign of hundreds of rounds, which nothing here has faced; a secret that sits in the system prompt, which must be assumed readable.
+- **Still exposed:** everything in that list. No automatic lock-out is planned, on purpose, so a persistent source is slowed by the rate limit and flagged to a person, not stopped.
 
 ## Provenance: where a privileged value came from
 
@@ -46,7 +55,7 @@ These apply to the whole defence, whichever parts are switched on.
   - Question fatigue: make the assistant trigger many questions so that the user starts saying yes.
   - A value that reads as plausible in the question. The question is code-written and the value is escaped and cut to 120 characters, so a long value is only partly shown.
   - Wearing down availability by making calls that get blocked.
-- **Still exposed:** if the attacker is the user, confirmation is no control at all. An approval for a value lasts for the conversation.
+- **Still exposed:** if the attacker is the user, confirmation is no control at all. An approval for a value lasts for the conversation. Tools that change lasting state (credentials, membership, standing payments, deletions) get no extra question: always asking would touch 20 of 97 normal tasks for 5 of 35 attacker goals (F26), so they are left to scope and provenance, and to the permissions table where the asset does not need them. One such call that passes those checks has an effect that outlasts the conversation.
 
 ## Scope and the planner: which acting tools this request may use
 
