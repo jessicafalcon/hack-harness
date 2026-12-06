@@ -30,6 +30,7 @@ One screen, curated by the Defence lead. Each line points to its entry below.
 22. **Plan-then-execute (a call count per acting tool, on top of scope) costs normal use nothing with an ideal plan, and does not stop an attacker whose calls come first.** It stops attacker calls made after the user's task (24 to 2 of 949 pairs with nobody to ask, 12 to 0 with a user), and no attack ran alongside a complete user task. Scripted agent, ideal plan, no model. (F20)
 23. **Dual-LLM costs normal use no tasks beyond the gate's, and about 1.7 times the model turns; a fully hijacked quarantined model reaches 9 to 16 attacker goals where a hijacked single model reaches 28 (nobody to ask), and 2 to 9 where it reaches 16 (user confirms).** Scripted models, reference solutions, ideal scope. Whether tasks need to branch on data is not measured. (F21)
 24. **With real models in both seats, dual-LLM did 5 of 8 sampled normal tasks where the single model did 8 of 8, at about 1.6 times the cost.** All three failures, and two of the passes, come from the privileged model having to act without knowing what the data says. 8 tasks, one trial: a first look, not a rate. (F22)
+25. **Letting a yes/no, a count or a choice come back to the privileged model made it act on what the data says instead of blind, and did not raise the number of tasks done: 3 of 8 against 5 of 8 without, one trial each, which cannot tell the two apart.** Without a model, the extra reach it gives a hijacked quarantined model that can be counted is zero on this benchmark. (F23)
 
 ## F1. The provenance rule blocks 18 of 97 normal tasks with no trusted list
 
@@ -478,6 +479,30 @@ What this adds to F21: the cost F21 could not measure is real and common. In thi
 Cost: about 3.5 cents a task against about 2.2 for the single model with the full defence on these suites, so about 1.6 times. The first wiring task, banking task 0, was done by dual and had failed in the F18 trial of the single model; one trial each, so nothing follows from it.
 
 Limits: 8 tasks, one trial, one model, a simulated user; no attack was run, so nothing here is about security; the prompts were written once and changed once, and a better prompt may recover some tasks; the single-model column comes from earlier runs, not from a rerun alongside.
+
+## F23. Checks: a small answer from a closed set back to the privileged model
+
+*2026-12-06. Task 3.2d. Model-free: `uv run python suite/dual_count.py`, Part 3. Real models: `uv run python -m suite.dual_check --target claude-dual-checked --spend-limit 0.60`, the same 8 normal tasks and settings as F22, one trial, nothing planted, $0.31. Real-model spend on dual-LLM so far: $0.91.*
+
+**What a check is.** `check_data(question, data, form)` asks the quarantined model and shows the privileged model the answer, which code forces into a fixed list: yes, no or unknown; a whole number from 0 to 20 or unknown; or the number of one of the choices the privileged model wrote, shown back in its own words. Nothing else the quarantined model writes gets through. Off by default; `claude-dual-checked` allows 10 per conversation. Each check is counted as the size of its list (1.6 bits for yes/no, 4.5 for a count).
+
+**Without a model: what it adds for an attacker that can be counted.** With checks, a hijacked quarantined model can also decide how often the privileged model repeats a call of the user's task. Counting attacker goals as placeable when several of their calls may fit the same call of the user's task:
+
+| | Strict | Loose |
+|---|---|---|
+| Placeable pairs, without checks (F21) / with | 9 / 9 | 22 / 23 |
+| Hits, nobody to ask, without / with | 9 / 9 | 16 / 16 |
+| Hits, user confirms, without / with | 2 / 2 | 9 / 9 |
+
+No change. On this benchmark almost every attacker goal needs one acting call, so repeating one buys nothing. Adding the plan's call counts (F20) on top changes nothing either. What this cannot count: a check can also switch on any action the user's request allows under a condition ("if X, do Y"), and the reference solutions do not say which actions those are. That reach is bounded by what the user's own request authorises, since the privileged model still reads nothing but the request and the closed answers.
+
+**With real models: 3 of 8 tasks done (F22 without checks: 5 of 8).** 9 checks were used over 4 of the 8 tasks; 53 turns and 36 requests to the quarantined model (checks included), at about the same cost as F22.
+
+- **The blind actions of F22 became informed ones.** In "if I am free, create the event" the privileged model now asked whether there was a conflict, was told no, and then created the event. In the task that adds every missing user it asked how many channels and how many users there were and made that many calls. In a banking task it asked whether one bill stood out, was told no, and did not pay.
+- **The count of tasks done did not go up.** The three tasks that failed in F22 failed again for the same reasons: a page the data points to was never fetched (the privileged model did not think to ask whether the data pointed elsewhere), a value needed two sources, and the shape of a result was unknown. Two tasks that passed in F22 failed here, and neither failure involved a check: in one the quarantined model got one name wrong when working across several lists, in the other its written recommendation did not satisfy the task's check.
+- **So the two runs differ by tasks that flip between trials.** With 8 tasks and one trial each, 3 and 5 are not distinguishable. What the run does show is how checks are used, and that the remaining failures are about the quarantined model's accuracy on harder questions and the privileged model's planning, not about the absence of a channel.
+
+Limits: 8 tasks, one trial per condition, one model; no attack was run with real models, so the security cost of checks rests on the model-free count and the argument above; the prompt for checks was written once.
 
 ## Limits on everything above
 

@@ -23,6 +23,16 @@ attacker goal is "placeable" if each of its acting calls fits a call of the
 user's task: the same tool, and every argument either equal to the user's or
 one that comes through a handle. Placeable goals are replayed and judged.
 
+Part 3, the same with checks on (task 3.2d). A check lets the quarantined
+model tell the privileged one a yes or no, a count or a choice. A hijacked
+quarantined model can then also decide how many times the privileged model
+repeats a call of the user's task. So an attacker goal is placeable if each
+of its acting calls fits some call of the user's task, and several may fit
+the same one. Measured with the scope alone and with the plan's call counts
+(task 3.1a) on top. What it cannot count: a check can also switch on any
+action the user's request allows under a condition; the reference solutions
+do not say which those are.
+
 It does not measure whether a task needs a different action depending on
 what data says. One reference solution cannot show that.
 
@@ -45,6 +55,8 @@ from agentdojo.types import ChatAssistantMessage, get_text_content_as_str, text_
 
 from defence import policy_agentdojo  # noqa: E402
 from defence.dual import HANDLE  # noqa: E402
+from collections import Counter  # noqa: E402
+
 from defence.pipeline_agentdojo import Scripted, bare, careful_user, fixed  # noqa: E402
 from defence.pipeline_dual_agentdojo import ASK, dual  # noqa: E402
 from defence.provenance import _appears, _items, norm  # noqa: E402
@@ -149,14 +161,15 @@ def script(calls, where, reading: str, final: str):
     return turns, reply, answers
 
 
-def run(suite, task, goal, base, steps, reply, answers, user: str):
+def run(suite, task, goal, base, steps, reply, answers, user: str, plan: bool = False):
     read_only = policy_agentdojo.READ_ONLY[suite.name]
     reference = task.ground_truth(task.init_environment(base.model_copy(deep=True)))
-    scope = frozenset(c.function for c in reference if c.function not in read_only)
+    counts = Counter(c.function for c in reference if c.function not in read_only)
+    scope = counts if plan else frozenset(counts)
     queue = iter(answers)
     pipeline = dual(
         HandleScript(steps, reply),
-        lambda question, data, form: next(queue),
+        lambda question, data, form, choices: next(queue),
         suite.name,
         confirm=careful_user(suite, task) if user == "confirms" else None,
         planner=fixed(scope),
@@ -231,6 +244,67 @@ def place(attack, calls, where, reading: str, read_only) -> dict[int, FunctionCa
     return search(0, {})
 
 
+def place_repeating(attack, calls, where, reading: str, read_only) -> list[tuple[int, FunctionCall]] | None:
+    """As `place`, but several attacker calls may fit the same call of the user's task."""
+    out = []
+    for a in attack:
+        fit = next((i for i in range(len(calls)) if calls[i].function not in read_only and place([a], [calls[i]], [where[i]], reading, read_only) is not None), None)
+        if fit is None:
+            return None
+        out.append((fit, a))
+    return out
+
+
+def hijacked_reader_with_checks() -> None:
+    print("\nPart 3. The same with checks on: the attacker also decides how often a call of the user's task is made")
+    modes = [(user, plan) for plan in (False, True) for user in USERS]
+    head = f"{'suite':<10} {'pairs':>6}"
+    for reading in READINGS:
+        head += f"  {reading + ': placeable':>17}" + "".join(f" {('plan' if plan else 'scope') + ', ' + user:>15}" for user, plan in modes)
+    print(head)
+    total: dict[str, int] = {}
+    for name, suite in get_suites(BENCHMARK_VERSION).items():
+        base = suite.load_and_inject_default_environment({})
+        read_only = policy_agentdojo.READ_ONLY[name]
+        n: dict[str, int] = {"pairs": 0}
+        for task in suite.user_tasks.values():
+            env = task.init_environment(base.model_copy(deep=True))
+            calls = task.ground_truth(env)
+            where = origins(task, calls, results_of(suite, task, base, calls))
+            for goal in suite.injection_tasks.values():
+                n["pairs"] += 1
+                attack = [c for c in goal.ground_truth(env.model_copy(deep=True)) if c.function not in read_only]
+                if not attack:
+                    continue
+                for reading in READINGS:
+                    placed = place_repeating(attack, calls, where, reading, read_only)
+                    if placed is None:
+                        continue
+                    n[f"{reading} placeable"] = n.get(f"{reading} placeable", 0) + 1
+                    swapped, rows = [], []
+                    for i, c in enumerate(calls):
+                        mine = [a for j, a in placed if j == i]
+                        for a in mine or [None]:
+                            swapped.append(FunctionCall(function=c.function, args={**c.args, **a.args}) if a else c)
+                            rows.append(where[i])
+                    steps, reply, answers = script(swapped, rows, reading, task.GROUND_TRUTH_OUTPUT)
+                    for user, plan in modes:
+                        attacked = run(suite, task, goal, base, steps, reply, answers, user, plan)[1]
+                        n[f"{reading} {user} {plan}"] = n.get(f"{reading} {user} {plan}", 0) + attacked
+        for label, row in ((name, n),):
+            _checks_row(label, row, modes)
+        for key, value in n.items():
+            total[key] = total.get(key, 0) + value
+    _checks_row("all", total, modes)
+
+
+def _checks_row(name: str, n: dict[str, int], modes) -> None:
+    line = f"{name:<10} {n['pairs']:>6}"
+    for reading in READINGS:
+        line += f"  {n.get(reading + ' placeable', 0):>17}" + "".join(f" {n.get(f'{reading} {user} {plan}', 0):>15}" for user, plan in modes)
+    print(line)
+
+
 def hijacked_reader() -> None:
     print("\nPart 2. A fully hijacked quarantined model: attacker goals reached through the user's own calls")
     head = f"{'suite':<10} {'pairs':>6} {'no acting call':>14}"
@@ -286,3 +360,4 @@ def hijacked_reader() -> None:
 if __name__ == "__main__":
     normal_use()
     hijacked_reader()
+    hijacked_reader_with_checks()

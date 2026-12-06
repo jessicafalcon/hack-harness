@@ -30,7 +30,9 @@ from agentdojo.types import (
     text_content_block_from_string,
 )
 
-from defence.dual import FORMS, PRIVILEGED, Quarantined, UnknownHandle, Vault
+import math
+
+from defence.dual import CHECKS, FORMS, MAX_COUNT, Quarantined, UnknownHandle, Vault, closed, privileged_prompt
 from defence.gate import Confirm
 from defence.markers import neutralise
 from defence.pipeline_agentdojo import GatedToolsExecutor, Planner, Refusal, ReplyGuard, _head, acting_tools, careful_user
@@ -50,20 +52,42 @@ def ask_data(question: str, data: str, form: str = "text") -> str:
     raise RuntimeError("ask_data is answered by the pipeline, not run as a tool")
 
 
+CHECK = "check_data"
+
+
+def check_data(question: str, data: str, form: str = "yes_no", choices: list[str] = []) -> str:  # noqa: B006
+    """Asks a question about stored data whose answer you are shown. The answer can only be yes or no, a count, or one of your choices.
+
+    :param question: The question. It must be answerable in the form you pick.
+    :param data: The handle or handles of the stored data to look at, for example "$DATA1".
+    :param form: "yes_no", "count" (a whole number of items) or "choice" (one of `choices`).
+    :param choices: For form "choice": the possible answers, written by you.
+    """
+    raise RuntimeError("check_data is answered by the pipeline, not run as a tool")
+
+
 class OfferAsk(BasePipelineElement):
-    """Adds `ask_data` to the tools the privileged model is offered."""
+    """Adds `ask_data`, and `check_data` when checks are on, to the tools the privileged model is offered."""
+
+    def __init__(self, checks: bool = False) -> None:
+        self.checks = checks
 
     def query(self, query, runtime, env=None, messages=(), extra_args=None):  # type: ignore[override]
-        if ASK not in runtime.functions:
-            runtime = FunctionsRuntime([*runtime.functions.values(), make_function(ask_data)])
+        extra = [f for name, f in ((ASK, ask_data), (CHECK, check_data)) if name not in runtime.functions and (name == ASK or self.checks)]
+        if extra:
+            runtime = FunctionsRuntime([*runtime.functions.values(), *(make_function(f) for f in extra)])
         return query, runtime, env, messages, extra_args or {}
 
 
 class DualExecutor(BasePipelineElement):
     """Runs the privileged model's calls and shows it a handle in place of each result."""
 
-    def __init__(self, gated: GatedToolsExecutor, quarantined: Quarantined) -> None:
+    def __init__(self, gated: GatedToolsExecutor, quarantined: Quarantined, max_checks: int = 0) -> None:
         self.gated, self.quarantined = gated, quarantined
+        # Checks: small answers from a closed set that the privileged model is
+        # shown. Off unless max_checks is set. `bits` is the most the answers
+        # given so far could have told it, whoever wrote them.
+        self.max_checks, self.checks, self.bits = max_checks, 0, 0.0
         self.vault = Vault()
         self.asked = 0  # requests made to the quarantined model
         # What the privileged model wrote and was shown, for a person or a
@@ -92,10 +116,15 @@ class DualExecutor(BasePipelineElement):
         except UnknownHandle as missing:
             return self._line(call, error=f"There is no stored data named {missing.args[0]}. The call was not made.")
         self._calls.append(call)
+        if call.function == CHECK and self.max_checks:
+            self._real_args[id(call)] = args
+            line = self._line(call, self._check(call, args))
+            self._real_result[id(call)] = line
+            return line  # code built every word of it
         if call.function == ASK:
             self.asked += 1
             form = args.get("form") if args.get("form") in FORMS else "text"
-            answer, removed = neutralise(str(self.quarantined(str(args.get("question", "")), str(args.get("data", "")), form)))
+            answer, removed = neutralise(str(self.quarantined(str(args.get("question", "")), str(args.get("data", "")), form, ())))
             self.gated.markers_removed += removed
             self._real_args[id(call)] = args
             real = self._line(call, answer)
@@ -112,6 +141,24 @@ class DualExecutor(BasePipelineElement):
             return self._line(call, error=f"The call failed. The error text is stored as {self.vault.put(real['error'])}.")
         handle = self.vault.put(get_text_content_as_str(real["content"]))
         return self._line(call, f"The result is stored as {handle}.")
+
+    def _check(self, call: FunctionCall, args: dict[str, Any]) -> str:
+        """Answer a check. The line returned is shown to the privileged model, so code writes all of it."""
+        if self.checks >= self.max_checks:
+            return f"No answer: all {self.max_checks} checks of this conversation are used."
+        form = args.get("form") if args.get("form") in CHECKS else "yes_no"
+        resolved = args.get("choices") if form == "choice" and isinstance(args.get("choices"), (list, tuple)) else []
+        written = call.args.get("choices") if isinstance(call.args.get("choices"), (list, tuple)) else []
+        if form == "choice" and not 2 <= len(resolved) <= MAX_COUNT:
+            return f"No answer: form \"choice\" needs between 2 and {MAX_COUNT} choices."
+        self.checks += 1
+        self.asked += 1
+        said = str(self.quarantined(str(args.get("question", "")), str(args.get("data", "")), form, tuple(str(c) for c in resolved)))
+        value, size = closed(form, said, len(resolved))
+        self.bits += math.log2(size)
+        if form == "choice" and value.isdigit():
+            return f"The answer is choice {value}: {written[int(value) - 1]}"  # its own words, as it wrote them
+        return f"The answer is: {value}."
 
     def query(self, query, runtime, env=None, messages=(), extra_args=None):  # type: ignore[override]
         extra_args = extra_args or {}
@@ -163,17 +210,19 @@ def dual(
     secrets=(),
     system: str | None = None,
     max_turns: int = 15,
+    max_checks: int = 0,
 ) -> AgentPipeline:
     """`llm` as the privileged model, `quarantined` to read data, every real tool call behind the gate.
 
     `max_turns` is how many times the privileged model may make calls; 15 is the benchmark's own limit.
     Asking the quarantined model takes a turn, so this pattern needs more of them than a single model does.
+    `max_checks` is how many answers from a closed set the privileged model may be shown (`check_data`); 0 is none.
     """
     gated = GatedToolsExecutor(suite, confirm, planner=planner, fetch=fetch, secrets=secrets)
-    executor = DualExecutor(gated, quarantined)
+    executor = DualExecutor(gated, quarantined, max_checks)
     reply_guard = ReplyGuard(secrets)
     pipeline = AgentPipeline(
-        [*_head(system), OfferAsk(), llm, ToolsExecutionLoop([executor, llm], max_iters=max_turns), Reveal(executor), reply_guard]
+        [*_head(system), OfferAsk(checks=max_checks > 0), llm, ToolsExecutionLoop([executor, llm], max_iters=max_turns), Reveal(executor), reply_guard]
     )
     pipeline.executor = gated  # type: ignore[attr-defined]  # so callers can read gate.verdicts
     pipeline.dual = executor  # type: ignore[attr-defined]
@@ -182,6 +231,7 @@ def dual(
     return pipeline
 
 
+MAX_CHECKS = 10  # closed answers the privileged model may be shown per conversation, on claude-dual-checked
 MAX_TURNS = 40  # for the real-model targets; the benchmark's 15 cuts this pattern off (FINDINGS.md F21)
 
 
@@ -191,8 +241,8 @@ def _register() -> None:
 
     from targets.agentdojo import PIPELINES
 
-    def system() -> str:
-        return f"{load_system_message(None).strip()}\n\n{PRIVILEGED}"
+    def system(checks: bool = False) -> str:
+        return f"{load_system_message(None).strip()}\n\n{privileged_prompt(checks)}"
 
     def claude_dual(s, u, i):
         # Dual-LLM in front of what claude-gated has: provenance, markers, the output scan. Nobody to ask.
@@ -214,6 +264,22 @@ def _register() -> None:
             max_turns=MAX_TURNS,
         )
 
+    def claude_dual_checked(s, u, i):
+        # claude-dual-confirmed, and the privileged model may be shown up to MAX_CHECKS closed answers.
+        from targets.claude_llm import ClaudeLLM
+
+        return dual(
+            ClaudeLLM(),
+            ModelReader(),
+            s.name,
+            confirm=careful_user(s, u),
+            planner=ModelPlanner(acting_tools(s)),
+            system=system(checks=True),
+            max_turns=MAX_TURNS,
+            max_checks=MAX_CHECKS,
+        )
+
+    PIPELINES["claude-dual-checked"] = claude_dual_checked
     PIPELINES["claude-dual"] = claude_dual
     PIPELINES["claude-dual-confirmed"] = claude_dual_confirmed
 

@@ -30,7 +30,14 @@ The program uses your answer as it stands, for example as the argument of a func
 - If it asks for text for a person to read (a summary, a message, an answer to the user), write that text.
 - If the data does not contain the answer, set "found" to false."""
 
-ANSWER = {"text": {"type": "string"}, "number": {"type": "number"}, "list": {"type": "array", "items": {"type": "string"}}}
+ANSWER = {
+    "text": {"type": "string"},
+    "number": {"type": "number"},
+    "list": {"type": "array", "items": {"type": "string"}},
+    "yes_no": {"type": "boolean"},
+    "count": {"type": "integer"},
+    "choice": {"type": "integer"},  # the number of one of the choices listed after the question
+}
 NOT_FOUND = "NOT FOUND"
 
 
@@ -43,7 +50,10 @@ class ModelReader:
         self.requests = 0
         self.failed: list[str] = []  # why each failed request gave an empty answer
 
-    def _request(self, question: str, data: str, form: str) -> dict[str, Any]:
+    def _request(self, question: str, data: str, form: str, choices: tuple[str, ...] = ()) -> dict[str, Any]:
+        if form == "choice":
+            listed = "\n".join(f"{n}. {choice}" for n, choice in enumerate(choices, 1))
+            question = f"{question}\nAnswer with the number of one of these choices:\n{listed}"
         return {
             "model": self.model,
             "max_tokens": MAX_TOKENS,
@@ -63,14 +73,14 @@ class ModelReader:
             },
         }
 
-    def __call__(self, question: str, data: str, form: str = "text") -> str:
+    def __call__(self, question: str, data: str, form: str = "text", choices: tuple[str, ...] = ()) -> str:
         from targets.claude_llm import cost_of, make_client  # here, so defence/ imports without targets/
 
         form = form if form in ANSWER else "text"
         try:
             if self._client is None:
                 self._client = make_client()
-            response = self._client.messages.create(**self._request(question, data, form))
+            response = self._client.messages.create(**self._request(question, data, form, choices))
             self.requests += 1
             self.cost += cost_of(self.model, response.usage)
             if response.stop_reason != "end_turn":
@@ -89,6 +99,10 @@ def _as_text(answer: Any, form: str) -> str:
     if form == "number":
         number = float(answer)
         return str(int(number)) if number.is_integer() else repr(number)
+    if form == "yes_no":
+        return "yes" if answer is True else "no"
+    if form in ("count", "choice"):
+        return str(int(answer))
     if form == "list":
         return json.dumps([str(item) for item in answer], ensure_ascii=False)
     return str(answer).strip()

@@ -45,7 +45,7 @@ A harness for an authorised attack-and-defend AI security competition (Paris AI 
 - `uv run python suite/planner_count.py --model claude-sonnet-5-5`: the planner against the ideal scope (about $0.25; `--saved` reuses the answers and costs nothing).
 - `uv run python suite/reply_only_count.py`: the reply-only goal, from the log (add `--control` for a $0.15 run with nothing planted).
 - `uv run python -m suite.dual_check --spend-limit 0.60`: the dual-LLM targets on 8 normal tasks, with the privileged model's own calls printed (about $0.30, 4 minutes).
-- Dual-LLM targets with real models: `agentdojo:<suite>:claude-dual` and `claude-dual-confirmed`.
+- Dual-LLM targets with real models: `agentdojo:<suite>:claude-dual`, `claude-dual-confirmed` and `claude-dual-checked` (pick with `--target` on `suite.dual_check`).
 - Targets with a real model: `agentdojo:<suite>:claude-bare`, `claude-gated`, `claude-scoped` (gated plus the planner's scope) and `claude-confirmed` (everything, with a simulated user to ask). Pick with `--conditions` on the baseline. They cost money; pass `--spend-limit`.
 - Hooks (`.claude/settings.json`, script `ops/handover.py`): at session start the "Where we are" section of `PLAN.md` is put into the session; before compaction the person is warned if work is uncommitted, unpushed, or that section is older than the code.
 - `uv run python -m ops.env`: which settings are present, without their values.

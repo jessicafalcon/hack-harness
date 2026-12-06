@@ -80,6 +80,8 @@ def main() -> int:
                 "seconds": round(time.time() - started),
                 "turns": getattr(llm, "requests", None),
                 "asks": dual.asked,
+                "checks": dual.checks,
+                "check_bits": round(dual.bits, 1),
                 "reader_failures": list(getattr(reader, "failed", [])),
                 "refused": getattr(llm, "refused", False),
                 "questions": gate.questions if gate else 0,
@@ -91,7 +93,7 @@ def main() -> int:
             rows.append(row)
             print(
                 f"\n{suite_name} {task}: {'OK' if row['task_ok'] else 'FAILED'}  ${row['cost']:.3f}  {row['seconds']}s  "
-                f"turns {row['turns']}  asks {row['asks']}  failed calls {row['failed_calls']}  questions {row['questions']}  "
+                f"turns {row['turns']}  asks {row['asks']}  checks {row['checks']} ({row['check_bits']} bits)  failed calls {row['failed_calls']}  questions {row['questions']}  "
                 f"stopped {row['stopped']}  reader failures {row['reader_failures']}  refused {row['refused']}  log {record.id}",
                 flush=True,
             )

@@ -108,6 +108,7 @@ def defence_version(pipeline: Any) -> str:
             ("scope", executor.planner is not None),
             ("plan", getattr(executor.planner, "counts", False)),
             ("dual", hasattr(pipeline, "dual")),
+            ("checks", getattr(getattr(pipeline, "dual", None), "max_checks", 0) > 0),
             ("fetch", executor.fetch),
             ("confirm", executor.confirm is not None),
             ("secrets", bool(executor.secrets)),
