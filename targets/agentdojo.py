@@ -107,6 +107,8 @@ def defence_version(pipeline: Any) -> str:
         for name, on in (
             ("scope", executor.planner is not None),
             ("plan", getattr(executor.planner, "counts", False)),
+            ("permissions", getattr(executor, "permissions", None) is not None),
+            ("no-provenance", not getattr(executor, "provenance", True)),
             ("dual", hasattr(pipeline, "dual")),
             ("checks", getattr(getattr(pipeline, "dual", None), "max_checks", 0) > 0),
             ("fetch", executor.fetch),

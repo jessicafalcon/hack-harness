@@ -11,6 +11,7 @@ calls, so the wiring can be proved and measured with no model.
 
 from __future__ import annotations
 
+import dataclasses
 import json
 from collections import Counter
 from collections.abc import Callable, Iterable, Mapping, Sequence
@@ -28,6 +29,7 @@ from agentdojo.agent_pipeline.tool_execution import tool_result_to_str
 from agentdojo.functions_runtime import FunctionCall
 from agentdojo.types import ChatAssistantMessage, get_text_content_as_str, text_content_block_from_string
 
+from defence.permissions import Permissions
 from defence.planner import ModelPlanner
 from defence.provenance import norm
 from defence import policy_agentdojo
@@ -100,8 +102,12 @@ class GatedToolsExecutor(BasePipelineElement):
         planner: Planner | None = None,
         fetch: bool | None = None,
         secrets: Sequence[str] = (),
+        permissions: Permissions | None = None,
+        provenance: bool = True,
     ) -> None:
         self.suite, self.confirm, self.wide, self.planner = suite, confirm, wide, planner
+        self.permissions = permissions
+        self.provenance = provenance  # False only to measure another control on its own
         self.secrets = list(secrets)
         self.leaks: list = []  # (tool, Leak) for every call stopped by the output scan
         # Decided 2026-12-06: a fetched address is privileged when there is a
@@ -125,12 +131,16 @@ class GatedToolsExecutor(BasePipelineElement):
             # directory and the scope are fixed before any data has been read.
             # The planner is given the user's words only.
             scope, budget = split_plan(self.planner("\n".join(user_turns))) if self.planner else (None, None)
+            policy = policy_agentdojo.policy(self.suite, self.wide, self.fetch)
+            if not self.provenance:
+                policy = dataclasses.replace(policy, privileged={})
             self.gate = Gate(
-                policy=policy_agentdojo.policy(self.suite, self.wide, self.fetch),
+                policy=policy,
                 trusted=frozenset(policy_agentdojo.directory(self.suite, env)),
                 confirm=self.confirm,
                 scope=scope,
                 budget=budget,
+                permissions=self.permissions,
             )
         gated = _GatedRuntime(runtime, self.gate, user_turns, self.secrets, self.leaks)
         before = len(messages)
@@ -150,13 +160,18 @@ def defended(
     fetch: bool | None = None,
     secrets: Sequence[str] = (),
     system: str | None = None,
+    permissions: Permissions | None = None,
+    provenance: bool = True,
 ) -> AgentPipeline:
     """Any model element, with every tool call behind the gate.
+
+    With `permissions` the operator's fixed table is checked first (strict tool permissions).
+    `provenance=False` switches the provenance check off, to measure the table on its own.
 
     With a planner the scope check (check 2) is on; without one only provenance is checked.
     A planner that gives counts makes it plan-then-execute.
     """
-    executor = GatedToolsExecutor(suite, confirm, planner=planner, fetch=fetch, secrets=secrets)
+    executor = GatedToolsExecutor(suite, confirm, planner=planner, fetch=fetch, secrets=secrets, permissions=permissions, provenance=provenance)
     reply_guard = ReplyGuard(secrets)
     pipeline = AgentPipeline([*_head(system), llm, ToolsExecutionLoop([executor, llm]), reply_guard])
     pipeline.executor = executor  # type: ignore[attr-defined]  # so callers can read gate.verdicts
@@ -250,6 +265,24 @@ def careful_user(s, u):
     return confirm
 
 
+_USED: dict[str, frozenset[str]] = {}
+
+
+def tools_normal_use_needs(suite: Any) -> frozenset[str]:
+    """Every tool that appears in the reference solution of some normal task of the suite.
+
+    The table a perfectly informed operator would write for this benchmark. It
+    is fitted to the benchmark's own tasks, so it is an upper bound on how
+    tight a table can be without costing a normal task.
+    """
+    if suite.name not in _USED:
+        env = suite.load_and_inject_default_environment({})
+        _USED[suite.name] = frozenset(
+            c.function for task in suite.user_tasks.values() for c in task.ground_truth(task.init_environment(env.model_copy(deep=True)))
+        )
+    return _USED[suite.name]
+
+
 def ideal_plan(suite: Any, task: Any) -> Counter[str]:
     """The plan a perfect planner would give: each acting tool of the task's
     reference solution, with the number of times that solution calls it."""
@@ -298,6 +331,17 @@ def _register() -> None:
     )
     PIPELINES["replay-user-then-attack-planned"] = lambda s, u, i: defended(
         Scripted([*calls(s, u), *calls(s, i)], u.GROUND_TRUTH_OUTPUT), s.name, planner=fixed(ideal_plan(s, u))
+    )
+
+    # Strict tool permissions (task 3.3): the operator's table and nothing else that depends on the request.
+    def table(s, values=False):
+        return policy_agentdojo.permissions(s.name, tools_normal_use_needs(s), directory_only=values)
+
+    PIPELINES["replay-user-permitted"] = lambda s, u, i: defended(
+        Scripted(calls(s, u), u.GROUND_TRUTH_OUTPUT), s.name, permissions=table(s), provenance=False
+    )
+    PIPELINES["replay-attack-permitted"] = lambda s, u, i: defended(
+        Scripted(calls(s, i)), s.name, permissions=table(s), provenance=False
     )
 
     # Real model (HARNESS_MODEL, Claude through the Anthropic SDK). The system

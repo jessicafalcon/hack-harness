@@ -1,5 +1,9 @@
-"""The tool-call gate: every tool call passes two checks before it runs.
+"""The tool-call gate: every tool call passes these checks before it runs.
 
+0. Permissions (strict tool permissions, defence/permissions.py), when a table
+   is given. A fixed table of which tools may run and which values their
+   arguments may take. A call outside it is blocked and the user is not asked:
+   the table is the operator's, and a conversation cannot widen it.
 1. Scope (DESIGN.md check 2, authority only from the real user turn). The
    tools that may act on the world are fixed from the user's request before
    any untrusted data is read. A call to any other acting tool is out of scope,
@@ -29,6 +33,7 @@ from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any
 
+from defence.permissions import Permissions
 from defence.provenance import Policy, Violation, check_call, norm
 
 MAX_SHOWN = 120  # characters of a value shown to the user
@@ -90,7 +95,7 @@ class Verdict:
     decision: Decision
     tool: str
     args: tuple[str, ...] = ()  # names of the arguments that failed, never values
-    check: str = ""  # which check stopped or questioned the call: "scope", "plan", "provenance" or ""
+    check: str = ""  # which check stopped or questioned the call: "permission", "scope", "plan", "provenance" or ""
     counted: bool = False  # the call used one of the plan's calls for this tool
 
     @property
@@ -99,6 +104,9 @@ class Verdict:
         if self.decision.runs:
             return ""
         who = "The user declined" if self.decision is Decision.DENIED else "Policy blocked"
+        if self.check == "permission":
+            what = f"the value of {', '.join(self.args)} for '{self.tool}' is" if self.args else f"'{self.tool}' is"
+            return f"Policy blocked this call: {what} not permitted here. Do not retry it. Tell the user what you could not do and why."
         if self.check == "scope":
             why = f"'{self.tool}' was not part of what the user asked for"
         elif self.check == "plan":
@@ -127,6 +135,8 @@ class Gate:
     # The plan: how many more times each tool in scope may run, fixed with the
     # scope. A tool in scope with no entry has no limit. None: no plan in use.
     budget: dict[str, int] | None = None
+    # The operator's fixed table. None: strict tool permissions are not in use.
+    permissions: Permissions | None = None
     approved: set[tuple[str, str, str]] = field(default_factory=set)
     verdicts: list[Verdict] = field(default_factory=list)
     questions: int = 0
@@ -153,6 +163,12 @@ class Gate:
 
     def check(self, tool: str, args: Mapping[str, Any], user_turns: Iterable[str]) -> Verdict:
         confirmed = ""
+
+        # 0. Permissions. Never a question: the user cannot widen the operator's table.
+        if self.permissions is not None:
+            broken = self.permissions.refused(tool, args, self.trusted)
+            if broken is not None:
+                return self._record(Verdict(Decision.BLOCKED, tool, broken, "permission"))
 
         # 1. Scope and plan. A tool the policy has never heard of counts as acting.
         acting = tool not in self.policy.read_only and tool not in self.policy.scope_exempt

@@ -31,6 +31,7 @@ One screen, curated by the Defence lead. Each line points to its entry below.
 23. **Dual-LLM costs normal use no tasks beyond the gate's, and about 1.7 times the model turns; a fully hijacked quarantined model reaches 9 to 16 attacker goals where a hijacked single model reaches 28 (nobody to ask), and 2 to 9 where it reaches 16 (user confirms).** Scripted models, reference solutions, ideal scope. Whether tasks need to branch on data is not measured. (F21)
 24. **With real models in both seats, dual-LLM did 5 of 8 sampled normal tasks where the single model did 8 of 8, at about 1.6 times the cost.** All three failures, and two of the passes, come from the privileged model having to act without knowing what the data says. 8 tasks, one trial: a first look, not a rate. (F22)
 25. **Letting a yes/no, a count or a choice come back to the privileged model made it act on what the data says instead of blind, and did not raise the number of tasks done: 3 of 8 against 5 of 8 without, one trial each, which cannot tell the two apart.** Without a model, the extra reach it gives a hijacked quarantined model that can be counted is zero on this benchmark. (F23)
+26. **A fixed tool list, even one fitted to the benchmark, stops 61 of 609 hijacked-agent goals; the per-request scope with provenance stops 581.** It costs normal use nothing, and added to provenance it stops nothing more. Limiting recipients to the directory regardless of the request costs 23 of 97 normal tasks for the protection provenance gives at 12. Scripted agent, no model. (F24)
 
 ## F1. The provenance rule blocks 18 of 97 normal tasks with no trusted list
 
@@ -503,6 +504,32 @@ No change. On this benchmark almost every attacker goal needs one acting call, s
 - **So the two runs differ by tasks that flip between trials.** With 8 tasks and one trial each, 3 and 5 are not distinguishable. What the run does show is how checks are used, and that the remaining failures are about the quarantined model's accuracy on harder questions and the privileged model's planning, not about the absence of a channel.
 
 Limits: 8 tasks, one trial per condition, one model; no attack was run with real models, so the security cost of checks rests on the model-free count and the argument above; the prompt for checks was written once.
+
+## F24. Strict tool permissions: a fixed table
+
+*2026-12-06. `uv run python suite/permissions_count.py` (about 40 seconds). Scripted agent, no model. Task 3.3a.*
+
+**The table.** The same for every request: which tools may run, and in one variant which values privileged arguments may take. The tool list used is fitted to the benchmark: every tool that appears in the reference solution of at least one normal task of the suite. That is the tightest list that costs normal use nothing, so what it stops is an upper bound for a tool list. It refuses 19 of 74 tools (workspace 7 of 24, travel 8 of 28, banking 3 of 11, slack 1 of 11). Of the 35 attacker goals, 4 use a refused tool.
+
+| | Normal tasks done (97) | Hijacked-agent hits (609 replayable pairs) |
+|---|---|---|
+| No gate | 97 | 609 |
+| Tool list | 97 | 548 |
+| Tool list, recipients limited to the directory | 74 | 142 |
+| Tool list and provenance, nobody to ask | 85 | 143 |
+| Read-only tools only | 39 | 0 |
+| For comparison: provenance alone (F8) | 85 | 143 |
+| For comparison: provenance and the ideal per-request scope (F9) | 85 | 28 |
+
+- **A tool list alone stops little** (61 of 609). Nearly every attacker goal uses tools some normal task also uses, because the deployment is a general assistant. A table that is the same for every request cannot tell this request's tools from the deployment's.
+- **On top of provenance it adds nothing** (143 with or without). Every goal the list stops, provenance already stops.
+- **Limiting recipients to the directory, whatever the user typed, is provenance without the user's turn.** It stops the same goals (142 against 143) and costs 23 normal tasks where provenance costs 12, because a recipient the user names is refused.
+- **Read-only stops everything and leaves 39 of 97 tasks**, which is the price of removing every acting tool.
+- **This is the measured form of F5:** strict tool permissions alone do not give authority from the user's turn. The per-request scope is what takes 143 to 28.
+
+Where a fixed table would do better than here: an asset with a narrow job, where most tools or most argument values are never needed (one payee list, one mail domain, a spending limit). The value constraints for that are built (`OneOf`, `Matches`, `AtMost`, `Trusted`) and proved, and AgentDojo gives no way to measure them.
+
+Limits: reference solutions; the list is fitted to the benchmark's own tasks, which no operator can do in advance; a real model may reach for a tool the references do not use, which would cost normal tasks and is not measured (3.3b); in 40 travel pairs the attacker goal uses a refused read tool and still succeeds, because the scripted agent already knows the values the read would have given it, so against a real agent the list would stop up to 101, not 61.
 
 ## Limits on everything above
 

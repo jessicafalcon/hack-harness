@@ -108,6 +108,19 @@ def policy(suite: str, wide: bool = False, fetch: bool = False) -> Policy:
     return Policy(privileged=merged, read_only=READ_ONLY[suite], scope_exempt=exempt)
 
 
+def permissions(suite: str, tools, directory_only: bool = False):
+    """The operator's table for strict tool permissions (defence/permissions.py).
+
+    `tools` are the tools the deployment may use at all. With `directory_only`
+    every privileged argument (a recipient, an account) is also limited to the
+    trusted directory, whatever the user typed.
+    """
+    from defence.permissions import Permissions, Trusted
+
+    privileged = PRIVILEGED[suite] if directory_only else {}
+    return Permissions({tool: {arg: Trusted() for arg in privileged.get(tool, ())} for tool in tools})
+
+
 def directory(suite: str, env: Any) -> set[str]:
     """Trusted values read by code from the environment at conversation start.
 
