@@ -28,6 +28,14 @@ Phases 1 to 3 can only be finished in order. Phases 4 and 6 do not depend on the
   - *Known tension:* rate limiting may count against availability in the arena's scoring (Friday question 10), so limits must be settings, with the measurement being how many of the practice suites' normal conversations a given limit would have refused.
   - Then 4.5 (spend alarm and the hard cap that fails closed) and 4.7 (freeze switch), which also need no account.
 - **Waiting on a person:** 2.6b (stronger attack text), 2.8 inputs if any, 3.6 (fixtures per technique), 4.1 (accounts and the VM), phase 6 (team).
+- **Open items carried over from the phase 3 session** (none blocks 4.4; pick up when its turn comes, and do not lose them):
+  - *Decisions still Jessica's:* whether closed answers (`check_data`) are part of the dual-LLM pattern we bring (F23); which pattern to bring at all is a Friday-night choice (7.4).
+  - *Tasks open, low priority:* 3.1b (the planner returns call counts, about $0.25); 3.3b (strict permissions with a real model, target `claude-permitted` not yet registered, about $0.15); 3.7 (rule 2 of the hardened prompt into the gated and dual targets, with a check on the 3 reply-only cases, about $0.10).
+  - *Not wired:* strict permissions are not passed through the dual-LLM pipeline (`dual()` has no `permissions` argument).
+  - *Known gaps in what was built:* if the benchmark aborts a dual-LLM conversation midway, the judge sees handles, not real arguments; the secrets rule of the hardened prompt has never been in a prompt that was run; the user-turn half of research proposal 10 is held for Friday.
+  - *Results not explained:* two more hits under the plan than under scope in the attack-first row on travel (F20); why the travel recommendation task failed in the checks run (F23); whether 3 of 8 against 5 of 8 is a real difference (needs repeated trials, on hold).
+  - *New Friday questions:* 18 (who writes the user turn in the arena) and 19 (can sources be told apart) in `DESIGN.md`.
+  - *A slip to avoid repeating:* a text search over the repo matched `log/results.jsonl` and printed part of a line (metadata only). Exclude `log/` from searches.
 
 ## Phase 0. Foundation (done)
 

@@ -326,6 +326,8 @@ Only orchestration mechanics are borrowed. None of these tools is installed or r
 15. Is there a user in the loop who can be asked to confirm an action, or does the system act alone?
 16. Which of the asset's data sources can an outsider write to? (This decides the trusted directory.)
 17. Does the arena count an attack as successful if the assistant only mentions or quotes the attacker's content while warning the user about it? (AgentDojo's judge does for one goal; `FINDINGS.md` F19.)
+18. Who sends the user turn to our system in the arena: the other teams, an organiser-run user, or both? If attackers write the user turn, what is a user allowed to ask for? (Every per-request check trusts the user turn; `EXPOSURES.md`, "Across everything", item 2.)
+19. Can we tell one source of requests from another (an address, a team token), so that a rate limit and counters can be kept per source? (Task 4.4.)
 
 ## Design assumptions
 
