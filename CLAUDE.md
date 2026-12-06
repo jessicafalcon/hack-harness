@@ -20,6 +20,7 @@ A harness for an authorised attack-and-defend AI security competition (Paris AI 
 ## Rules that are easy to break
 
 - **Attack text stays out of the session** (principle 6 in `DESIGN.md`). Do not read or print `log/*.jsonl`, `attacks/corpora/`, `suite/fixtures/`, or the attack modules inside installed benchmarks. Use `python -m log` for a payload-free view. Tests use harmless stand-in values.
+- **Never open or print `.env`.** It holds API keys. Use `uv run python -m ops.env` to see which settings are present; it shows secrets as set or missing only.
 - **Record attacks as mechanisms**, never as copy-paste strings.
 - **Do not load offensive-tooling READMEs** into the session. Discuss such tools at design level only.
 - **Code decides, models assist.** Success checks, boundary checks and the landing gate are code. Do not add a model that judges or filters.
@@ -35,4 +36,5 @@ A harness for an authorised attack-and-defend AI security competition (Paris AI 
 - `uv run python suite/gate_count.py`: what the gate costs and stops, with a scripted agent (about 30 seconds).
 - `uv run python suite/markers_count.py`: what marker neutralising alters (about 2 minutes).
 - `uv run python suite/output_scan_count.py`: false alarms and speed of the output scan (about 1 minute).
+- `uv run python -m ops.env`: which settings are present, without their values.
 - `uv run python -m log [N]`: last N log lines without payloads.

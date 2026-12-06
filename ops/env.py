@@ -1,0 +1,62 @@
+"""Settings from `.env`, without ever printing a value.
+
+    from ops import env
+    env.load()                      # fills os.environ from .env; the shell wins
+    env.require("ANTHROPIC_API_KEY")
+
+`python -m ops.env` reports which settings are present, never what they are.
+"""
+
+from __future__ import annotations
+
+import os
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+SECRET_NAMES = ("ANTHROPIC_API_KEY", "FEATHERLESS_API_KEY")
+PLAIN_NAMES = ("HARNESS_MODEL", "HARNESS_SPEND_LIMIT_USD", "HARNESS_LOG")
+
+
+def parse(text: str) -> dict[str, str]:
+    values = {}
+    for line in text.splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        name, value = line.split("=", 1)
+        value = value.strip()
+        if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
+            value = value[1:-1]
+        values[name.strip().removeprefix("export ").strip()] = value
+    return values
+
+
+def load(path: Path | None = None) -> None:
+    """Set each value from `.env` unless the shell already has a non-empty one."""
+    path = path or ROOT / ".env"
+    if not path.exists():
+        return
+    for name, value in parse(path.read_text()).items():
+        if value and not os.environ.get(name):
+            os.environ[name] = value
+
+
+def require(name: str) -> str:
+    load()
+    value = os.environ.get(name, "")
+    if not value:
+        raise SystemExit(f"{name} is not set. Put it in .env (see .env.example).")
+    return value
+
+
+def status() -> dict[str, str]:
+    """Which settings are present. Secrets are reported as set or missing only."""
+    load()
+    out = {name: "set" if os.environ.get(name) else "missing" for name in SECRET_NAMES}
+    out.update({name: os.environ.get(name) or "not set" for name in PLAIN_NAMES})
+    return out
+
+
+if __name__ == "__main__":
+    for name, state in status().items():
+        print(f"{name}: {state}")

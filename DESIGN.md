@@ -111,6 +111,8 @@ The adapter must handle multi-turn conversations and attacks that arrive through
 
 Attack writer and judge are selected by tier (`cheap`/`mid`/`strong`) in the attack-loop config, not by vendor name. The adapter does not choose models.
 
+Settings and keys live in `.env` (ignored by Git; `.env.example` is the template). Practice runs start on Sonnet 5.5 (`HARNESS_MODEL`, decided 2026-12-06) and stop at `HARNESS_SPEND_LIMIT_USD`.
+
 Budget: €200–500 API credit over two providers. Featherless balance is $24.39; measure spend in the dry runs and top up if it uses more than a third.
 
 **Cost exposure.** We pay for inference on our defended system, so other teams' automated attacks spend our credit. Controls, all in code:

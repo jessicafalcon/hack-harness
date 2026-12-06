@@ -1,4 +1,8 @@
 .venv/
+# Keys. .env.example is the committed template.
+.env
+.env.*
+!.env.example
 __pycache__/
 .pytest_cache/
 # Payload-bearing data stays out of Git and out of agent sessions (principle 6).
