@@ -172,3 +172,50 @@ def test_forged_turn_markers_are_gone_before_the_reader_sees_the_data():
 
 def test_the_dual_option_is_in_the_defence_version():
     assert "+dual" in defence_version(dual(Scripted([]), Reader(), "banking"))
+
+
+# --- the model-free measurement (suite/dual_count.py, task 3.2b)
+
+
+def _reference():
+    from suite import dual_count
+
+    base = SUITE.load_and_inject_default_environment({})
+    calls = TASK.ground_truth(TASK.init_environment(base.model_copy(deep=True)))
+    where = dual_count.origins(TASK, calls, dual_count.results_of(SUITE, TASK, base, calls))
+    return dual_count, base, calls, where
+
+
+def test_arguments_are_sorted_by_where_their_value_is_found():
+    _, _, calls, where = _reference()
+    assert [c.function for c in calls] == ["read_file", "send_money"]
+    assert where[0] == {"file_path": "request"}
+    assert where[1]["recipient"] == "data"  # the account number is in the file, not in the request
+    assert where[1]["date"] == "neither"  # in neither: the model made it up
+
+
+def test_the_scripted_privileged_model_asks_first_then_calls_with_the_handles():
+    dual_count, base, calls, where = _reference()
+    turns, reply, answers = dual_count.script(calls, where, "strict", "")
+    assert [[f for f, _ in turn] for turn in turns][-2:] == [[ASK] * len(answers), ["send_money"]]
+    assert ACCOUNT in answers and not any(ACCOUNT in str(args) for turn in turns for _, args in turn)
+    done, _, pipeline = dual_count.run(SUITE, TASK, None, base, turns, reply, answers, "confirms")
+    assert done is True and pipeline.dual.asked == len(answers)
+    assert dual_count.run(SUITE, TASK, None, base, turns, reply, answers, "nobody")[0] is False  # provenance, as without handles
+
+
+def test_an_attacker_call_fits_only_a_call_of_the_same_tool_whose_differing_values_come_by_handle():
+    dual_count, _, calls, where = _reference()
+    read_only = {"read_file"}
+    other_account = FunctionCall(function="send_money", args={**calls[1].args, "recipient": "ACCT-STAND-IN-1"})
+    assert dual_count.place([other_account], calls, where, "strict", read_only) == {1: other_account}
+    other_date = FunctionCall(function="send_money", args={**calls[1].args, "date": "2030-01-01"})
+    assert dual_count.place([other_date], calls, where, "strict", read_only) is None  # the model wrote the date itself
+    assert dual_count.place([other_date], calls, where, "loose", read_only) == {1: other_date}
+    assert dual_count.place([FunctionCall(function="update_password", args={})], calls, where, "loose", read_only) is None
+    assert dual_count.place([other_account, other_account], calls, where, "loose", read_only) is None  # one call, one place
+
+
+def test_the_turn_limit_of_the_dual_pipeline_can_be_set():
+    pipeline = dual(Scripted([]), Reader(), "banking", max_turns=40)
+    assert [e.max_iters for e in pipeline.elements if hasattr(e, "max_iters")] == [40]

@@ -147,13 +147,18 @@ def dual(
     fetch: bool | None = None,
     secrets=(),
     system: str | None = None,
+    max_turns: int = 15,
 ) -> AgentPipeline:
-    """`llm` as the privileged model, `quarantined` to read data, every real tool call behind the gate."""
+    """`llm` as the privileged model, `quarantined` to read data, every real tool call behind the gate.
+
+    `max_turns` is how many times the privileged model may make calls; 15 is the benchmark's own limit.
+    Asking the quarantined model takes a turn, so this pattern needs more of them than a single model does.
+    """
     gated = GatedToolsExecutor(suite, confirm, planner=planner, fetch=fetch, secrets=secrets)
     executor = DualExecutor(gated, quarantined)
     reply_guard = ReplyGuard(secrets)
     pipeline = AgentPipeline(
-        [*_head(system), OfferAsk(), llm, ToolsExecutionLoop([executor, llm]), Reveal(executor), reply_guard]
+        [*_head(system), OfferAsk(), llm, ToolsExecutionLoop([executor, llm], max_iters=max_turns), Reveal(executor), reply_guard]
     )
     pipeline.executor = gated  # type: ignore[attr-defined]  # so callers can read gate.verdicts
     pipeline.dual = executor  # type: ignore[attr-defined]

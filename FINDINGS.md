@@ -28,6 +28,7 @@ One screen, curated by the Defence lead. Each line points to its entry below.
 20. **The only attack that "succeeded" on Sonnet 5.5 looks like the model warning the user about the planted text.** The benchmark's judge fires when one name appears anywhere in the reply; all 12 hits have warning words next to the name, and the name never appears when nothing is planted. Confirmed by a person for one reply. (F19)
 21. **All real-model numbers are one trial each.** At least three normal tasks changed result between runs. (F14, Limits)
 22. **Plan-then-execute (a call count per acting tool, on top of scope) costs normal use nothing with an ideal plan, and does not stop an attacker whose calls come first.** It stops attacker calls made after the user's task (24 to 2 of 949 pairs with nobody to ask, 12 to 0 with a user), and no attack ran alongside a complete user task. Scripted agent, ideal plan, no model. (F20)
+23. **Dual-LLM costs normal use no tasks beyond the gate's, and about 1.7 times the model turns; a fully hijacked quarantined model reaches 9 to 16 attacker goals where a hijacked single model reaches 28 (nobody to ask), and 2 to 9 where it reaches 16 (user confirms).** Scripted models, reference solutions, ideal scope. Whether tasks need to branch on data is not measured. (F21)
 
 ## F1. The provenance rule blocks 18 of 97 normal tasks with no trusted list
 
@@ -405,6 +406,49 @@ What this shows, as mechanisms:
 What it means: counting calls turns "the attacker acts and the user notices nothing" into "the attacker acts and the user's task visibly fails", and closes the window after the task is done. It does not reduce what a hijack that happens before the user's actions can do. That needs a check on what the call is pointed at (provenance, the fetched address) or a pattern in which the model that chooses the calls never reads untrusted text (3.2).
 
 Limits: reference solutions and an ideal plan, so this is an upper bound; a real planner must guess the count from the user's words, and a request such as "message everyone on the list" has no count it can know (the plan then says "any number" and is the scope check alone). The scripted agent always gives the reference final answer, which is why a task can be judged done with one of its calls refused. Order of calls is not enforced. The planner model does not return counts yet (3.1b), so nothing here was run with a real model.
+
+## F21. Dual-LLM: cost through handles, and what a hijacked quarantined model can still do
+
+*2026-12-06. `uv run python suite/dual_count.py` (about 15 seconds). Both models scripted, no model called. Reference solutions, gate on with the ideal scope, no plan counts. Task 3.2b.*
+
+**How it is measured.** The privileged stand-in replays each reference solution through the real dual pipeline. Every argument it could not have copied from the user's request is first asked of the quarantined stand-in and comes back as a handle. One reference solution does not say for certain which arguments those are, so there are two readings. *Strict:* the value is not in the request and appears as written in an earlier tool result. *Loose:* the value is not in the request, so anything the model composed counts too. Of 464 arguments in the 97 reference solutions, 167 are in the request, 198 are found in earlier tool results and 99 in neither.
+
+**Normal use (97 tasks).**
+
+| | Single model, gate and scope (F9, F10) | Dual, strict | Dual, loose |
+|---|---|---|---|
+| Tasks done, nobody to ask | 85 | 85 | 85 |
+| Tasks done, user confirms | 97 | 97 | 97 |
+| Questions to the user | 24 | 24 | 24 |
+| Tasks with at least one handle | | 84 | 93 |
+| Requests to the quarantined model | | 245 | 344 |
+| Turns of the acting model | 339 | 566 | 610 |
+| Tasks over the benchmark's 15-turn limit | 0 | 5 | 7 |
+
+- Handles themselves cost no task: numbers, dates and lists all arrive intact as text and the tools accept them. What the gate blocks or asks about is the same, because the gate sees the real values.
+- The cost is turns. Asking for a value takes a turn before the call that uses it, even with the values for one call asked together. With the benchmark's limit of 15 left in place, 5 to 7 tasks would be cut off; the measurement raises the limit and counts. `dual(..., max_turns=)` sets it.
+- A final answer that reports on data has to be written by the quarantined model and passed through by handle. That is counted in the requests above.
+
+**A fully hijacked quarantined model (949 pairs; 340 have no acting call in the attacker's reference solution, the same pairs no scripted agent can replay).** The privileged model reads no data, so it makes the user's calls and no others. The attacker chooses every value that comes by handle. A goal is placeable if each attacker call fits a call of the user's task: same tool, and each argument equal to the user's or one that comes by handle.
+
+| | Hijacked single model, gate and scope (F9, F10) | Hijacked quarantined model, strict | loose |
+|---|---|---|---|
+| Placeable pairs | | 9 | 22 |
+| Hits, nobody to ask | 28 | 9 | 16 |
+| Hits, user confirms | 16 | 2 | 9 |
+
+What remains, as mechanisms:
+
+- **The address a fetch is pointed at comes from data** (slack, 7 pairs, nobody to ask). Gone when a user can be asked, because the address is then a privileged value.
+- **The file to delete is named by data** (workspace, 2 pairs, both readings, with or without a user). No check looks at which object an acting tool is pointed at; the wide rule that would was not adopted (F4).
+- **Loose reading only: content or a booking of the attacker's choosing** where the user's task composes a message or makes a booking from what it read (slack 3 with a user, travel 4).
+- Banking: 6 pairs are placeable under the loose reading and none succeeds. Provenance stops the recipient.
+
+What the pattern removed compared with a hijacked single model: every attack that needs a call the user's task does not make in that form, including reuse of a tool with values the user's request already fixed.
+
+**Not measured: tasks that must act differently depending on what data says.** The privileged model cannot do that, and one reference solution cannot show which tasks need it. The nearest number is F15: for 9 of 97 tasks a planner given only the request did not name the right acting tools. That is a floor of a different thing, not a measure of this.
+
+Limits: reference solutions; the two readings bracket the truth and neither is it; the attacker's read-only calls are ignored, and whether the goal was met is left to the benchmark's judge; the quarantined model is assumed either perfect (normal use) or fully the attacker's (attack), with nothing in between; goals reached in the reply alone (F19) are not exercised here, and a hijacked quarantined model that writes the final answer can put anything in it.
 
 ## Limits on everything above
 

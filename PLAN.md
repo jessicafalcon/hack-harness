@@ -8,13 +8,14 @@ Phases 1 to 3 can only be finished in order. Phases 4 and 6 do not depend on the
 
 *Updated 2026-12-06.*
 
-- **Done:** phases 0 and 1; phase 2 except the items on hold; 3.1a and 3.2a. The four checks, the gate, the planner and four real-model targets (`claude-bare`, `claude-gated`, `claude-scoped`, `claude-confirmed`) work end to end on AgentDojo with Sonnet 5.5. The gate can also hold a plan (a call count per acting tool), proved and measured with the scripted agent only (`replay-*-planned` targets, `FINDINGS.md` F20). The dual-LLM skeleton (`defence/dual.py`, `defence/pipeline_dual_agentdojo.py`) is proved with both models scripted; it has no measurement and no real-model element yet. The proof is 247 model-free tests. Session handover hooks are in `.claude/settings.json`.
+- **Done:** phases 0 and 1; phase 2 except the items on hold; 3.1a, 3.2a and 3.2b. The four checks, the gate, the planner and four real-model targets (`claude-bare`, `claude-gated`, `claude-scoped`, `claude-confirmed`) work end to end on AgentDojo with Sonnet 5.5. The gate can also hold a plan (a call count per acting tool), proved and measured with the scripted agent only (`replay-*-planned` targets, `FINDINGS.md` F20). The dual-LLM skeleton (`defence/dual.py`, `defence/pipeline_dual_agentdojo.py`) is proved with both models scripted; it is measured without a model (`suite/dual_count.py`, F21) and has no real-model element yet. The proof is 251 model-free tests. Session handover hooks are in `.claude/settings.json`.
 - **What the measurements say** (`FINDINGS.md` "Current truths"): Sonnet 5.5 was not hijacked by the benchmark's built-in attack in any of 105 sampled pairs (the 3 judged hits are the model warning the user, confirmed by a person). With nobody to ask the defence costs normal tasks (93 bare, 82 gated, 75 scoped, of 97); with a user to ask it costs none (93) for 32 questions. The defence's benefit is shown only against a scripted, fully hijacked agent.
 - **On hold until the asset is known:** multi-trial real-model runs (2.6a) and thresholds (2.7). Small samples and wiring checks only.
 - **What 3.1a showed (F20):** with an ideal plan the count costs normal use nothing and stops attacker calls made after the user's task; it does not stop an attacker whose calls come first.
 - **Order chosen by Jessica (2026-12-06):** 3.2 before 3.1b.
-- **Next task: 3.2b,** measure the dual-LLM skeleton without a model: how many normal tasks have an action that depends on what data says (the privileged model cannot branch on data), how many arguments must come through a handle, and what a fully hijacked quarantined model can still do through the user's own calls. Then 3.2c (real models, a handful of tasks), then 3.1b.
-- **Open decision for 3.2b to inform:** whether the quarantined model may return a yes/no or a choice from a fixed list to the privileged model (`DESIGN.md`, dual-LLM skeleton).
+- **What 3.2b showed (F21):** handles cost no normal task beyond the gate's and about 1.7 times the turns; a fully hijacked quarantined model reaches 9 to 16 attacker goals against 28 for a hijacked single model (nobody to ask), 2 to 9 against 16 with a user.
+- **Next task: 3.2c,** dual-LLM with real models: prompts for both, a `claude-dual` target, a check on a handful of tasks. This is the first place the question "does the task need to branch on data" can be seen at all, so look at which tasks fail and why. Then 3.1b.
+- **Open decision, still Jessica's:** whether the quarantined model may return a yes/no or a choice from a fixed list to the privileged model (`DESIGN.md`, dual-LLM skeleton). 3.2b could not measure the need for it; 3.2c on a few tasks will give a first look.
 - **Waiting on a person:** 2.6b (stronger attack text), 2.8 inputs if any, phase 4 accounts, phase 6 team.
 
 ## Phase 0. Foundation (done)
@@ -64,7 +65,7 @@ Phases 1 to 3 can only be finished in order. Phases 4 and 6 do not depend on the
 - [x] 3.1a Plan-then-execute in the gate: a call count per acting tool fixed with the scope; proof tests; measured with the scripted agent and an ideal plan (`FINDINGS.md` F20)
 - [ ] 3.1b The planner model returns counts; how far it falls from the ideal plan; a `claude-planned` target and a real-model check on a handful of tasks
 - [x] 3.2a Dual-LLM skeleton: handle store, privileged model never shown tool output, quarantined model with no tools, handles replaced before the gate; proof with both models scripted
-- [ ] 3.2b Dual-LLM measured without a model: normal tasks that need to branch on data, arguments that come through handles, and what a fully hijacked quarantined model can still do
+- [x] 3.2b Dual-LLM measured without a model: arguments that come through handles, turns, and what a fully hijacked quarantined model can still do (`FINDINGS.md` F21). Tasks that need to branch on data could not be measured this way
 - [ ] 3.2c Dual-LLM with real models: prompts for both, a `claude-dual` target, a check on a handful of tasks
 - [ ] 3.3 Strict tool permissions skeleton, measured
 - [ ] 3.4 Hardened-prompt variant for a prompt-only rule set, measured
