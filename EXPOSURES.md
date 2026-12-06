@@ -25,7 +25,7 @@ These apply to the whole defence, whichever parts are switched on.
 
 No new component. Recorded here because each decision leaves something open.
 
-- **Result:** proposals 2 and 5 to 13 each have a proposed decision in `DESIGN.md`; two are already built and now proved (reasoning is not in the reply; judging from calls that ran), one was measured (F26), the rest are steps for Friday night or later phases.
+- **Result:** proposals 2 and 5 to 13 each have a decision in `DESIGN.md`, confirmed by Jessica 2026-12-06; two are already built and now proved (reasoning is not in the reply; judging from calls that ran), one was measured (F26), the rest are steps for Friday night or later phases.
 - **Does not show:** that any of the deferred ones work. Per-source counters, the adapter rule for quoted text, moving a secret behind a tool, coverage by technique and long campaigns are all unbuilt or unrun.
 - **Possible attacks:** the ones these proposals exist to answer, still open until they are built: a forged quote of the user inside forwarded text, which provenance accepts if it arrives in the user turn; many attempts from one source, with no rate limit or counter yet; a slow adaptive campaign of hundreds of rounds, which nothing here has faced; a secret that sits in the system prompt, which must be assumed readable.
 - **Still exposed:** everything in that list. No automatic lock-out is planned, on purpose, so a persistent source is slowed by the rate limit and flagged to a person, not stopped.
