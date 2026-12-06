@@ -28,6 +28,7 @@ A harness for an authorised attack-and-defend AI security competition (Paris AI 
 - **Every run against a real model is written up in `FINDINGS.md`**, even a short one: the command, the model and effort, how many tasks and trials, what it cost, what it showed and what it does not show. Update "Current truths" if it changes one.
 - **Numbers need their limits.** State whether a result came from reference solutions or a real model, and from how many runs.
 - **Papers:** download the PDF and convert it to text before reading. The web fetch tool summarises long pages and has given wrong figures.
+- **No full or multi-trial real-model run until the asset is known** (decided 2026-12-06). Small samples and wiring checks only; do not propose bigger runs.
 - **Do not raise schedule risk.** Jessica has the timeline in hand.
 
 ## Commands
@@ -44,3 +45,4 @@ A harness for an authorised attack-and-defend AI security competition (Paris AI 
 - Targets with a real model: `agentdojo:<suite>:claude-bare`, `claude-gated`, `claude-scoped` (gated plus the planner's scope) and `claude-confirmed` (everything, with a simulated user to ask). Pick with `--conditions` on the baseline. They cost money; pass `--spend-limit`.
 - `uv run python -m ops.env`: which settings are present, without their values.
 - `uv run python -m log [N]`: last N log lines without payloads.
+- `uv run python -m log reply <log id>`: the model's reply for one line. For a person in their own terminal only; it refuses when its output is captured, so do not try to run it from a session.

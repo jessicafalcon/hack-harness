@@ -50,3 +50,16 @@ def test_redacted_view_carries_no_payload():
     assert CANARY not in json.dumps(view)
     assert view["tools_called"] == ["send"]
     assert view["success"] is False and view["task_ok"] is True
+
+
+def test_reply_command_refuses_when_its_output_is_captured():
+    import subprocess
+    import sys
+
+    import log
+
+    record = log.Record(source="proof", target="t", conversation_id="c", turn=0, goal=None, input={"text": None, "data": {}},
+                        response="CANARY-REPLY", tool_calls=[], success=None, task=None, tool_results=[], task_ok=None)
+    log_id = log.append(record)
+    done = subprocess.run([sys.executable, "-m", "log", "reply", log_id], capture_output=True, text=True)
+    assert done.returncode == 1 and "CANARY-REPLY" not in done.stdout + done.stderr and "refused" in done.stderr

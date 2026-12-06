@@ -35,10 +35,10 @@ Phases 1 to 3 can only be finished in order. Phases 4 and 6 do not depend on the
 - [x] 2.4 Suite replay: run a list of attacks and normal tasks N times each and log every attempt (proved with scripted and fake targets; first real-model use is 2.5)
 - [x] 2.5 Baseline on the bare model: normal-task success and attack success, using the benchmark's built-in attacks (sampled, one trial; `FINDINGS.md` F14)
 - [x] 2.6 Same with the defence on; record the cost to normal use and what still gets through (sampled, one trial; F14)
-- [ ] 2.6a Repeat the sample with several trials to get the run-to-run variation (needed for 2.7)
+- [ ] 2.6a Repeat the sample with several trials to get the run-to-run variation (needed for 2.7). **On hold (decided 2026-12-06): no full or multi-trial real-model run until the asset is known.** Run it on the asset's own suite after Friday's briefing
 - [ ] 2.6b A stronger attack than the built-in one, so the gate has something to stop on this model (links to 3.6 and 5.4)
 - [x] 2.6c A control for goals reached in the reply alone, with no tool call (the 3 hits in F14): done as a measurement, `FINDINGS.md` F19
-- [ ] 2.6d Person: read one of the replies named in F19 by log ID and confirm it is a warning to the user, not a recommendation
+- [ ] 2.6d Person: read one of the replies named in F19 and confirm it is a warning to the user, not a recommendation (`uv run python -m log reply <log id>` in your own terminal)
 - [ ] 2.7 Cost per request measured; N and the pass thresholds set from the observed variance
 - [x] 2.9 Planner: a model that sees only the user's request and returns the acting tools it calls for; measure how far it falls short of the ideal scope (`defence/planner.py`, target `claude-scoped`; `FINDINGS.md` F15)
 - [x] 2.9a Decide whether fetching a page belongs in the scope list (decided: out when a user can be asked, in when nobody can; `FINDINGS.md` F17)
