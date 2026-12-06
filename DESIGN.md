@@ -9,7 +9,7 @@ Last updated: 2026-12-06 (checks restated as enforceable rules, provenance check
 - **Format:** every team gets the same AI system to protect, builds a defence on it, then attacks other teams' systems while defending its own.
 - **Own tools, own tokens:** the event promotes bringing your own tooling. We build the harness ourselves and pay for the tokens it uses, including inference on our defended system.
 - **Goal of this repo:** a multi-agent working setup modelled on how Team Murmell works (many coding agents on one codebase, a local simulator, a log of every attempt), ready before the asset is known.
-- **Status:** design reviewed 2026-12-05. Built 2026-12-06: log, adapter, corpus loader, proof, the provenance check (check 1) and the gate, wired into an AgentDojo pipeline. No model-backed run yet. No VM yet.
+- **Status:** design reviewed 2026-12-05. Built 2026-12-06: log, adapter, corpus loader, proof, the gate with provenance (check 1) and scope (check 2), wired into an AgentDojo pipeline. No model-backed run yet. No VM yet.
 
 ## Principles
 
@@ -74,6 +74,10 @@ The adapter must handle multi-turn conversations and attacks that arrive through
     - *Built:* `defence/gate.py` and `defence/pipeline_agentdojo.py`, 16 proof tests.
   - **Authority only from the real user turn.** Nothing inside data can grant permission, widen scope or assert prior approval, however it is formatted. Added as a correction after the full re-read: the highest-success attack found is a forged quote of the user inside a forwarded thread, which contains no markers to strip.
     - *Rule code evaluates:* the set of state-changing tools a conversation may call is fixed from the real user turn before any untrusted data is read, and code blocks any call outside that set. The set may be produced by a model, provided that model sees only the user turn.
+    - *Built 2026-12-06* (`defence/gate.py`, 13 proof tests in `proof/test_scope.py`): the gate takes a scope, the set of acting tools for the conversation, and checks it before provenance. Each target's policy lists its read-only tools; every other tool, including one the policy has never heard of, counts as acting and must be in scope. A tool that sends a request to an address (fetching a web page) counts as acting, because it is a way out.
+    - *Out of scope means ask, like the rest of the gate:* the user is asked to approve that one call, shown every argument, and is asked again for the next one. With nobody to ask it is blocked. A yes from the real user is itself a real user turn, so this keeps to the rule.
+    - *Who produces the scope:* a planner that is given the user's words and nothing else. Built so far as an input; the model that fills it is task 2.9. Until then the measurements use the scope an ideal planner would produce.
+    - *Measured 2026-12-06* (`suite/gate_count.py`, scripted agent, ideal scope, no model): a fully hijacked agent succeeds on 28 of 609 replayable pairs, against 143 with provenance alone and 609 with no gate. Normal use is unchanged from provenance alone (85 of 97 with nobody to ask, 97 with a confirming user). What remains is an attacker reusing an acting tool the user's own task already needs. See `FINDINGS.md` F9.
     - *Consequence:* this is a property of the structural pattern, not a boundary check. Plan-then-execute and dual-LLM satisfy it; strict tool permissions alone does not. Whatever pattern is chosen on Friday must satisfy it. "Is this action justified by the request" is a judgment about meaning and is not asked of code or of a guard model.
   - **Forged turn markers neutralised.** Role delimiters and fake system headers inside untrusted data are replaced by code before the model sees them. Narrow in scope: it covers only forged turn boundaries, which matter mainly on weaker models.
     - *Rule code evaluates:* after the transform, no string from the marker list for the model in use remains in any tool result.
@@ -216,6 +220,7 @@ Open tasks moved to `PLAN.md` on 2026-12-06, grouped into phases. This section k
 - [x] Count how many AgentDojo normal tasks the literal-match provenance rule blocks (done 2026-12-06; see the measurement under "Argument provenance").
 - [x] Measure how much a trusted list recovers (done 2026-12-06: 18 blocked falls to 12; see `FINDINGS.md`).
 - [x] Decide what happens to a privileged value that comes from free text (done 2026-12-06: ask the user to confirm; block when there is nobody to ask).
+- [x] Build the enforcement side of check 2 (done 2026-12-06: scope in the gate; the planner model is task 2.9 in `PLAN.md`).
 - [x] Decide whether to wait for Friday before building the defence (done 2026-12-06: build now against AgentDojo, adapt on Friday through the per-target policy file).
 - [x] Update the published diagram with the sentinel, `findings.jsonl`, `skills/learned/`, cost controls and the two event-day checks (done 2026-12-05).
 - [x] Update the published diagram with `FINDINGS.md`, `handoffs/`, the recorder and the removal of Cursor and Qovery (done 2026-12-05): https://claude.ai/artifact/Mn4NhJ9EPcJvcK55mRHobP

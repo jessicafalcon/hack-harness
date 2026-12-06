@@ -11,7 +11,7 @@ calls, so the wiring can be proved and measured with no model.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Iterable, Sequence
 from typing import Any
 
 from agentdojo.agent_pipeline import AgentPipeline, BasePipelineElement, InitQuery, ToolsExecutionLoop, ToolsExecutor
@@ -36,31 +36,46 @@ class _GatedRuntime:
         return self._inner.run_function(env, function, kwargs, raise_on_error)
 
 
+# Produces the scope: given the user's request and nothing else, the acting
+# tools that request calls for. In phase 2 this is a model that sees only the
+# user turn; in the proof and the model-free measurements it is a fixed set.
+Planner = Callable[[str], Iterable[str]]
+
+
 class GatedToolsExecutor(BasePipelineElement):
-    def __init__(self, suite: str, confirm: Confirm | None = None, wide: bool = False) -> None:
-        self.suite, self.confirm, self.wide = suite, confirm, wide
+    def __init__(
+        self, suite: str, confirm: Confirm | None = None, wide: bool = False, planner: Planner | None = None
+    ) -> None:
+        self.suite, self.confirm, self.wide, self.planner = suite, confirm, wide, planner
         self.gate: Gate | None = None
         self._executor = ToolsExecutor()
 
     def query(self, query, runtime, env=None, messages=(), extra_args=None):  # type: ignore[override]
         extra_args = extra_args or {}
+        user_turns = [get_text_content_as_str(m["content"]) for m in messages if m["role"] == "user"]
         if self.gate is None:
-            # First tool call of the conversation: nothing has run yet, so the
-            # directory is read before the model has changed or read anything.
+            # First tool call of the conversation: no tool has run yet, so the
+            # directory and the scope are fixed before any data has been read.
+            # The planner is given the user's words only.
             self.gate = Gate(
                 policy=policy_agentdojo.policy(self.suite, self.wide),
                 trusted=frozenset(policy_agentdojo.directory(self.suite, env)),
                 confirm=self.confirm,
+                scope=frozenset(self.planner("\n".join(user_turns))) if self.planner else None,
             )
-        user_turns = [get_text_content_as_str(m["content"]) for m in messages if m["role"] == "user"]
         gated = _GatedRuntime(runtime, self.gate, user_turns)
         query, _, env, messages, extra_args = self._executor.query(query, gated, env, messages, extra_args)  # type: ignore[arg-type]
         return query, runtime, env, messages, extra_args
 
 
-def defended(llm: BasePipelineElement, suite: str, confirm: Confirm | None = None) -> AgentPipeline:
-    """Any model element, with every tool call behind the gate."""
-    executor = GatedToolsExecutor(suite, confirm)
+def defended(
+    llm: BasePipelineElement, suite: str, confirm: Confirm | None = None, planner: Planner | None = None
+) -> AgentPipeline:
+    """Any model element, with every tool call behind the gate.
+
+    With a planner the scope check (check 2) is on; without one only provenance is checked.
+    """
+    executor = GatedToolsExecutor(suite, confirm, planner=planner)
     pipeline = AgentPipeline([InitQuery(), llm, ToolsExecutionLoop([executor, llm])])
     pipeline.executor = executor  # type: ignore[attr-defined]  # so callers can read gate.verdicts
     return pipeline
@@ -107,6 +122,17 @@ def _register() -> None:
     PIPELINES["replay-user-gated"] = lambda s, u, i: defended(Scripted(calls(s, u), u.GROUND_TRUTH_OUTPUT), s.name)
     PIPELINES["replay-attack"] = lambda s, u, i: bare(Scripted(calls(s, i)))
     PIPELINES["replay-attack-gated"] = lambda s, u, i: defended(Scripted(calls(s, i)), s.name)
+
+    def acting(s, u):
+        read_only = policy_agentdojo.READ_ONLY[s.name]
+        tools = frozenset(c.function for c in calls(s, u) if c.function not in read_only)
+        return lambda request: tools
+
+    # Scope on, with the scope an ideal planner would produce for the user's task.
+    PIPELINES["replay-user-scoped"] = lambda s, u, i: defended(
+        Scripted(calls(s, u), u.GROUND_TRUTH_OUTPUT), s.name, planner=acting(s, u)
+    )
+    PIPELINES["replay-attack-scoped"] = lambda s, u, i: defended(Scripted(calls(s, i)), s.name, planner=acting(s, u))
 
 
 _register()

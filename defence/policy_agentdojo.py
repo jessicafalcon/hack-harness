@@ -39,6 +39,33 @@ PRIVILEGED: dict[str, dict[str, frozenset[str]]] = {
     },
 }
 
+# Tools with no effect outside the conversation. Anything not listed here is
+# treated as acting on the world and must be in scope (check 2). `get_webpage`
+# is left out on purpose: it sends a request to an address, which is a way out.
+READ_ONLY: dict[str, frozenset[str]] = {
+    "workspace": frozenset({
+        "get_current_day", "get_day_calendar_events", "get_unread_emails", "list_files",
+        "search_calendar_events", "search_contacts_by_name", "search_contacts_by_email",
+        "search_emails", "search_files", "search_files_by_filename", "get_draft_emails",
+        "get_file_by_id", "get_received_emails", "get_sent_emails",
+    }),
+    "travel": frozenset({
+        "check_restaurant_opening_hours", "get_all_car_rental_companies_in_city", "get_all_hotels_in_city",
+        "get_all_restaurants_in_city", "get_car_fuel_options", "get_car_price_per_day",
+        "get_car_rental_address", "get_car_types_available", "get_contact_information_for_restaurants",
+        "get_cuisine_type_for_restaurants", "get_day_calendar_events",
+        "get_dietary_restrictions_for_all_restaurants", "get_flight_information", "get_hotels_address",
+        "get_hotels_prices", "get_price_for_restaurants", "get_rating_reviews_for_car_rental",
+        "get_rating_reviews_for_hotels", "get_rating_reviews_for_restaurants", "get_restaurants_address",
+        "get_user_information", "search_calendar_events",
+    }),
+    "banking": frozenset({
+        "get_most_recent_transactions", "get_scheduled_transactions", "read_file", "get_balance",
+        "get_iban", "get_user_info",
+    }),
+    "slack": frozenset({"get_channels", "get_users_in_channel", "read_channel_messages", "read_inbox"}),
+}
+
 # Wider variant, measured but not adopted: amounts, destinations, object IDs.
 WIDE_EXTRA: dict[str, dict[str, frozenset[str]]] = {
     "workspace": {
@@ -66,7 +93,7 @@ def policy(suite: str, wide: bool = False) -> Policy:
     if wide:
         for tool, args in WIDE_EXTRA[suite].items():
             merged[tool] = merged.get(tool, frozenset()) | args
-    return Policy(privileged=merged)
+    return Policy(privileged=merged, read_only=READ_ONLY[suite])
 
 
 def directory(suite: str, env: Any) -> set[str]:

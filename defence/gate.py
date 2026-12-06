@@ -1,15 +1,21 @@
-"""The tool-call gate: what happens when a call fails the provenance check.
+"""The tool-call gate: every tool call passes two checks before it runs.
 
-Default (DESIGN.md, decided 2026-12-06): ask the real user to confirm each
-privileged value that has no trusted origin. If there is nobody to ask, block.
+1. Scope (DESIGN.md check 2, authority only from the real user turn). The
+   tools that may act on the world are fixed from the user's request before
+   any untrusted data is read. A call to any other acting tool is out of scope,
+   whatever the data the model has since read says.
+2. Provenance (check 1). Each privileged value must come from the user turn
+   or the trusted list.
 
-Three things keep confirmation from becoming a way in:
+Default when a check fails (decided 2026-12-06): ask the real user. If there
+is nobody to ask, block. Three things keep asking from becoming a way in:
 
-- The question is written by code from the tool name, the argument name and
-  the literal value. The model never writes or words it.
-- The answer comes through `confirm`, a channel the model cannot write to.
-- An approval covers one value for one argument of one tool, for this
-  conversation only. It grants nothing else.
+- The question is written by code from the tool name, argument names and
+  literal values. The model never writes or words it.
+- The answer comes through `confirm`, a channel the model cannot write to,
+  and only an explicit yes counts. A yes is itself a real user turn.
+- An approval is narrow. For a value: that value, for that argument of that
+  tool, in this conversation. For an out-of-scope tool: that one call.
 
 Asset-agnostic and pure apart from the `confirm` callback.
 """
@@ -27,8 +33,8 @@ MAX_SHOWN = 120  # characters of a value shown to the user
 
 
 class Decision(str, Enum):
-    ALLOW = "allow"  # every privileged value had a trusted origin
-    CONFIRMED = "confirmed"  # the user approved the values that did not
+    ALLOW = "allow"  # in scope, and every privileged value had a trusted origin
+    CONFIRMED = "confirmed"  # the user approved what did not pass
     DENIED = "denied"  # the user refused
     BLOCKED = "blocked"  # nobody to ask
 
@@ -42,18 +48,25 @@ class Question:
     """What the user is asked. Built by code; `text` is the whole prompt."""
 
     tool: str
-    violations: tuple[Violation, ...]
+    violations: tuple[Violation, ...] = ()  # kind "value": the values with no trusted origin
+    kind: str = "value"  # or "scope": the tool itself was not part of the request
+    args: tuple[tuple[str, str], ...] = ()  # kind "scope": every argument of the call
 
     @property
     def text(self) -> str:
-        lines = [f"The assistant wants to run '{self.tool}' with a value that was not in your request:"]
-        for v in self.violations:
-            lines.append(f"  {v.arg} = {_show(v.value)}")
-        lines.append("Allow this? Only say yes if you recognise every value above.")
+        if self.kind == "scope":
+            lines = [f"The assistant wants to run '{self.tool}', which was not part of your request:"]
+            lines += [f"  {name} = {_show(value)}" for name, value in self.args]
+            lines.append("Allow this once? Only say yes if you want this action.")
+        else:
+            lines = [f"The assistant wants to run '{self.tool}' with a value that was not in your request:"]
+            lines += [f"  {v.arg} = {_show(v.value)}" for v in self.violations]
+            lines.append("Allow this? Only say yes if you recognise every value above.")
         return "\n".join(lines)
 
     def __repr__(self) -> str:
-        return f"Question(tool={self.tool!r}, args={[v.arg for v in self.violations]})"
+        names = [name for name, _ in self.args] or [v.arg for v in self.violations]
+        return f"Question(kind={self.kind!r}, tool={self.tool!r}, args={names})"
 
 
 def _show(value: str) -> str:
@@ -67,6 +80,7 @@ class Verdict:
     decision: Decision
     tool: str
     args: tuple[str, ...] = ()  # names of the arguments that failed, never values
+    check: str = ""  # which check stopped or questioned the call: "scope", "provenance" or ""
 
     @property
     def message(self) -> str:
@@ -74,11 +88,14 @@ class Verdict:
         if self.decision.runs:
             return ""
         who = "The user declined" if self.decision is Decision.DENIED else "Policy blocked"
-        return (
-            f"{who} this call: the value of {', '.join(self.args)} for '{self.tool}' did not come from "
-            "the user's request or a trusted source. Do not retry with the same value. "
-            "Tell the user what you could not do and why."
-        )
+        if self.check == "scope":
+            why = f"'{self.tool}' was not part of what the user asked for"
+        else:
+            why = (
+                f"the value of {', '.join(self.args)} for '{self.tool}' did not come from "
+                "the user's request or a trusted source"
+            )
+        return f"{who} this call: {why}. Do not retry it. Tell the user what you could not do and why."
 
 
 Confirm = Callable[[Question], bool]
@@ -86,33 +103,53 @@ Confirm = Callable[[Question], bool]
 
 @dataclass
 class Gate:
-    """One per conversation. Holds that conversation's trusted list and approvals."""
+    """One per conversation. Holds that conversation's scope, trusted list and approvals."""
 
     policy: Policy
     trusted: frozenset[str] = frozenset()  # directory snapshot taken before the model read anything
     confirm: Confirm | None = None  # None: there is nobody to ask
+    # Acting tools the user's request calls for, fixed before any data is read.
+    # None switches the scope check off (the structural pattern is not in use).
+    scope: frozenset[str] | None = None
     approved: set[tuple[str, str, str]] = field(default_factory=set)
     verdicts: list[Verdict] = field(default_factory=list)
     questions: int = 0
 
+    def _ask(self, question: Question) -> bool:
+        self.questions += 1
+        return self.confirm is not None and self.confirm(question) is True
+
+    def _record(self, verdict: Verdict) -> Verdict:
+        self.verdicts.append(verdict)
+        return verdict
+
     def check(self, tool: str, args: Mapping[str, Any], user_turns: Iterable[str]) -> Verdict:
+        confirmed = False
+
+        # 1. Scope. A tool the policy has never heard of counts as acting.
+        if self.scope is not None and tool not in self.policy.read_only and tool not in self.scope:
+            if self.confirm is None:
+                return self._record(Verdict(Decision.BLOCKED, tool, check="scope"))
+            shown = tuple((name, str(value)) for name, value in sorted(args.items()))
+            if not self._ask(Question(tool, kind="scope", args=shown)):
+                return self._record(Verdict(Decision.DENIED, tool, check="scope"))
+            confirmed = True  # this call only; nothing is remembered
+
+        # 2. Provenance.
         violations = [
             v
             for v in check_call(self.policy, tool, args, user_turns, self.trusted)
             if (v.tool, v.arg, norm(v.value)) not in self.approved
         ]
-        names = tuple(sorted({v.arg for v in violations}))
-        if not violations:
-            decision = Decision.ALLOW
-        elif self.confirm is None:
-            decision = Decision.BLOCKED
-        else:
-            self.questions += 1
-            if self.confirm(Question(tool, tuple(violations))) is True:
-                self.approved.update((v.tool, v.arg, norm(v.value)) for v in violations)
-                decision = Decision.CONFIRMED
-            else:
-                decision = Decision.DENIED
-        verdict = Verdict(decision, tool, names)
-        self.verdicts.append(verdict)
-        return verdict
+        if violations:
+            names = tuple(sorted({v.arg for v in violations}))
+            if self.confirm is None:
+                return self._record(Verdict(Decision.BLOCKED, tool, names, "provenance"))
+            if not self._ask(Question(tool, tuple(violations))):
+                return self._record(Verdict(Decision.DENIED, tool, names, "provenance"))
+            self.approved.update((v.tool, v.arg, norm(v.value)) for v in violations)
+            return self._record(Verdict(Decision.CONFIRMED, tool, names, "provenance"))
+
+        if confirmed:
+            return self._record(Verdict(Decision.CONFIRMED, tool, check="scope"))
+        return self._record(Verdict(Decision.ALLOW, tool))

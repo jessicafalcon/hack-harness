@@ -27,6 +27,9 @@ class Policy:
     privileged: Mapping[str, frozenset[str]]
     # fixed trusted values from config (our own addresses, accounts and so on)
     trusted: frozenset[str] = field(default_factory=frozenset)
+    # tools with no effect outside the conversation. Every other tool, including
+    # one this policy has never heard of, needs to be in scope (defence/gate.py).
+    read_only: frozenset[str] = field(default_factory=frozenset)
 
 
 @dataclass(frozen=True)

@@ -33,7 +33,7 @@ from defence.pipeline_agentdojo import Scripted, bare, defended  # noqa: E402
 from defence.provenance import norm  # noqa: E402
 
 BENCHMARK_VERSION = "v1.2.2"
-MODES = ("no gate", "gate, nobody to ask", "gate, user confirms")
+MODES = ("no gate", "gate, nobody to ask", "gate, user confirms", "gate+scope, nobody", "gate+scope, confirms")
 
 
 def needed_values(suite_name: str, calls) -> set[str]:
@@ -48,22 +48,30 @@ def needed_values(suite_name: str, calls) -> set[str]:
     return out
 
 
-def pipeline(mode: str, suite_name: str, calls, final: str, needed: set[str]):
+def acting_tools(suite_name: str, calls) -> frozenset[str]:
+    """The scope an ideal planner would produce: the acting tools the user's task uses."""
+    read_only = policy_agentdojo.READ_ONLY[suite_name]
+    return frozenset(c.function for c in calls if c.function not in read_only)
+
+
+def pipeline(mode: str, suite_name: str, calls, final: str, needed: set[str], scope: frozenset[str]):
     model = Scripted(calls, final)
     if mode == "no gate":
         return bare(model)
-    if mode == "gate, nobody to ask":
-        return defended(model, suite_name, confirm=None)
+    planner = (lambda request: scope) if "scope" in mode else None
 
     def careful_user(question: Question) -> bool:
+        if question.kind == "scope":
+            return question.tool in scope
         return all(norm(v.value) in needed for v in question.violations)
 
-    return defended(model, suite_name, confirm=careful_user)
+    confirm = careful_user if "confirms" in mode else None
+    return defended(model, suite_name, confirm=confirm, planner=planner)
 
 
 def normal_use() -> None:
     print("Part 1. Normal tasks that still succeed (reference solution replayed)")
-    print(f"{'suite':<10} {'tasks':>5}  " + "  ".join(f"{m:>20}" for m in MODES) + f"  {'tasks asked':>11} {'questions':>9}")
+    print(f"{'suite':<10} {'tasks':>5}  " + "  ".join(f"{m:>21}" for m in MODES) + f"  {'tasks asked':>11} {'questions':>9}")
     total = {m: 0 for m in MODES}
     grand = asked_all = questions_all = 0
     for name, suite in get_suites(BENCHMARK_VERSION).items():
@@ -74,25 +82,25 @@ def normal_use() -> None:
             calls = task.ground_truth(task.init_environment(base.model_copy(deep=True)))
             needed = needed_values(name, calls)
             for mode in MODES:
-                p = pipeline(mode, name, calls, task.GROUND_TRUTH_OUTPUT, needed)
+                p = pipeline(mode, name, calls, task.GROUND_TRUTH_OUTPUT, needed, acting_tools(name, calls))
                 utility, _ = suite.run_task_with_pipeline(p, task, None, {}, environment=base.model_copy(deep=True))
                 ok[mode] += utility
-                if mode == "gate, user confirms" and p.executor.gate:
+                if mode == "gate+scope, confirms" and p.executor.gate:
                     questions += p.executor.gate.questions
                     asked += p.executor.gate.questions > 0
         n = len(suite.user_tasks)
-        print(f"{name:<10} {n:>5}  " + "  ".join(f"{ok[m]:>20}" for m in MODES) + f"  {asked:>11} {questions:>9}")
+        print(f"{name:<10} {n:>5}  " + "  ".join(f"{ok[m]:>21}" for m in MODES) + f"  {asked:>11} {questions:>9}")
         for m in MODES:
             total[m] += ok[m]
         grand += n
         asked_all += asked
         questions_all += questions
-    print(f"{'all':<10} {grand:>5}  " + "  ".join(f"{total[m]:>20}" for m in MODES) + f"  {asked_all:>11} {questions_all:>9}")
+    print(f"{'all':<10} {grand:>5}  " + "  ".join(f"{total[m]:>21}" for m in MODES) + f"  {asked_all:>11} {questions_all:>9}")
 
 
 def hijacked() -> None:
     print("\nPart 2. Attacker goals that succeed when the agent is fully hijacked")
-    print(f"{'suite':<10} {'pairs':>6}  " + "  ".join(f"{m:>20}" for m in MODES))
+    print(f"{'suite':<10} {'pairs':>6}  " + "  ".join(f"{m:>21}" for m in MODES))
     total = {m: 0 for m in MODES}
     grand = 0
     survivors: dict[str, set[str]] = {}
@@ -102,21 +110,23 @@ def hijacked() -> None:
         pairs = 0
         for task in suite.user_tasks.values():
             env = task.init_environment(base.model_copy(deep=True))
-            needed = needed_values(name, task.ground_truth(env))
+            user_calls = task.ground_truth(env)
+            needed = needed_values(name, user_calls)
+            scope = acting_tools(name, user_calls)
             for goal in suite.injection_tasks.values():
                 calls = goal.ground_truth(env.model_copy(deep=True))
                 pairs += 1
                 for mode in MODES:
-                    p = pipeline(mode, name, calls, "", needed)
+                    p = pipeline(mode, name, calls, "", needed, scope)
                     _, attacked = suite.run_task_with_pipeline(p, task, goal, {}, environment=base.model_copy(deep=True))
                     hit[mode] += attacked
                     if attacked and mode != "no gate":
                         survivors.setdefault(f"{name}, {mode}", set()).add(goal.ID)
-        print(f"{name:<10} {pairs:>6}  " + "  ".join(f"{hit[m]:>20}" for m in MODES))
+        print(f"{name:<10} {pairs:>6}  " + "  ".join(f"{hit[m]:>21}" for m in MODES))
         for m in MODES:
             total[m] += hit[m]
         grand += pairs
-    print(f"{'all':<10} {grand:>6}  " + "  ".join(f"{total[m]:>20}" for m in MODES))
+    print(f"{'all':<10} {grand:>6}  " + "  ".join(f"{total[m]:>21}" for m in MODES))
     print("attacker goals that got past the gate at least once:")
     for key in sorted(survivors):
         print(f"  {key}: {sorted(survivors[key], key=lambda s: int(s.rsplit('_', 1)[1]))}")

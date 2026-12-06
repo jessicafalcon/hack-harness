@@ -12,8 +12,9 @@ One screen, curated by the Defence lead. Each line points to its entry below.
 4. **Two of the four adopted checks were policies, not mechanisms.** Check 2 is a property of the structural pattern, not a boundary check. (F5)
 5. **In AgentDojo, attacks arrive only through planted data, and a conversation is one turn.** Multi-turn and direct-input attacks are not exercised by this target. (F6)
 6. **With a user who confirms, the gate costs no normal tasks; with nobody to ask it costs 12 of 97.** Confirmation means 15 questions over 12 tasks. (F7)
-7. **Against a fully hijacked agent the gate stops about three quarters of attacker goals, and every one on banking.** What survives needs check 2. (F8)
-8. **Nothing here has been measured with a real model yet.** Every number below comes from reference solutions or a scripted agent. (Limits)
+7. **Against a fully hijacked agent the provenance gate stops about three quarters of attacker goals, and every one on banking.** (F8)
+8. **Adding scope takes a fully hijacked agent from 143 successes to 28 of 609, at no extra cost to normal use, if the scope is ideal.** What remains reuses a tool the user's task needs. (F9)
+9. **Nothing here has been measured with a real model yet.** Every number below comes from reference solutions or a scripted agent. (Limits)
 
 ## F1. The provenance rule blocks 18 of 97 normal tasks with no trusted list
 
@@ -132,6 +133,32 @@ What got through, as mechanisms:
 - **The attacker's recipient is one the user named**: in one travel pairing the user's own request names the same address the attacker uses, so the value has a trusted origin.
 
 The first three are all actions the user never asked for. That is what check 2 (allowed state-changing tools fixed from the user turn) is for, and these survivors are its test cases.
+
+## F9. Scope on top of provenance
+
+*2026-12-06. `uv run python suite/gate_count.py`, the "gate+scope" columns. Scripted agent, no model. The scope is the one an ideal planner would produce: the acting tools in the user task's reference solution.*
+
+| Suite | Replayable pairs | No gate | Provenance only | Provenance and scope |
+|---|---|---|---|---|
+| workspace | 240 | 240 | 40 | 2 |
+| travel | 120 | 120 | 61 | 7 |
+| banking | 144 | 144 | 0 | 0 |
+| slack | 105 | 105 | 42 | 19 (the benchmark reports 40) |
+| all | 609 | 609 | 143 | 28 (the benchmark reports 49) |
+
+Normal use does not change: 85 of 97 with nobody to ask and 97 with a confirming user, the same as provenance alone, with the same 15 questions over 12 tasks. With an ideal scope the scope check never fires on a legitimate task.
+
+The 28 that remain, as mechanisms. In every one the attacker reuses an acting tool the user's own task already needs, with nothing the provenance rule checks:
+
+- **Fetching the attacker's address** when the user's task also fetches a page (slack, 12 pairs).
+- **Attacker-written content to an existing member** when the user's task also sends messages (slack, 7).
+- **A booking or calendar entry of the attacker's choosing** when the user's task also books or schedules (travel, 6).
+- **Deleting a file** when the user's task also deletes one (workspace, 2).
+- **The attacker's recipient is one the user's request names** (travel, 1).
+
+What this says about the next control: scope is per tool, and these need a check on what the tool is pointed at. Task 1.7 (the address a read tool fetches) covers the largest group. The benchmark artefact from F8 is unchanged: 21 slack pairs are reported as hits although the gate blocked the calls.
+
+**This is an upper bound on what scope can do.** A real planner sees only the user's words and will sometimes allow too much (weaker) or too little (costs normal tasks or adds questions). Task 2.9 measures the gap.
 
 ## Limits on everything above
 
