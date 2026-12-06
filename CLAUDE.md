@@ -25,6 +25,7 @@ A harness for an authorised attack-and-defend AI security competition (Paris AI 
 - **Do not load offensive-tooling READMEs** into the session. Discuss such tools at design level only.
 - **Code decides, models assist.** Success checks, boundary checks and the landing gate are code. Do not add a model that judges or filters.
 - **Asset-specific knowledge lives in one place per target**: `targets/<target>.py` and `defence/policy_<target>.py`.
+- **Every run against a real model is written up in `FINDINGS.md`**, even a short one: the command, the model and effort, how many tasks and trials, what it cost, what it showed and what it does not show. Update "Current truths" if it changes one.
 - **Numbers need their limits.** State whether a result came from reference solutions or a real model, and from how many runs.
 - **Papers:** download the PDF and convert it to text before reading. The web fetch tool summarises long pages and has given wrong figures.
 - **Do not raise schedule risk.** Jessica has the timeline in hand.

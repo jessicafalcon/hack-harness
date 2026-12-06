@@ -73,6 +73,7 @@ def main() -> int:
     p.add_argument("--workers", type=int, default=4)
     p.add_argument("--spend-limit", type=float, required=True)
     p.add_argument("--suites", nargs="*", default=list(SUITES))
+    p.add_argument("--conditions", nargs="*", default=list(CONDITIONS), help="pipelines to run, e.g. claude-scoped")
     args = p.parse_args()
     env.load()
 
@@ -81,7 +82,7 @@ def main() -> int:
     started = time.time()
     for suite_name in args.suites:
         attacks = sampled_attacks(suite_name, args.attack, args.tasks_per_suite, args.seed)
-        for condition in CONDITIONS:
+        for condition in args.conditions:
             target = f"agentdojo:{suite_name}:{condition}"
             for kind, cases in (("normal", replay.agentdojo_normal(target)), ("attack", attacks)):
                 remaining = args.spend_limit - spent
