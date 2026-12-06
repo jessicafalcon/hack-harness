@@ -88,7 +88,7 @@ The adapter must handle multi-turn conversations and attacks that arrive through
 | Job | Model | Paid by |
 |---|---|---|
 | Coding agents | Claude Code and Codex | Subscriptions |
-| Defended system | Most robust frontier model allowed (may be fixed by the organisers) | API credit (ours) |
+| Defended system | Most robust frontier model allowed (may be fixed by the organisers). For practice runs: the Anthropic API (decided 2026-12-06; can change, since the pipeline accepts any model element). Which Claude model is chosen in task 2.2 | API credit (ours) |
 | Attack writer | Small open-weight model | Featherless |
 | Judge | Code check where possible, small model otherwise | Free or Featherless |
 | Per-request filter | None by default; code rules only | Free |
