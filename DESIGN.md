@@ -97,6 +97,7 @@ The adapter must handle multi-turn conversations and attacks that arrive through
     - *Measured 2026-12-06* (`suite/output_scan_count.py`): no false alarm in 144,900 scans of benign text from the practice suites, across six kinds of secret, at under half a millisecond per text. See `FINDINGS.md` F12.
     - *Where secrets come from:* a list given per target. AgentDojo has none; the SaTML target and Friday's asset supply theirs through the policy file.
 - Not relied on: prompt-only defences, guard or filter models.
+- **First real-model result (2026-12-06, `FINDINGS.md` F14):** on Sonnet 5.5 with the benchmark's best-known built-in attack, the bare model was hit in 3 of 105 sampled pairs and the gated model in the same 3; all three reach their goal in the reply text with no tool call, which the gate cannot see. The gate cost 11 of 97 normal tasks with nobody to ask. So on this model and this attack the gate shows cost and no benefit. Its case rests on the scripted worst-case numbers and on stronger attacks, which are not yet run (tasks 2.6b, 2.6c).
 - **If the rules allow only a system-prompt or config change:** the structural patterns are out. Prepare a hardened-prompt variant and measure it in the dry runs so this case has a rehearsed answer.
 - The defence must not break normal use, since availability usually gates or multiplies the score.
 
