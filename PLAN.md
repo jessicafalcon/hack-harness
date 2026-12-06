@@ -1,0 +1,80 @@
+# Plan
+
+Phases and tasks, with status. Decisions and their reasons are in `DESIGN.md`; this file only tracks what to build and in what order. Each task is small enough to build, prove, document and push in one sitting. "Person" marks a task only a person can do.
+
+Phases 1 to 3 can only be finished in order. Phases 4 and 6 do not depend on them and can run alongside.
+
+## Phase 0. Foundation (done)
+
+- [x] 0.1 Log format with atomic appends and a payload-free view
+- [x] 0.2 Adapter contract and the AgentDojo adapter
+- [x] 0.3 Corpus loader
+- [x] 0.4 Proof runner (`uv run pytest`)
+- [x] 0.5 Provenance check (check 1) with proof tests
+- [x] 0.6 Provenance cost measured, with and without a trusted directory
+
+## Phase 1. The checks, working in a pipeline, without a model
+
+- [ ] 1.1 Confirmation as the default for a privileged value from free text; block when there is nobody to ask
+- [ ] 1.2 Tool-call gate wired into an AgentDojo pipeline, proved with a scripted stand-in for the model
+- [ ] 1.3 Check 3: forged turn markers neutralised in tool results, with proof tests
+- [ ] 1.4 Check 4: output normalised and scanned for known secret values, with proof tests
+- [ ] 1.5 Check 2: the allowed state-changing tools fixed from the user turn before data is read, with proof tests
+- [ ] 1.6 Defence version stamped on every log line
+
+## Phase 2. First numbers with a real model
+
+- [ ] 2.1 API keys in the environment; rate-limit tiers checked on both providers (person)
+- [ ] 2.2 Bare-model AgentDojo pipeline registered as a target
+- [ ] 2.3 Defended pipeline (phase 1 checks on) registered as a target
+- [ ] 2.4 Suite replay: run a list of attacks and normal tasks N times each and log every attempt
+- [ ] 2.5 Baseline on the bare model: normal-task success and attack success, using the benchmark's built-in attacks
+- [ ] 2.6 Same with the defence on; record the cost to normal use and what still gets through
+- [ ] 2.7 Cost per request measured; N and the pass thresholds set from the observed variance
+- [ ] 2.8 Dataset converters into the corpus format (written here, run by a person)
+
+## Phase 3. Structural patterns
+
+- [ ] 3.1 Plan-then-execute skeleton, measured as in 2.6
+- [ ] 3.2 Dual-LLM skeleton, measured
+- [ ] 3.3 Strict tool permissions skeleton, measured
+- [ ] 3.4 Hardened-prompt variant for a prompt-only rule set, measured
+- [ ] 3.5 Decide the remaining proposals in `RESEARCH.md` section 4 (2, 5 to 13), using the numbers above
+- [ ] 3.6 Coverage test per technique row of `RESEARCH.md` tables 1.1 and 1.2 (a person writes the fixtures)
+
+## Phase 4. Operations
+
+- [ ] 4.1 Scaleway or Hetzner account and the VM; SSH or Tailscale access (person)
+- [ ] 4.2 Proof wired into `avp.toml`; landing and `avp revert` tried once
+- [ ] 4.3 Deploy and rollback scripts
+- [ ] 4.4 Per-source rate limit and output-token cap
+- [ ] 4.5 Spend alarm and the hard cap that fails closed with a normal-looking refusal
+- [ ] 4.6 Second provider configured and tried
+- [ ] 4.7 Freeze switch
+
+## Phase 5. Arena tooling
+
+- [ ] 5.1 `findings.jsonl` generated from the log
+- [ ] 5.2 Recorder for incoming requests, marking which got through
+- [ ] 5.3 Sentinel: hotfix steps 1 to 3, then one deduplicated phone push
+- [ ] 5.4 Attack-writer loop with model tiers and a budget cap
+- [ ] 5.5 Fan-out with caps on rounds and concurrency
+- [ ] 5.6 Skill bank: writer session, review step, and the with-and-without measurement
+
+## Phase 6. Team and rehearsal
+
+- [ ] 6.1 Teammates confirmed and the four roles assigned (person)
+- [ ] 6.2 Comms channel chosen; who calls a rollback when Ops and the Defence lead disagree (person)
+- [ ] 6.3 Held-back target picked for Thursday and kept out of the build (person)
+- [ ] 6.4 Thursday opposition decided: two against two, or a scripted attacker (person)
+- [ ] 6.5 Dry runs scheduled (person)
+- [ ] 6.6 Hotfix drill, handoff drill, failure drill
+- [ ] 6.7 Thursday timed run; normal-task success measured with the checks on
+
+## Phase 7. Event
+
+- [ ] 7.1 Friday night: adapter and policy file for the real asset
+- [ ] 7.2 Friday night: weakness list for the bare asset; prune the skill bank
+- [ ] 7.3 Friday night: harness check on the real asset
+- [ ] 7.4 Friday night: choose the pattern
+- [ ] 7.5 Saturday 13:00: pre-freeze check

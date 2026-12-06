@@ -1,6 +1,6 @@
 # Hack harness: design record
 
-Last updated: 2026-12-06 (checks restated as enforceable rules, provenance check built and measured, build-before-Friday decided, rehearsal plan added). This file is the source of truth for the design. Any new session should read it first and update it when a decision changes.
+Last updated: 2026-12-06 (checks restated as enforceable rules, provenance check built and measured, build-before-Friday decided, rehearsal plan added). This file is the source of truth for the design. Any new session should read it first and update it when a decision changes. Tasks and their status are in `PLAN.md`; how to work in the repo is in `CLAUDE.md`.
 
 ## Context
 
@@ -200,29 +200,14 @@ Repeated dry runs are planned, so the payoff condition is met. `skills/learned/`
 
 ## Open items
 
-- [ ] Open a Scaleway or Hetzner account and create the VM.
-- [ ] Confirm teammates and assign the four roles.
-- [ ] Schedule the dry runs (several short ones, plus the full Thursday run).
-- [ ] Check API rate-limit tiers on both providers.
+Open tasks moved to `PLAN.md` on 2026-12-06, grouped into phases. This section keeps the record of what was closed and when.
+
 - [x] Scaffold the repo (adapter, log format, corpus loader, proof) against AgentDojo (done 2026-12-06: AgentDojo 0.1.35, benchmark v1.2.2, 17 proof tests in under 2 seconds, no model). Not yet done: a model-backed pipeline, dataset converters for the corpora, and the proof entry in `avp.toml`.
-- [ ] Register a real-model AgentDojo pipeline (bare, then defended) so attacks can be replayed; needs API keys.
-- [ ] Write the dataset converters into the corpus format (scripts, run by a person).
-- [ ] Prototype the three defence patterns and the hardened-prompt variant on AgentDojo.
 - [x] Adopt proposals 1, 3 and 4 from `RESEARCH.md` section 4, plus 2a as a correction after the full re-read (done 2026-12-05; see "Defence approach").
-- [ ] Decide on the remaining proposals in `RESEARCH.md` section 4.
 - [x] Restate each adopted check as a rule code can evaluate, and add tool results to the log line (done 2026-12-06; see "Defence approach").
-- [ ] Add a proof test for each of the four adopted checks, against the rules as now stated. Check 1 (provenance) done 2026-12-06; checks 2, 3 and 4 remain.
 - [x] Count how many AgentDojo normal tasks the literal-match provenance rule blocks (done 2026-12-06; see the measurement under "Argument provenance").
 - [x] Measure how much a trusted list recovers (done 2026-12-06: 18 blocked falls to 12; see `FINDINGS.md`).
 - [x] Decide whether to wait for Friday before building the defence (done 2026-12-06: build now against AgentDojo, adapt on Friday through the per-target policy file).
-- [ ] Decide what happens to a privileged value that comes from free text: block, or ask the user to confirm. Confirmation needs the asset to have a user to ask (Friday question 15).
-- [ ] Wire the provenance check into a real AgentDojo pipeline and measure normal-task success and attack success with a model, not only reference solutions.
-- [ ] Choose the team comms channel, and decide who calls a rollback when Ops and the Defence lead disagree. Needed before the first drill.
-- [ ] Pick the held-back target for Thursday and keep it out of the build.
-- [ ] Decide the Thursday opposition: two against two, or a scripted attacker.
-- [ ] Measure normal-task success with the checks on in every dry run; the published tool-call gate that held cost 18 points of it.
-- [ ] Set N and the pass thresholds for the full suite from the first dry run.
-- [ ] Build spend caps and per-source rate limits; measure cost per request.
 - [x] Update the published diagram with the sentinel, `findings.jsonl`, `skills/learned/`, cost controls and the two event-day checks (done 2026-12-05).
 - [x] Update the published diagram with `FINDINGS.md`, `handoffs/`, the recorder and the removal of Cursor and Qovery (done 2026-12-05): https://claude.ai/artifact/Mn4NhJ9EPcJvcK55mRHobP
 - [x] Review the Murmell founder's (Mossab28) public repos for working patterns (done 2026-12-05).
