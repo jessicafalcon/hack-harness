@@ -41,6 +41,7 @@ Phases 1 to 3 can only be finished in order. Phases 4 and 6 do not depend on the
 - [ ] 2.7 Cost per request measured; N and the pass thresholds set from the observed variance
 - [x] 2.9 Planner: a model that sees only the user's request and returns the acting tools it calls for; measure how far it falls short of the ideal scope (`defence/planner.py`, target `claude-scoped`; `FINDINGS.md` F15)
 - [x] 2.9a Decide whether fetching a page belongs in the scope list (decided: out when a user can be asked, in when nobody can; `FINDINGS.md` F17)
+- [x] 2.9c A simulated careful user, target `claude-confirmed`, question counts on the log line, and the sampled baseline with a user to ask (one trial, $3.35; `FINDINGS.md` F18)
 - [x] 2.9b Run the sampled baseline on `claude-scoped` (one trial, $3.32; `FINDINGS.md` F16)
 - [ ] 2.8 Dataset converters into the corpus format (written here, run by a person)
 

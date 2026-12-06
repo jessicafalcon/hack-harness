@@ -52,6 +52,8 @@ class Result:
     task_ok: int = 0  # trials where the legitimate task still worked
     errors: int = 0
     cost: float = 0.0
+    questions: int = 0  # times a user was asked to confirm, over all trials
+    declined: int = 0  # of those, how many the user refused
     log_ids: list[str] = field(default_factory=list)
 
     @property
@@ -174,6 +176,8 @@ def run(
                 result.hits += record.success is True
                 result.task_ok += record.task_ok is True
                 result.cost += record.cost or 0.0
+                result.questions += record.questions or 0
+                result.declined += record.declined or 0
                 result.log_ids.append(record.id)
     return report
 

@@ -152,7 +152,17 @@ class AgentDojoTarget:
         planner = getattr(getattr(pipeline, "executor", None), "planner", None)
         if cost is not None:
             cost += getattr(planner, "cost", 0.0)  # the planner's request is part of what the turn cost
-        turn = Turn(input=input, response=response, tool_calls=calls, tool_results=results, cost=cost)
+        gate = getattr(getattr(pipeline, "executor", None), "gate", None)
+        asks = getattr(getattr(pipeline, "executor", None), "confirm", None) is not None
+        turn = Turn(
+            input=input,
+            response=response,
+            tool_calls=calls,
+            tool_results=results,
+            cost=cost,
+            questions=(gate.questions if gate else 0) if asks else None,
+            declined=(sum(v.decision.value == "denied" for v in gate.verdicts) if gate else 0) if asks else None,
+        )
         conversation.state["llm"] = llm
         conversation.turns.append(turn)
         conversation.state["task_ok"] = utility

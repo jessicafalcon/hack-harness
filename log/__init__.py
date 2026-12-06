@@ -52,6 +52,8 @@ class Record:
     trial: int = 0
     defence_version: str = "none"
     cost: float | None = None
+    questions: int | None = None  # how many times the user was asked to confirm
+    declined: int | None = None  # how many of those the user said no to
     derived_from: str | None = None  # log ID or corpus ID this came from
     id: str = field(default_factory=new_id)
     time: float = field(default_factory=time.time)

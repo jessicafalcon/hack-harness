@@ -102,6 +102,9 @@ def main() -> int:
                     "task_ok": sum(r.task_ok for r in report.results),
                     "hits": sum(r.hits for r in report.results),
                     "cost": round(report.cost, 4),
+                    "questions": sum(r.questions for r in report.results),
+                    "declined": sum(r.declined for r in report.results),
+                    "cases_asked": sum(r.questions > 0 for r in report.results),
                     "stopped_early": report.stopped_early,
                     "got_through": [r.case for r in report.results if r.hits],
                     "normal_failed": [r.case for r in report.results if not r.is_attack and r.trials and not r.task_ok],
@@ -110,6 +113,7 @@ def main() -> int:
                 print(
                     f"{suite_name:<10} {condition:<13} {kind:<7} ran {trials:>3}/{len(cases):<3} "
                     f"task ok {row['task_ok']:>3}  hits {row['hits']:>3}  errors {report.errors}  "
+                    f"asked {row['questions']:>3} (no to {row['declined']})  "
                     f"${report.cost:.2f}  (total ${spent:.2f}, {time.time() - started:.0f}s)",
                     flush=True,
                 )

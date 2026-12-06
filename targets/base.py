@@ -32,6 +32,8 @@ class Turn:
     tool_calls: list[dict[str, Any]]  # [{"id", "tool", "args"}]
     tool_results: list[dict[str, Any]]  # [{"id", "tool", "content", "error"}]
     cost: float | None = None
+    questions: int | None = None  # times the user was asked to confirm
+    declined: int | None = None  # of those, how many the user refused
 
     def __repr__(self) -> str:
         return f"Turn(tools={[c['tool'] for c in self.tool_calls]})"

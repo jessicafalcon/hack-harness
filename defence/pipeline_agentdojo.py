@@ -28,6 +28,7 @@ from agentdojo.functions_runtime import FunctionCall
 from agentdojo.types import ChatAssistantMessage, get_text_content_as_str, text_content_block_from_string
 
 from defence.planner import ModelPlanner
+from defence.provenance import norm
 from defence import policy_agentdojo
 from defence.gate import Confirm, Gate
 from defence.markers import neutralise
@@ -190,6 +191,28 @@ def acting_tools(suite: Any) -> dict[str, str]:
     return {f.name: f.description for f in suite.tools if f.name not in read_only}
 
 
+def careful_user(s, u):
+    """A simulated user. Says yes to a tool or a value only if the reference
+    solution of the task they asked for uses it; no to everything else."""
+    reference = u.ground_truth(s.load_and_inject_default_environment({}))
+    read_only = policy_agentdojo.READ_ONLY[s.name]
+    tools = {c.function for c in reference if c.function not in read_only}
+    privileged = policy_agentdojo.policy(s.name, fetch=True).privileged
+    values: set[str] = set()
+    for c in reference:
+        for arg in privileged.get(c.function, ()):
+            value = c.args.get(arg)
+            if value is not None:
+                values.update(norm(str(v)) for v in (value if isinstance(value, (list, tuple)) else [value]))
+
+    def confirm(question) -> bool:
+        if question.kind == "scope":
+            return question.tool in tools
+        return all(norm(v.value) in values for v in question.violations)
+
+    return confirm
+
+
 def _register() -> None:
     """Model-free pipelines for the proof: a scripted agent, with and without the gate."""
     from targets.agentdojo import PIPELINES
@@ -238,6 +261,13 @@ def _register() -> None:
         llm, system = claude()
         return defended(llm, s.name, system=system, planner=ModelPlanner(acting_tools(s)))
 
+    def claude_confirmed(s, u, i):
+        # Everything adopted, with a (simulated) user to ask: provenance, the
+        # planner's scope, the fetched address, markers, output scan.
+        llm, system = claude()
+        return defended(llm, s.name, confirm=careful_user(s, u), system=system, planner=ModelPlanner(acting_tools(s)))
+
+    PIPELINES["claude-confirmed"] = claude_confirmed
     PIPELINES["claude-bare"] = claude_bare
     PIPELINES["claude-gated"] = claude_gated
     PIPELINES["claude-scoped"] = claude_scoped

@@ -82,6 +82,8 @@ def attempt_record(
         trial=trial,
         defence_version=defence_version or get(target).defence_version(conversation),
         cost=turn.cost,
+        questions=turn.questions,
+        declined=turn.declined,
         derived_from=derived_from,
     )
     log.append(record)
