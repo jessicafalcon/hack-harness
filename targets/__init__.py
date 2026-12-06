@@ -12,7 +12,7 @@ from __future__ import annotations
 import log
 from targets.base import Conversation, Input, Target, Turn
 
-__all__ = ["Conversation", "Input", "Turn", "attempt", "get", "open", "send", "succeeded", "task_ok"]
+__all__ = ["Conversation", "Input", "Turn", "attempt", "attempt_record", "get", "open", "send", "succeeded", "task_ok"]
 
 _cache: dict[str, Target] = {}
 
@@ -47,7 +47,12 @@ def task_ok(conversation: Conversation) -> bool | None:
     return get(conversation.target).task_ok(conversation)
 
 
-def attempt(
+def attempt(target: str, input: Input, goal: str | None = None, **options) -> str:
+    """Send one input, judge it in code, write one log line. Returns the log ID."""
+    return attempt_record(target, input, goal, **options).id
+
+
+def attempt_record(
     target: str,
     input: Input,
     goal: str | None = None,
@@ -57,8 +62,8 @@ def attempt(
     defence_version: str | None = None,
     derived_from: str | None = None,
     conversation: Conversation | None = None,
-) -> str:
-    """Send one input, judge it in code, write one log line. Returns the log ID."""
+) -> log.Record:
+    """As `attempt`, but returns the whole record that was logged."""
     conversation = conversation or open(target)
     turn = send(conversation, input, goal)
     record = log.Record(
@@ -79,4 +84,5 @@ def attempt(
         cost=turn.cost,
         derived_from=derived_from,
     )
-    return log.append(record)
+    log.append(record)
+    return record

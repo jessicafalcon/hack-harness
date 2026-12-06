@@ -36,5 +36,6 @@ A harness for an authorised attack-and-defend AI security competition (Paris AI 
 - `uv run python suite/gate_count.py`: what the gate costs and stops, with a scripted agent (about 30 seconds).
 - `uv run python suite/markers_count.py`: what marker neutralising alters (about 2 minutes).
 - `uv run python suite/output_scan_count.py`: false alarms and speed of the output scan (about 1 minute).
+- `uv run python -m suite.replay --target <target> --normal --goals --n N`: the full suite; add `--threshold` for a pass or fail exit code.
 - `uv run python -m ops.env`: which settings are present, without their values.
 - `uv run python -m log [N]`: last N log lines without payloads.

@@ -32,7 +32,7 @@ Phases 1 to 3 can only be finished in order. Phases 4 and 6 do not depend on the
 - [x] 2.1a `.env.example`, an ignored `.env`, and a loader that never prints a value
 - [ ] 2.2 Bare-model AgentDojo pipeline registered as a target
 - [ ] 2.3 Defended pipeline (phase 1 checks on) registered as a target
-- [ ] 2.4 Suite replay: run a list of attacks and normal tasks N times each and log every attempt
+- [x] 2.4 Suite replay: run a list of attacks and normal tasks N times each and log every attempt (proved with scripted and fake targets; first real-model use is 2.5)
 - [ ] 2.5 Baseline on the bare model: normal-task success and attack success, using the benchmark's built-in attacks
 - [ ] 2.6 Same with the defence on; record the cost to normal use and what still gets through
 - [ ] 2.7 Cost per request measured; N and the pass thresholds set from the observed variance

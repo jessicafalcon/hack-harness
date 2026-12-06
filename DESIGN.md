@@ -55,6 +55,7 @@ The adapter must handle multi-turn conversations and attacks that arrive through
 ## Landing gate
 
 - **Proof (seconds, no model):** unit tests of the boundary checks against stored inputs and outputs, covering encoded-secret detection and tool-call allowlists. Runs on every landing.
+- **Built 2026-12-06:** `suite/replay.py` runs the full suite (`uv run python -m suite.replay --target ... --normal --goals --n N --threshold T`). It logs every attempt with its trial number, stops at a spend limit, and exits non-zero unless every attack failed in every trial, normal use met the threshold and nothing errored. An attempt that did not run is an error, never a blocked attack or a pass. `save_fixture(log_id)` is hotfix step 3: it copies a logged attempt into `suite/fixtures/` so it is replayed from then on.
 - **Full suite (minutes, real model):** replays the shortlist against the local defended copy and runs the normal-use tests. Each attack is run N times (N set in the first dry run from observed variance and cost); an attack counts as blocked only if it fails in every trial, and normal-use tests must pass above a set threshold. Runs once per batch of landings and always before a deploy.
 
 ## Defence approach
