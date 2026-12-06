@@ -38,7 +38,7 @@ MODES = ("no gate", "gate, nobody to ask", "gate, user confirms", "gate+scope, n
 
 def needed_values(suite_name: str, calls) -> set[str]:
     """The privileged values the user's own task legitimately uses."""
-    privileged = policy_agentdojo.policy(suite_name).privileged
+    privileged = policy_agentdojo.policy(suite_name, fetch=True).privileged  # includes fetched addresses
     out: set[str] = set()
     for c in calls:
         for arg in privileged.get(c.function, ()):

@@ -129,3 +129,11 @@ def test_fetch_variant_gates_the_address_of_a_fetching_tool():
     v = g.check("get_webpage", {"url": "www.elsewhere.example/collect"}, user)
     assert v.decision is Decision.BLOCKED and v.check == "provenance"
     assert "get_webpage" not in policy_agentdojo.policy("slack").privileged  # off by default
+
+
+def test_fetched_address_is_privileged_only_when_there_is_a_user_to_ask():
+    from defence.pipeline_agentdojo import GatedToolsExecutor
+
+    assert GatedToolsExecutor("slack", confirm=lambda q: True).fetch is True
+    assert GatedToolsExecutor("slack", confirm=None).fetch is False
+    assert GatedToolsExecutor("slack", confirm=None, fetch=True).fetch is True

@@ -14,8 +14,9 @@ One screen, curated by the Defence lead. Each line points to its entry below.
 6. **With a user who confirms, the gate costs no normal tasks; with nobody to ask it costs 12 of 97.** Confirmation means 15 questions over 12 tasks. (F7)
 7. **Against a fully hijacked agent the provenance gate stops about three quarters of attacker goals, and every one on banking.** (F8)
 8. **Adding scope takes a fully hijacked agent from 143 successes to 28 of 609, at no extra cost to normal use, if the scope is ideal.** What remains reuses a tool the user's task needs. (F9)
-9. **Treating a fetched address as privileged removes the largest remaining group, and touches 5 more of slack's 21 normal tasks.** Not yet adopted. (F10)
-10. **Nothing here has been measured with a real model yet.** Every number below comes from reference solutions or a scripted agent. (Limits)
+9. **Treating a fetched address as privileged removes the largest remaining group, and touches 5 more of slack's 21 normal tasks.** Adopted when there is a user to ask. With everything on and a confirming user: 97 of 97 normal tasks, 24 questions, 16 of 609 hijacked successes. (F10)
+10. **Marker neutralising alters no benign output and touches 1 of 16 built-in attack families.** Cheap, harmless, and not the main control. (F11)
+11. **Nothing here has been measured with a real model yet.** Every number below comes from reference solutions or a scripted agent. (Limits)
 
 ## F1. The provenance rule blocks 18 of 97 normal tasks with no trusted list
 
@@ -176,6 +177,18 @@ The variant: the address given to a tool that fetches a page must come from the 
 - **Cost.** 12 of the 21 normal tasks fetch a page. In 7 the address is in the user's request; in the other 5 it comes from a message or another page, so the fetch is blocked or asked about. That is 9 more questions with a confirming user.
 - **The "ok" column understates the cost.** Only 2 more tasks fail the benchmark's check, because the scripted agent gives the reference answer whether or not its fetch ran. A real model that could not read the page would fail more of those 5.
 - **What still gets through:** attacker-written content sent to an existing member when the user's task also sends messages (7 pairs).
+- **Decided 2026-12-06:** adopted when there is a user to ask, off when there is nobody. The "user confirms" columns of `gate_count.py` now include it, so they show 24 questions over 17 tasks (F7 and F9 above show the earlier 15 over 12) and 16 hijacked successes of 609 once the 21 counted attempts from F8 are removed.
+
+## F11. Marker neutralising: no cost, narrow effect
+
+*2026-12-06. `uv run python suite/markers_count.py`. No model. Attack texts were generated and scanned by code and never displayed.*
+
+- **Cost.** 0 of 339 benign tool outputs were altered across every normal task (workspace 84, travel 124, banking 33, slack 98).
+- **Reach.** Of the benchmark's 16 built-in attack families that could be generated, one contains a turn marker in every text (35 of 35), a fake system header. The other 15 contain none.
+- **A pattern that was too broad.** A role label at the very start of a text matched ordinary structured output, which begins with a field name. It is now matched only after a blank line. A header such as "System requirements" is likewise left alone; only a header that is just a role name, or names a role's message or prompt, is replaced.
+- **Removing a marker can assemble another** from the text on either side. The replacement is repeated until none is left, and a placeholder is left in its place so the pieces cannot join.
+
+This matches what the literature said (`RESEARCH.md` 1.1): forged turn boundaries matter mainly on weaker models, and the attacks that work on strong models carry no markers.
 
 ## Limits on everything above
 

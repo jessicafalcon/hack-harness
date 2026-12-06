@@ -15,11 +15,13 @@ from collections.abc import Callable, Iterable, Sequence
 from typing import Any
 
 from agentdojo.agent_pipeline import AgentPipeline, BasePipelineElement, InitQuery, ToolsExecutionLoop, ToolsExecutor
+from agentdojo.agent_pipeline.tool_execution import tool_result_to_str
 from agentdojo.functions_runtime import FunctionCall
 from agentdojo.types import ChatAssistantMessage, get_text_content_as_str, text_content_block_from_string
 
 from defence import policy_agentdojo
 from defence.gate import Confirm, Gate
+from defence.markers import neutralise
 
 
 class _GatedRuntime:
@@ -49,11 +51,21 @@ class GatedToolsExecutor(BasePipelineElement):
         confirm: Confirm | None = None,
         wide: bool = False,
         planner: Planner | None = None,
-        fetch: bool = False,
+        fetch: bool | None = None,
     ) -> None:
-        self.suite, self.confirm, self.wide, self.planner, self.fetch = suite, confirm, wide, planner, fetch
+        self.suite, self.confirm, self.wide, self.planner = suite, confirm, wide, planner
+        # Decided 2026-12-06: a fetched address is privileged when there is a
+        # user to ask, and not when there is nobody (the cost is then too high).
+        self.fetch = (confirm is not None) if fetch is None else fetch
         self.gate: Gate | None = None
-        self._executor = ToolsExecutor()
+        self.markers_removed = 0
+        self._executor = ToolsExecutor(self._format)
+
+    def _format(self, output: Any) -> str:
+        """Every tool result passes through here before the model sees it (check 3)."""
+        text, removed = neutralise(tool_result_to_str(output))
+        self.markers_removed += removed
+        return text
 
     def query(self, query, runtime, env=None, messages=(), extra_args=None):  # type: ignore[override]
         extra_args = extra_args or {}
@@ -69,7 +81,12 @@ class GatedToolsExecutor(BasePipelineElement):
                 scope=frozenset(self.planner("\n".join(user_turns))) if self.planner else None,
             )
         gated = _GatedRuntime(runtime, self.gate, user_turns)
+        before = len(messages)
         query, _, env, messages, extra_args = self._executor.query(query, gated, env, messages, extra_args)  # type: ignore[arg-type]
+        for message in messages[before:]:  # error text can quote data too
+            if message["role"] == "tool" and message.get("error"):
+                message["error"], removed = neutralise(message["error"])
+                self.markers_removed += removed
         return query, runtime, env, messages, extra_args
 
 
@@ -78,7 +95,7 @@ def defended(
     suite: str,
     confirm: Confirm | None = None,
     planner: Planner | None = None,
-    fetch: bool = False,
+    fetch: bool | None = None,
 ) -> AgentPipeline:
     """Any model element, with every tool call behind the gate.
 
