@@ -43,6 +43,7 @@ A harness for an authorised attack-and-defend AI security competition (Paris AI 
 - `uv run python suite/planner_count.py --model claude-sonnet-5-5`: the planner against the ideal scope (about $0.25; `--saved` reuses the answers and costs nothing).
 - `uv run python suite/reply_only_count.py`: the reply-only goal, from the log (add `--control` for a $0.15 run with nothing planted).
 - Targets with a real model: `agentdojo:<suite>:claude-bare`, `claude-gated`, `claude-scoped` (gated plus the planner's scope) and `claude-confirmed` (everything, with a simulated user to ask). Pick with `--conditions` on the baseline. They cost money; pass `--spend-limit`.
+- Hooks (`.claude/settings.json`, script `ops/handover.py`): at session start the "Where we are" section of `PLAN.md` is put into the session; before compaction the person is warned if work is uncommitted, unpushed, or that section is older than the code.
 - `uv run python -m ops.env`: which settings are present, without their values.
 - `uv run python -m log [N]`: last N log lines without payloads.
 - `uv run python -m log reply <log id>`: the model's reply for one line. For a person in their own terminal only; it refuses when its output is captured, so do not try to run it from a session.

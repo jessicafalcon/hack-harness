@@ -1,0 +1,34 @@
+"""Proof for the session handover hooks."""
+
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def run(mode):
+    return subprocess.run([sys.executable, str(ROOT / "ops" / "handover.py"), mode], capture_output=True, text=True, input="{}")
+
+
+def test_start_puts_where_we_are_into_the_session():
+    done = run("start")
+    assert done.returncode == 0
+    out = json.loads(done.stdout)["hookSpecificOutput"]
+    assert out["hookEventName"] == "SessionStart" and "Next task" in out["additionalContext"]
+
+
+def test_check_is_silent_or_a_message_for_the_person_and_never_fails():
+    done = run("check")
+    assert done.returncode == 0
+    assert done.stdout.strip() == "" or "systemMessage" in json.loads(done.stdout)
+
+
+def test_plan_has_the_section_and_settings_point_at_the_script():
+    from ops.handover import where_we_are
+
+    assert where_we_are()
+    hooks = json.loads((ROOT / ".claude" / "settings.json").read_text())["hooks"]
+    assert "handover.py\" start" in hooks["SessionStart"][0]["hooks"][0]["command"]
+    assert "handover.py\" check" in hooks["PreCompact"][0]["hooks"][0]["command"]
