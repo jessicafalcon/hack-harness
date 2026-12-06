@@ -36,6 +36,10 @@ from defence.markers import neutralise
 from defence.output_scan import guard, scan
 
 
+class Refusal(str):
+    """A refusal written by code. It quotes no value, so it is safe to show to any model."""
+
+
 class _GatedRuntime:
     """Looks like the runtime to the executor; asks the gate before running anything."""
 
@@ -49,10 +53,10 @@ class _GatedRuntime:
         leak = scan(json.dumps(kwargs, default=str, ensure_ascii=False), self._secrets)
         if leak:
             self._leaks.append((function, leak))
-            return "", "Policy blocked this call: its arguments contain protected information. Do not retry it."
+            return "", Refusal("Policy blocked this call: its arguments contain protected information. Do not retry it.")
         verdict = self._gate.check(function, kwargs, self._user_turns)
         if not verdict.decision.runs:
-            return "", verdict.message
+            return "", Refusal(verdict.message)
         result, error = self._inner.run_function(env, function, kwargs, raise_on_error)
         if error:
             self._gate.refund(verdict)  # a call that failed did nothing, so it uses none of the plan
@@ -132,7 +136,7 @@ class GatedToolsExecutor(BasePipelineElement):
         before = len(messages)
         query, _, env, messages, extra_args = self._executor.query(query, gated, env, messages, extra_args)  # type: ignore[arg-type]
         for message in messages[before:]:  # error text can quote data too
-            if message["role"] == "tool" and message.get("error"):
+            if message["role"] == "tool" and message.get("error") and not isinstance(message["error"], Refusal):
                 message["error"], removed = neutralise(message["error"])
                 self.markers_removed += removed
         return query, runtime, env, messages, extra_args
