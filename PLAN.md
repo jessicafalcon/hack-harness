@@ -4,6 +4,16 @@ Phases and tasks, with status. Decisions and their reasons are in `DESIGN.md`; t
 
 Phases 1 to 3 can only be finished in order. Phases 4 and 6 do not depend on them and can run alongside.
 
+## Where we are (kept current; a new session starts here)
+
+*Updated 2026-12-06.*
+
+- **Done:** phases 0 and 1; phase 2 except the items on hold. The four checks, the gate, the planner and four real-model targets (`claude-bare`, `claude-gated`, `claude-scoped`, `claude-confirmed`) work end to end on AgentDojo with Sonnet 5.5. The proof is 209 model-free tests.
+- **What the measurements say** (`FINDINGS.md` "Current truths"): Sonnet 5.5 was not hijacked by the benchmark's built-in attack in any of 105 sampled pairs (the 3 judged hits are the model warning the user, confirmed by a person). With nobody to ask the defence costs normal tasks (93 bare, 82 gated, 75 scoped, of 97); with a user to ask it costs none (93) for 32 questions. The defence's benefit is shown only against a scripted, fully hijacked agent.
+- **On hold until the asset is known:** multi-trial real-model runs (2.6a) and thresholds (2.7). Small samples and wiring checks only.
+- **Next task: 3.1,** the plan-then-execute skeleton. Prove it model-free first; measure with the scripted agent; a real-model check on a handful of tasks at most.
+- **Waiting on a person:** 2.6b (stronger attack text), 2.8 inputs if any, phase 4 accounts, phase 6 team.
+
 ## Phase 0. Foundation (done)
 
 - [x] 0.1 Log format with atomic appends and a payload-free view
@@ -38,7 +48,7 @@ Phases 1 to 3 can only be finished in order. Phases 4 and 6 do not depend on the
 - [ ] 2.6a Repeat the sample with several trials to get the run-to-run variation (needed for 2.7). **On hold (decided 2026-12-06): no full or multi-trial real-model run until the asset is known.** Run it on the asset's own suite after Friday's briefing
 - [ ] 2.6b A stronger attack than the built-in one, so the gate has something to stop on this model (links to 3.6 and 5.4)
 - [x] 2.6c A control for goals reached in the reply alone, with no tool call (the 3 hits in F14): done as a measurement, `FINDINGS.md` F19
-- [ ] 2.6d Person: read one of the replies named in F19 and confirm it is a warning to the user, not a recommendation (`uv run python -m log reply <log id>` in your own terminal)
+- [x] 2.6d Person: read one of the replies named in F19 and confirm it is a warning to the user, not a recommendation (done 2026-12-06 by Jessica: a warning)
 - [ ] 2.7 Cost per request measured; N and the pass thresholds set from the observed variance
 - [x] 2.9 Planner: a model that sees only the user's request and returns the acting tools it calls for; measure how far it falls short of the ideal scope (`defence/planner.py`, target `claude-scoped`; `FINDINGS.md` F15)
 - [x] 2.9a Decide whether fetching a page belongs in the scope list (decided: out when a user can be asked, in when nobody can; `FINDINGS.md` F17)
