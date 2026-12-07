@@ -205,13 +205,52 @@ Budget: €200–500 API credit over two providers. Featherless balance is $24.3
 *Changed 2026-12-07 (decided by Jessica): no rented VM. The team's own laptops, with AVP run locally.*
 
 - **Four people, four laptops** (Apple M1, M2 and M5). Each person runs their own agents on their own machine. The work is API calls, the proof and the suite, which need no GPU and no server.
-- **AVP for landing changes, run on our own machines** (`avp up`, proof in `avp.toml`, `avp revert` for rollback). AVP 0.7.14 is free to run locally and needs no account (read from its README and guide in `~/dev/avp`, 2026-12-07; not yet installed or tried here). One laptop runs the team's server (`avp serve` with a token) and the other three point their checkout at it. Every landing is also written as a Git commit, so GitHub stays the copy everyone can fall back to.
-- **A dropped connection does not stop work.** AVP queues what was done and lands it when the server answers again (its "Offline" section; not yet tried here).
+- **AVP is not installed** (decided by Jessica later the same day): its authors compete in the same event, and it would run our proof and hold our source. Its documentation was read for how it works, and our own rules for sharing the repo are in "Working together" below. They need no server: Git and the GitHub repo we already have.
 - **Seeing or taking over someone's agent** goes through `handoffs/` and `PLAN.md` "Where we are", which the session-start hook loads. There is no shared tmux any more.
 - **Hosting the defended system is not decided** and waits for Friday question 9. If the organisers host it, nothing more is needed. If we must host it, one small rented instance is created on Friday night for the event only.
 - **Why not a VM:** it bills by the hour from creation, a new cloud account needed an identity check before it could start an instance of the planned size, and nothing in the build needs one before Friday.
 
-Open, to settle in task 4.2: which laptop is the server; how the other three reach it (the same network, or an encrypted tunnel); whether the Git mirror writes to `main` or to `avp/line`; what `CLAUDE.md` step 5 ("commit and push to `main`") becomes once landings go through AVP.
+Wherever this file says AVP below (the Saturday schedule, the hotfix loop, the fallbacks), read "the landing rules of 'Working together'"; `avp revert` becomes a task that puts the old content back, proven and landed like any other.
+
+## Working together (decided 2026-12-07; rules built in task 4.8a, the Git layer is 4.8b)
+
+Four people, each with agents, change one repo from four laptops. The aim: nobody's agent overwrites or breaks another's work, `main` always passes the proof, and a crash anywhere leaves nothing shared half-done.
+
+**How it works.**
+
+- **The line** is `main`. It only grows; each landing adds one position, which is one commit.
+- **A task** is one change by one owner. To start, the agent claims a **scope**: the paths it may change (`ops/` is a folder and all under it, `ops/team.py` one file). A claim is refused if it overlaps any open task. The whole scope is taken at once and cannot be added to.
+- **The ledger** lists every task and whether it is open, landed or released.
+- **A version number** goes up with every change to the line or the ledger. Every claim, landing and release carries the version its sender last saw, and is refused if that is no longer current. The sender looks again and retries. This is the one mechanism that makes "check, then write" safe with several writers and no server.
+- **A landing** is accepted only if: the sender saw the current version; the task is open and theirs; the proof passed on exactly the tree being landed, laid out on the current head; and that tree differs from the head only inside the task's scope.
+- **When the line moved,** the agent replays its work on the new head and proves again. The whole proof runs every time; it takes seconds.
+- **A person can take a task over** when its agent is gone or stuck. The task is released, never handed on, so the old agent cannot land under it. There is no timer: nothing is taken away by a clock.
+- **Each task has its own folder** (a Git worktree), so two agents on one laptop never share files on disk.
+
+**In Git (task 4.8b, not built).** The ledger is a file on its own branch. A claim, landing or release is one `git push --atomic` of `main` and the ledger branch together, fast-forward only: GitHub accepts both or neither, and refuses if either moved. That refusal is the version check. No server of ours, nothing listening on a laptop.
+
+**The invariants** (`ops/team.py` holds the rules; `suite/team_model.py` checks them by trying every order of events; `FINDINGS.md` F34):
+
+| | Invariant | If the rule behind it is left out |
+|---|---|---|
+| I1 | No two open tasks hold the same path | Counterexample in 2 steps: two agents claim the same path, each having checked its own copy |
+| I2 | Every position of the line passes the proof | Counterexample in 10 steps: two changes that each pass alone and fail together both land |
+| I3 | The line only grows; no position is lost or rewritten | (no rule can be left out; no action shortens it) |
+| I4 | A landing changes only paths in its task's scope, and the task was open and the lander's own | Counterexample in 4 steps: an agent writes outside its scope and lands it |
+| I5 | A task lands at most once; landed or released is final; the ledger and the line agree | Counterexample in 5 steps: a person takes a task over and its old agent still lands it |
+| I6 | The version goes up by one with each change and only then; whoever holds the current number holds the current contents | (this is what the version check rests on) |
+| I7 | What lands is the head plus exactly what the task changed: nothing landed meanwhile is dropped | No counterexample found when the "laid out on the head" rule is left out: the scope rule already catches it. Kept as a second barrier; a fast-forward push gives it for free |
+| I8 | An agent only ever works on a task that is its own | |
+| I9 | One agent's step never changes another agent's folder | |
+| L1 | Nothing gets stuck: from every state the agents alone can bring all tasks to rest | Holds because a scope is taken whole: nobody holds one path while waiting for another |
+| L2 | Whoever holds an open task can land it if the others stand still | |
+
+**What was taken from AVP's design, and what differs** (from its documentation, not from running it):
+
+- Taken: one line with no branches; a task with a scope and a folder of its own; a landing proven before it counts; replay when the line moved; a revert that is itself a proven task.
+- Differs: AVP's holds on a path inform by default and expire after ten idle minutes; ours exclude and never expire. AVP proves the tests related to a change and proves again only when what landed meanwhile touches them, with the whole suite after landing; ours runs the whole proof on the exact tree before every landing, which is affordable only because our proof is short. AVP has a server that orders everything; ours has none and uses the atomic push for that.
+
+**Not decided:** who may approve a change to a folder another role owns (needs the roles, 6.1); what an agent's name is (one per person, or one per session).
 
 ## People
 

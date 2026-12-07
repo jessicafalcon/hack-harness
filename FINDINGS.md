@@ -41,6 +41,7 @@ One screen, curated by the Defence lead. Each line points to its entry below.
 33. **A cap of 8,000 output tokens per conversation would have refused none of the 447 normal conversations in the log; 4,000 would have refused at most 29.** An upper bound from each conversation's cost, not a token count. Nothing about a request rate can be read from the practice log: it has no arrival times and no sources. (F31)
 34. **In the practice log a single-model conversation costs about 1 to 2 cents and a dual-LLM one 4 to 5, so every $5 of cap pays for roughly 270 to 480 single-model conversations or 100 to 140 dual-LLM ones.** One-turn benchmark conversations on Sonnet 5.5; the asset's may be longer. (F32)
 35. **Read-only safe mode keeps 39 of 97 normal tasks working and leaves a fully hijacked scripted agent 0 of 949 goals (from 28 with nobody to ask, 16 with a user).** It keeps none of slack's tasks and 14 of travel's 20. Goals reached in the reply alone are not in that count and are not stopped by it. Scripted agent, no model. (F33)
+36. **The rules for four people's agents sharing the repo keep all nine invariants in every order of events tried, up to 1.56 million states; leaving out any one of four rules gives a counterexample in 2 to 10 steps.** Exhaustive within small bounds (2 to 3 agents, 2 to 3 paths, 2 to 3 tasks), not beyond. The rules are checked; the Git layer that will carry them is not built. (F34)
 
 ## F1. The provenance rule blocks 18 of 97 normal tasks with no trusted list
 
@@ -777,6 +778,48 @@ What it does not show:
 - Goals reached with tools the policy lists as read-only. None of this benchmark's goals is, but a read tool that takes an address or a query is a way out for data, and the read-only list was written by hand.
 - A real model: it may retry, or tell the user something unhelpful when its call is refused. Not run.
 - Off mode, which needs no measurement: every request is refused.
+
+## F34. The team rules under every order of events
+
+*2026-12-07. `uv run python suite/team_count.py` (about 3 minutes). No model, no spend, no Git. Task 4.8a.*
+
+`suite/team_model.py` lets several agents use the real functions of `ops/team.py` in every possible order and checks nine invariants (I1 to I9 in `DESIGN.md`, "Working together") on every state and step. An agent may hold a stale copy of what is shared, write any path, crash and lose its folder at any moment and pick its task up again; a person may take any open task over at any moment. The search is breadth first, so a broken invariant comes with the shortest sequence of steps that breaks it.
+
+**The rules as written.** Two values per path; crashes and take-overs on unless said.
+
+| Size | States | Steps | Invariants |
+|---|---|---|---|
+| 2 agents, 2 paths, 2 tasks | 41,883 | 316,024 | none broken; stuck 0; cannot land alone 0 |
+| the same, two agents under one name | 113,737 | 1,025,399 | none broken |
+| 3 agents, 2 paths, 2 tasks | 517,162 | 4,451,619 | none broken |
+| 2 agents, 3 paths, 2 tasks | 756,735 | 7,362,188 | none broken |
+| 2 agents, 2 paths, 3 tasks, no crash, no take-over | 92,053 | 363,794 | none broken |
+| 2 agents, 2 paths, 3 tasks | 1,559,763 | 12,997,376 | none broken |
+| 2 agents, 2 paths, 2 tasks, under each of the 8 ways a proof could judge the 4 trees | 220,176 in all | | none broken |
+
+- "Stuck 0": from every one of the 41,883 states the agents' own steps, with no crash and no person, can bring every task to rest (L1). "Cannot land alone 0": in every state, an agent that holds an open task can land it if the others stand still (L2). Both were computed at the first size only.
+- The last row is the one that covers the proof itself: whatever the proof says about each tree, as long as the starting tree passes, no red tree reaches the line.
+
+**One rule left out each time** (2 agents, 2 paths, 2 tasks).
+
+| Left out | Invariant broken | Shortest sequence |
+|---|---|---|
+| Comparing versions on a claim (each agent checks its own copy) | I1: two open tasks hold the same path | 2 steps: A claims a path; B, who has not looked again, claims it too |
+| Proving on the head (a proof on an older position is accepted and the work merged) | I2: a red position on the line | 10 steps: A and B each change a different path and prove alone; B lands; A lands on top; the two changes fail together |
+| The ledger in the comparison at landing (only the head is compared) | I5: a released task lands | 5 steps: A claims, writes, proves; a person takes the task over; A lands anyway |
+| The scope check at landing | I4: a change outside the task's scope | 4 steps: A claims one path, writes another, proves, lands |
+| That the work is laid out on the head | none found | 33,077 states under a proof that fails two changes together, 41,883 under one that passes everything |
+
+- **The last row is a result, not a gap in the search.** A tree built on an old position differs from the head in the paths that landed meanwhile; those belong to other tasks, so the scope check refuses it. Inside its own scope a task cannot be behind, because nobody else may land there while it is open. The rule is kept anyway: a fast-forward push enforces it without our doing anything.
+- The first counterexample that the checker produced for "merged without proving" was wrong: the invariant was written against the agent's old base and flagged a harmless case. It was rewritten as "what lands is the head plus exactly what the task changed" (I7). One version check in the checker itself was also wrong (it compared version numbers across different histories) and was replaced by the one the rules rely on (I6).
+
+What it does not show:
+
+- **Anything beyond the bounds.** Four agents, more than three paths or tasks, or folders within folders were not searched. The rules treat every agent and every path alike, which is an argument that small sizes are enough, not a proof.
+- **Git or GitHub.** The model assumes one indivisible "compare the version and write". That an atomic push of two branches to GitHub behaves so is not tested; nor is anything about real files, merges with conflicting lines, or renames.
+- **An agent that lies.** An agent that gives another owner's name, or pushes to `main` without using the rules at all, is outside the model. The rules are for agents that cooperate and make mistakes.
+- **That the proof is good.** I2 says every position passes the proof, which is worth what the proof is worth.
+- **Fairness.** L1 and L2 say progress is possible, not that every agent gets a turn; one agent can be made to retry for ever by others landing first.
 
 ## Limits on everything above
 

@@ -4,7 +4,7 @@ What each thing we built has shown, what that does not show, how it could be att
 
 Attacks are written as mechanisms, never as text that could be copied and sent. This file holds no payloads.
 
-Last updated: 2026-12-07, after the infrastructure decision (4.1).
+Last updated: 2026-12-07, after task 4.8a.
 
 ## Across everything
 
@@ -260,9 +260,29 @@ No new component. Recorded here because each decision leaves something open.
 
 ### Where the work runs (4.1, decided 2026-12-07)
 
-Nothing was built or measured; a decision was taken (no rented VM, four laptops, AVP run locally).
+Nothing was built or measured; a decision was taken: no rented VM, four laptops, and (later the same day) no AVP.
 
-- **Result:** none. AVP's README and guide were read; it is not installed and no landing has been tried.
-- **Does not show:** that AVP works on this repo, that four laptops can share one server at the venue, or that queued landings survive a dropped network. All three are claims in its documentation.
-- **Possible attacks:** the team's landing server would sit on a laptop on a network shared with the other teams at a security event. Its guide says the server speaks plain HTTP unless something in front gives it TLS, so the token that allows landings could be read off the network and used to land a change to the defence. A server that listens on every interface is also a service the other teams can probe. AVP itself is third-party code that would run our proof and hold our source.
-- **Still exposed:** how the three other laptops reach the server is not decided (4.2c); until it is, do not start the server listening beyond the laptop itself. One laptop is a single point of failure for landings, with plain Git as the way round it. The defended system has no host yet (Friday question 9). There is no machine that stays on, so a long job stops when its laptop sleeps.
+- **Result:** none. AVP's README, guide and concepts were read for how it works; it was not installed.
+- **Does not show:** anything about AVP in practice. What `DESIGN.md` says about it is from its documentation.
+- **Possible attacks:** the ones the decision avoids: a landing server on a laptop on the event's network, speaking plain HTTP with one token; a tool written by a competing team running our proof and holding our source. What replaces it has its own section, "The team rules".
+- **Still exposed:** the defended system has no host yet (Friday question 9). There is no machine that stays on, so a long job stops when its laptop sleeps.
+
+## The team rules: several agents on one repo
+
+`ops/team.py` (the rules), `suite/team_model.py` (every order of events), `suite/team_count.py`, `proof/test_team.py`. Task 4.8a. Design: `DESIGN.md`, "Working together".
+
+- **Result:** nine invariants (no two open tasks on one path; the line always passes the proof; the line only grows; a landing stays in its scope and is its owner's; a task ends once; versions; nothing landed is dropped; own task only; own folder only) hold in every order of events at six sizes, the largest 1,559,763 states, and under all 8 verdicts a proof could give. Nothing gets stuck and a lone agent can always land (41,883 states). Leaving out any one of four rules gives a counterexample of 2 to 10 steps; leaving out a fifth gives none (F34). 23 proof tests.
+- **Does not show:**
+  - That the system works: there is no Git layer, no command, no hook. Only the decision rules exist.
+  - Anything past the bounds (at most 3 agents, 3 paths, 3 tasks, flat paths).
+  - That GitHub's atomic push of two branches is the indivisible step the model assumes.
+  - That agents will use it. An agent that commits and pushes to `main` directly goes round every rule.
+- **Possible attacks:**
+  - Going round it: a direct push to `main` or to the ledger branch. On a private repo without a paid plan GitHub does not enforce a rule on a branch, so this is refused by nobody; it would show as a position with no task.
+  - Giving another owner's name. Owners are names, not identities; the rules stop mistakes, not impersonation by someone with push access.
+  - Blocking us with claims: one wide claim (`./`-like scopes are refused, but `ops/` and `defence/` are not) stops every other task in those folders until a person takes it over. Planted text that gets one agent to claim widely is enough.
+  - Starving a task: landing small changes continually makes another agent replay and prove for ever (L1 and L2 say progress is possible, not guaranteed).
+  - A change that stays in scope and passes the proof and is still harmful: scope and proof judge where and whether tests pass, never what the change does. A test deleted inside the scope passes.
+  - Planted text in a task's goal or a hand-over note, read by the next agent: the ledger will carry free text written by agents.
+  - Against the take-over: a person frees a task whose agent is in fact alive; its work is refused at landing and lost unless it claims again.
+- **Still exposed:** everything above until 4.8b to 4.8d exist, and after them: no enforcement on GitHub's side, no identity behind an owner name, no approval for a folder another role owns (needs the roles, 6.1), and a single shared repo whose loss or lock-out stops all landings (each laptop still has a full clone).
