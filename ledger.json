@@ -14,7 +14,23 @@
     "PLAN.md"
    ],
    "status": "released"
+  },
+  {
+   "id": "t3",
+   "owner": "jessica-1",
+   "scope": [
+    "CLAUDE.md",
+    "DESIGN.md",
+    "EXPOSURES.md",
+    "FINDINGS.md",
+    "PLAN.md",
+    "ops/team_cli.py",
+    "ops/team_git.py",
+    "proof/test_team_cli.py",
+    "proof/test_team_git.py"
+   ],
+   "status": "open"
   }
  ],
- "version": 2
+ "version": 3
 }
