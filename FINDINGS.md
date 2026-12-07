@@ -45,6 +45,7 @@ One screen, curated by the Defence lead. Each line points to its entry below.
 37. **GitHub refuses the second of two colliding changes and takes an atomic push of two branches whole or not at all, which is the one step the team rules assume.** Tried once on scratch branches of the real repo: of four clones racing for one path, one won. A claim takes a few seconds. (F35)
 38. **The proof took 3 seconds before the team rules and 29 with them; leaving their slow tests out of landings that do not touch the team files brings it back to 3.** The whole proof also passes in a fresh task folder with no `.env` and a new environment, 28 seconds the first time. (F36)
 39. **The first real use of the team command found two defects that no test had: the macOS keychain asked the person for a password on every call, and a failed login crashed the command.** Both are fixed, and the fix was the first change landed through the command itself. One laptop, one person. (F37)
+40. **A hook now refuses an edit outside the task's scope, a push from the repo and a commit in the main checkout, before they happen.** Proved on what the hook answers; that Claude Code obeys the answer is not confirmed until a session started after it tries. (F38)
 
 ## F1. The provenance rule blocks 18 of 97 normal tasks with no trusted list
 
@@ -906,6 +907,19 @@ What it does not show:
 - **A laptop without the GitHub CLI,** or one where `gh` is not logged in: there the usual helper is used, and on macOS that is the keychain again.
 - **How the keychain behaves for the teammates.** It may have been set to "always allow" on their machines, or not.
 - **That agents follow step 5.** The instruction is new and no other session has read it yet.
+
+## F38. The hook that stops a session before it steps outside its task
+
+*2026-12-07. `uv run pytest proof/test_team_hook.py` (14 tests, throwaway repositories). No model, no spend. Task 4.8f.*
+
+In throwaway repositories the hook refuses: an edit outside the task's scope (naming the task and its scope); an edit in the main checkout; an edit in a folder whose task was released; `git push` from the main checkout, from a task folder, after `cd` into either, and with `-C`; `git commit` in the main checkout. It lets through: an edit inside the scope, including a new file in folders that do not exist yet; a file Git ignores; another repository; `git commit` in a task folder; `git pull`, `git status`, `git stash push`, and the team command itself. Input it cannot read gives no answer and exit code 0.
+
+What it does not show:
+
+- **That Claude Code acts on the answer.** The tests check the JSON the hook prints, not that a session's tool call is in fact stopped. This session started before the hook existed; the first session started after it will show whether edits are refused. Until then the hook is unconfirmed in use.
+- **The system's Python on other laptops.** The hook is run as `python3` outside the project's environment. Here that is Python 3.14; it uses nothing newer than 3.9 as far as was checked by reading, and was not run on 3.9.
+- **Commands that hide the push:** a script that pushes, `gh` used to push, an alias, `sh -c` with the words split. The check is on the text of the command.
+- **False refusals.** Any command whose text has `git`, then `push` later in the same part of the line, is refused: writing those words in a message to `echo` is enough.
 
 ## Limits on everything above
 

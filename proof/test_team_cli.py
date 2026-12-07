@@ -283,7 +283,7 @@ def test_every_slow_test_depends_only_on_files_that_bring_the_whole_proof_back()
     """The split is safe only if a test left out could not have changed its answer. So: every test file that
     uses the `team` mark, and every repo module such a file imports (and what those import), is under FULL_WHEN."""
     marked = [p for p in (ROOT / "proof").glob("test_*.py") if "mark.team" in p.read_text()]
-    assert {p.name for p in marked} == {"test_team.py", "test_team_git.py", "test_team_cli.py"}
+    assert {p.name for p in marked} == {"test_team.py", "test_team_git.py", "test_team_cli.py", "test_team_hook.py"}
 
     def repo_imports(path: Path) -> set[Path]:
         found = set()
@@ -309,5 +309,5 @@ def test_every_slow_test_depends_only_on_files_that_bring_the_whole_proof_back()
         relative = path.relative_to(ROOT).as_posix()
         assert relative.startswith(team_cli.FULL_WHEN), f"{relative} decides a slow test and does not bring the whole proof back"
     assert json.dumps(sorted(p.relative_to(ROOT).as_posix() for p in seen if p not in marked)) == json.dumps(
-        ["ops/team.py", "ops/team_cli.py", "ops/team_git.py", "suite/team_model.py"]
+        ["ops/team.py", "ops/team_cli.py", "ops/team_git.py", "ops/team_hook.py", "suite/team_model.py"]
     )

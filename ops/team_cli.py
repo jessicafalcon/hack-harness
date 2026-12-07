@@ -104,7 +104,7 @@ def _clean(folder: Path) -> bool:
     return not _git(folder, "status", "--porcelain").stdout.strip()
 
 
-def _lay_out(cwd: Path, owner: str, task_id: str, commit: str) -> Path:
+def _lay_out(cwd: Path, owner: str, task: team.Task, commit: str) -> Path:
     """The session's folder at this commit, marked as holding this task."""
     folder = folder_of(cwd, owner)
     if folder.exists():
@@ -113,7 +113,8 @@ def _lay_out(cwd: Path, owner: str, task_id: str, commit: str) -> Path:
         folder.parent.mkdir(parents=True, exist_ok=True)
         _git(cwd, "worktree", "prune")
         _git(cwd, "worktree", "add", "--quiet", "--detach", str(folder), commit)
-    _marker(folder).write_text(json.dumps({"task": task_id, "owner": owner, "base": commit}))
+    # The scope is kept beside the task so that the hook (ops/team_hook.py) can check an edit without asking the remote.
+    _marker(folder).write_text(json.dumps({"task": task.id, "owner": owner, "base": commit, "scope": sorted(task.scope)}))
     return folder
 
 
@@ -143,7 +144,7 @@ def open_task(cwd: Path, owner: str, scope: list[str]) -> str:
         raise Refused(f"{owner} already holds {held[0].id}: land it, release it, or run resume. Two sessions need two names")
     _check_folder_free(cwd, owner)
     task = team_git.claim(repo, owner, frozenset(scope))
-    folder = _lay_out(cwd, owner, task.id, team_git.read(repo).line_commit)
+    folder = _lay_out(cwd, owner, task, team_git.read(repo).line_commit)
     return f"{task.id} is yours. You may change: {' '.join(sorted(task.scope))}\nWork in: {folder}"
 
 
@@ -156,9 +157,10 @@ def resume(cwd: Path, owner: str) -> str:
     task, folder = held[0], folder_of(cwd, owner)
     marker = _read_marker(folder) if folder.exists() else None
     if marker and marker["task"] == task.id:
+        _marker(folder).write_text(json.dumps({**marker, "scope": sorted(task.scope)}))
         return f"{task.id} is still yours, with its folder as you left it. You may change: {' '.join(sorted(task.scope))}\nWork in: {folder}"
     _check_folder_free(cwd, owner)
-    folder = _lay_out(cwd, owner, task.id, seen.line_commit)
+    folder = _lay_out(cwd, owner, task, seen.line_commit)
     return f"{task.id} is still yours; its work was lost. You may change: {' '.join(sorted(task.scope))}\nWork in a fresh folder: {folder}"
 
 

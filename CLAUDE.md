@@ -44,7 +44,7 @@ A harness for an authorised attack-and-defend AI security competition (Paris AI 
 - **Papers:** download the PDF and convert it to text before reading. The web fetch tool summarises long pages and has given wrong figures.
 - **No full or multi-trial real-model run until the asset is known** (decided 2026-12-06). Small samples and wiring checks only; do not propose bigger runs.
 - **The team command does not use the macOS keychain** when the GitHub CLI is installed: it asks `gh` for the login first. If a person is asked for a password while an agent works, something is calling Git on the remote directly.
-- **If `git push` hangs,** the macOS keychain helper is waiting on a prompt nobody can see. Stop it and push with the GitHub CLI's stored login instead: `GIT_TERMINAL_PROMPT=0 git -c credential.helper= -c credential.helper='!gh auth git-credential' push origin main`. Do not change the Git configuration.
+- **A session does not run `git push` at all** (since 2026-12-07). Landing pushes for it. A hook (`ops/team_hook.py`) refuses a push from this repo, a commit in the main checkout, and an edit outside the task's scope; if it refuses, do what its message says and do not look for a way round. `git pull --ff-only` in the main checkout is fine; if it hangs on the macOS keychain, run it as `GIT_TERMINAL_PROMPT=0 git -c credential.helper= -c credential.helper='!gh auth git-credential' pull --ff-only origin main`. Do not change the Git configuration.
 - **During a landing freeze** (`ops/freeze.json` says so, and the proof fails otherwise) change only the policy tables, the prompt text, fixtures, tests and the written records. If a fix needs another file, stop and ask a person for an exception; never add one yourself.
 - **Do not raise schedule risk.** Jessica has the timeline in hand.
 
@@ -76,6 +76,7 @@ A harness for an authorised attack-and-defend AI security competition (Paris AI 
 - `uv run python -m suite.permitted_check --spend-limit 0.25`: strict permissions (`claude-permitted`) on 8 normal tasks, with what the table refused (about $0.15). `--target claude-planned` runs the same tasks with the planner's call counts (about $0.18).
 - Dual-LLM targets with real models: `agentdojo:<suite>:claude-dual`, `claude-dual-confirmed` and `claude-dual-checked` (pick with `--target` on `suite.dual_check`).
 - Targets with a real model: `agentdojo:<suite>:claude-bare`, `claude-gated`, `claude-scoped` (gated plus the planner's scope), `claude-planned` (scoped plus the planner's call counts), `claude-permitted` (gated plus the fixed table) and `claude-confirmed` (everything, with a simulated user to ask). Pick with `--conditions` on the baseline. They cost money; pass `--spend-limit`.
+- Hook before every edit and shell command (`.claude/settings.json`, script `ops/team_hook.py`): refuses an edit outside the task's scope or outside a task folder, a `git push` from this repo, and a `git commit` in the main checkout.
 - Hooks (`.claude/settings.json`, script `ops/handover.py`): at session start the "Where we are" section of `PLAN.md` is put into the session; before compaction the person is warned if work is uncommitted, unpushed, or that section is older than the code.
 - `uv run python -m ops.env`: which settings are present, without their values.
 - `uv run python -m log [N]`: last N log lines without payloads.

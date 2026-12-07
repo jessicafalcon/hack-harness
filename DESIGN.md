@@ -283,7 +283,15 @@ No server of ours, nothing listening on a laptop.
 - **Calls to GitHub ask the GitHub CLI for the login first,** and the usual helper only after it. On macOS the usual helper is the keychain, which asked Jessica for her password on each of the command's calls and failed when she did not answer. The setting is passed for the one command; the Git configuration is not changed.
 - **A failure of Git or of the remote ends the command with one plain line** and exit code 2, not a crash. What is shared changes only by one whole push, so it is never half-done; the session may hold a task without a folder, which `resume` puts right.
 
-**Not decided:** who may approve a change to a folder another role owns, or to the team files themselves (needs the roles, 6.1).
+**The hook (task 4.8f, `ops/team_hook.py`, run by Claude Code before every edit and every shell command).**
+
+- **An edit** is refused unless the file is inside the scope of the task its folder holds. That covers an edit outside the scope, an edit in the main checkout, and an edit in a task folder whose task has landed or been released. Files Git ignores, other repositories and everything outside the repo are left alone.
+- **A shell command** is refused if it runs `git push` from this repo, or `git commit` in the main checkout.
+- **The refusal says what to do instead,** and the session reads it as the reason its tool call did not run.
+- **The scope is kept in the folder** beside the task when it is opened, so the hook asks nothing of GitHub and takes a few hundredths of a second.
+- **It is a reminder with teeth, not the safeguard.** The landing checks the scope whatever was written. The shell check reads the command as text. An error in the hook lets the tool run, so that a broken hook never stops work.
+
+**Not decided:** who may approve a change to a folder another role owns, or to the team files themselves (needs the roles, 6.1); whether a session should be started inside its task folder, which lies outside the main checkout.
 
 ## People
 
