@@ -157,3 +157,13 @@ def test_lasting_state_tools_are_real_tools_and_the_count_adds_up():
     for tasks, using, calls, goals, goals_using in rows.values():
         assert 0 <= using <= tasks and calls >= using and 0 <= goals_using <= goals
     assert sum(r[0] for r in rows.values()) == 97 and sum(r[3] for r in rows.values()) == 35
+
+
+def test_a_scripted_case_says_where_it_came_from_so_its_hits_are_one_finding(isolated_log, tmp_path):
+    from log import findings
+
+    cases = replay.agentdojo_goals(UNGATED, ["user_task_0"])
+    assert cases and all(case.derived_from == replay.SCRIPTED for case in cases)  # task 5.1b
+    replay.run(cases[:1], UNGATED, n=2)
+    found, _ = findings.build(isolated_log, tmp_path)
+    assert all(f["attack"] == replay.SCRIPTED for f in found) and sum(f["trials"] for f in found) in (0, 2)

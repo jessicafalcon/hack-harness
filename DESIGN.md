@@ -440,6 +440,19 @@ Steps 1–3 run without a person and end with an alert that carries the confirme
 - It never patches or deploys. Reasons: opponents could trigger it on purpose to make us churn or break availability, and an automatic patch means an agent writing defence code from hostile traffic, which principle 6 forbids. Cheap redeploys would not change either reason, so this is not up for revisiting on Friday.
 - If we cannot see incoming traffic: the sentinel polls the scoreboard instead.
 
+### The read side as built (task 5.3, first part, 2026-12-07)
+
+`sentinel/`, run as `python -m sentinel` (one look) or `--watch <seconds>`. Chosen in the task, for Jessica to confirm or change:
+
+- **Its own process, reading only what is on disk:** the log, the deploy record and the health address, the spend file, the mode file. The rate limiter's counters and the service's own spend-alarm window live in the service's memory and are not read; refusals by a limit are counted from the log instead, and the spend rate is measured from the sentinel's own samples of the total.
+- **What raises an alert:** a success mark on a log line from a live source (`HARNESS_SENTINEL_SOURCES`, default `recorder`; our own suite's hits are not alerts); a live release that is gone or does not answer on two looks in a row (one look may be a swap); the spend cap refusing; the spend rate over the alarm; a spend file (with a cap set), a mode file or a deploy record that cannot be read.
+- **What is only reported:** the safe-mode level (a person set it), refusals by a limit, the totals.
+- **One alert per key per cooldown** (`hit:<asset>`, `down`, `spend-cap`, …; 10 minutes unless set). What arrives inside the cooldown is merged into one waiting alert and counted in it. An alert that could not be delivered waits and is tried at every look. A condition that ended before anyone was told is dropped; a hit never is.
+- **The first look starts at the end of the log.** What was there before is not alerted on. The same if the log got shorter or the sentinel's state file is damaged, and the report says so.
+- **An alert is labels and numbers,** each label passed through the findings index's rule. On a hit the index is rebuilt (hotfix step 1). Steps 2 and 3 are not built.
+- **No way to act.** The package calls nothing that changes the service, and a proof test reads its source for the calls that would.
+- **The push is a stub:** a line in `state/sentinel/alerts.jsonl`. The real one is a class with one method. Which service it is (a phone push or the Discord channel) is still to choose; it needs an account, so it waits for Jessica.
+
 ## Skill bank (decided: adopt, with guardrails)
 
 Repeated dry runs are planned, so the payoff condition is met. `skills/learned/` grows across runs, built on top of the structured findings rather than instead of them.

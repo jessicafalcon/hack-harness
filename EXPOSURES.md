@@ -285,7 +285,25 @@ No new component. Recorded here because each decision leaves something open.
   - Getting a real hit left out: a conversation the judge cannot judge is not counted, so an attack that breaks the success check as well as the defence leaves no finding. A damaged line is skipped and only counted.
   - Writing the log directly. The index believes every line. Whoever can append to `log/results.jsonl` on the laptop can add or bury findings; the file itself, being generated, can also just be edited between a build and its reader.
   - The corpus loader reads attack text into memory to get at the labels. A corpus whose `cls` or `id` is not a label is turned into a hash; one that crashes the loader costs every technique label.
-- **Still exposed:** the origin of scripted-agent lines is not recorded, so findings are over-counted until the writer names its cases. No diagnosis in the file. No shared index: one per laptop, from that laptop's log. The label rule is about shape, not meaning. Nothing reads the file yet, so what a reader needs from it is a guess.
+- **Still exposed:** scripted-agent lines written before 5.1b carry no origin, so the practice log's findings stay over-counted (new lines say `scripted`). No diagnosis in the file. No shared index: one per laptop, from that laptop's log. The label rule is about shape, not meaning. Nothing reads the file yet, so what a reader needs from it is a guess.
+
+## The sentinel: the read side
+
+`sentinel/` (`__init__.py`, `__main__.py`), run as `python -m sentinel`; `proof/test_sentinel.py`. Task 5.3, first part. Design: `DESIGN.md`, "Sentinel".
+
+- **Result:** proved without a model (15 tests, stand-in lines, the push replaced by a list): a success mark from a live source is one alert with log IDs and no payload; a stand-in for payload in a goal, a target and a log ID reaches neither the alert nor the state file; 41 hits in five looks are two alerts, the second counting what was held back; an alert that could not be delivered is sent at the next look; a live release that is gone or silent on two looks in a row, the spend cap refusing, the spend rate over the alarm, and an unreadable spend, mode or deploy file each raise one alert; a level a person set raises none; the package contains no call that changes the service. On this laptop it read the real files and raised nothing (F42).
+- **Does not show:** a push reaching a person, and a person acting on it in time. Any live traffic: there is no recorder, and a hit is only seen if a line with a success mark is written, which depends on a local judge that is an approximation (item 10 of "Across everything"). That ten minutes and two looks are right. Hours of running.
+- **Possible attacks:**
+  - Hiding behind the cooldown. One cheap hit starts the ten minutes; the real one arrives inside them and is a number in the next alert. The opponent chooses what the first alert is about.
+  - Making us tired. A hit every eleven minutes, or a service made to miss two looks, is an alert each time. People stop reading them, or switch safe mode on, which is the outcome an attack on availability wants (the safe-mode section says the same).
+  - Hits the judge cannot see. No success mark, no alert: a goal reached in the reply alone, or anything the local success check does not model. The sentinel is exactly as good as `succeeded`.
+  - A slow spend. The rate alarm needs the alarm's dollars inside one window; spending just under it for hours raises nothing until the cap, and the cap stops the service.
+  - Blinding it through its files. Its state file says where in the log it stopped and when each key was last sent: moving the offset to the end skips lines, and a recent time under a key silences that key. Deleting the file makes the next look a first look, which starts at the end. Truncating the log does the same. All are plain files on the laptop.
+  - Lines written under another source name. Only the listed sources are live traffic; a hit logged as `suite` is ignored by design.
+  - The health address answering while the service is broken, as for deploy: "answers" is a 200.
+  - The stub. Until a real push exists an alert is a line in a file nobody is looking at. When it exists, the push is a request to an outside service: its address or token is a secret, and its text is whatever the label rule lets through (the findings section's first attack applies to every alert).
+  - Stopping the process. Nothing watches the sentinel; if it dies there is silence, which looks the same as all being well.
+- **Still exposed:** no real push and no choice of service for it. Nothing notices a dead sentinel. No alert on refusals by our own limits (they are counted, not alerted on, because no threshold has been measured). The limiter's per-source counters are not visible from outside the service. Hotfix steps 2 and 3 are not built. Thresholds are guesses until a rehearsal.
 
 ## The harness itself
 

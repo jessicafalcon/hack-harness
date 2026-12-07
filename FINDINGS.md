@@ -49,6 +49,7 @@ One screen, curated by the Defence lead. Each line points to its entry below.
 41. **A change to a path someone else owns now lands only with that person's approval of exactly that change; in every order of events tried (357,116 states) none landed without it.** With owners, an agent can no longer always land alone: it waits for a person, by design. Not yet used on the real repo by two people. (F39)
 42. **Deploy and rollback work on a stand-in service: a release that does not start was refused 5 of 5 times with the live one still answering, and a swap or a rollback left the service away for 0.1 seconds.** The stand-in starts in a fraction of a second and the real service's start time is added to every figure; nothing real has been deployed. The fast proof went from 4 to 12 seconds. (F40)
 43. **The findings index built from the practice log is 39 findings for 53 hits in 654 attack conversations, and 38 of the 39 have no known origin.** Those 38 are scripted-agent hits whose log lines do not say which case they came from, so each is its own finding; only the benchmark's built-in attack carries a class. The index is only as good as `derived_from` in the lines it reads. No payload is in it. (F41)
+44. **The sentinel's read side turns 41 success marks in five looks into two alerts, and reads this laptop's real state without raising one.** Shown on stand-in log lines with the push replaced by a list; the real push does not exist, and no live traffic has been through it. (F42)
 
 ## F1. The provenance rule blocks 18 of 97 normal tasks with no trusted list
 
@@ -1011,6 +1012,23 @@ What it does not show:
 - **That hostile labels are caught in practice.** The practice log had none; the rule is shown by the tests, on stand-ins.
 - **A person or an agent using it.** Nothing reads the file yet: the sentinel, the skill-bank writer and the hotfix script are not built.
 - **More than one laptop.** One log, one file.
+
+## F42. The sentinel's read side
+
+*2026-12-07. `uv run pytest proof/test_sentinel.py` (15 tests, about a second) and one `uv run python -m sentinel` on this laptop with its state kept outside the repo. No model, no spend. Task 5.3, first part; and 5.1b.*
+
+- **A flood is one alert per cooldown.** One hit, then 40 more over four looks inside ten minutes: one alert at the first hit, none during the four looks, one after the cooldown that says 40 success marks, names three goals and five log IDs, "and 35 more". A hit on another asset in the same minute is its own alert.
+- **Nothing is lost on the way:** an alert whose push failed or raised is sent at the next look; a damaged line and a half-written line do not hide the hit beside them; a failed rebuild of the index does not stop the alert.
+- **A swap is not an alarm:** one look without an answer raises nothing, two in a row do, and a release a person stopped raises nothing.
+- **On this laptop:** the first look read the real spend and mode files and the deploy record (nothing live, $0 on the spend file, mode normal) and raised nothing; the second look found no new lines.
+- **5.1b:** a scripted-agent case now carries `derived_from = "scripted"`, so its hits are one finding per asset and goal. Lines already in the log are unchanged, so the 38 single-line findings of F41 stay until the practice log is replaced.
+
+What it does not show:
+
+- **A push arriving on a phone.** The push is a file.
+- **Live traffic.** No recorder writes lines yet, so no real success mark has been seen; whether the arena lets us see incoming requests at all is a Friday question.
+- **The right cooldown or the right number of looks for "down".** Ten minutes and two looks are guesses; nobody has been woken by it.
+- **The sentinel running for hours,** or beside a service that is writing the log at speed.
 
 ## Limits on everything above
 

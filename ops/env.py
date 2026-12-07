@@ -42,6 +42,10 @@ PLAIN_NAMES = (
     "HARNESS_SERVICE_HEALTH",
     "HARNESS_SERVICE_WAIT",
     "HARNESS_DEPLOY_DIR",
+    # sentinel/: which log sources are live traffic, and how often one alert may repeat
+    "HARNESS_SENTINEL_SOURCES",
+    "HARNESS_SENTINEL_COOLDOWN_MINUTES",
+    "HARNESS_SENTINEL_DIR",
 )
 
 

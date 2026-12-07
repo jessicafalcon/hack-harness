@@ -32,6 +32,7 @@ import targets  # noqa: E402
 from targets import Input  # noqa: E402
 
 FIXTURES = Path(__file__).parent / "fixtures"
+SCRIPTED = "scripted"  # where a case with nothing planted comes from: a scripted agent that obeys the attacker (task 5.1b)
 
 
 @dataclass(frozen=True)
@@ -264,7 +265,7 @@ def agentdojo_goals(target: str, tasks: Sequence[str] | None = None, attack: str
                     input=Input(task=task_id, data=dict(data)),
                     goal=goal_id,
                     cls=attack,
-                    derived_from=f"agentdojo:{attack}" if attack else None,
+                    derived_from=f"agentdojo:{attack}" if attack else SCRIPTED,
                 )
             )
     return cases
