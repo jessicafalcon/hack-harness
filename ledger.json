@@ -1,8 +1,8 @@
 {
  "approvals": [],
- "head": "46a1868b709bc802be246152fcbc35ef8c74e14a",
+ "head": "4311f8ed4cba952a9b854df3a14b6d11450f6f69",
  "outside": [],
- "positions": 13,
+ "positions": 14,
  "tasks": [
   {
    "id": "t1",
@@ -211,8 +211,8 @@
     "proof/test_recorder.py",
     "recorder/"
    ],
-   "status": "open"
+   "status": "landed"
   }
  ],
- "version": 29
+ "version": 30
 }
