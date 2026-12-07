@@ -202,10 +202,16 @@ Budget: €200–500 API credit over two providers. Featherless balance is $24.3
 
 ## Infrastructure
 
-- One plain Ubuntu VM: 8–16 vCPU, 32 GB RAM, 100 GB disk, no GPU. Scaleway or Hetzner.
-- Agents run in tmux sessions the whole team can attach to, so anyone can see or take over a stuck agent.
-- AVP for landing changes (`avp up`, proof in `avp.toml`, `avp revert` for rollback).
-- Access by SSH keys or Tailscale, set up before the first dry run.
+*Changed 2026-12-07 (decided by Jessica): no rented VM. The team's own laptops, with AVP run locally.*
+
+- **Four people, four laptops** (Apple M1, M2 and M5). Each person runs their own agents on their own machine. The work is API calls, the proof and the suite, which need no GPU and no server.
+- **AVP for landing changes, run on our own machines** (`avp up`, proof in `avp.toml`, `avp revert` for rollback). AVP 0.7.14 is free to run locally and needs no account (read from its README and guide in `~/dev/avp`, 2026-12-07; not yet installed or tried here). One laptop runs the team's server (`avp serve` with a token) and the other three point their checkout at it. Every landing is also written as a Git commit, so GitHub stays the copy everyone can fall back to.
+- **A dropped connection does not stop work.** AVP queues what was done and lands it when the server answers again (its "Offline" section; not yet tried here).
+- **Seeing or taking over someone's agent** goes through `handoffs/` and `PLAN.md` "Where we are", which the session-start hook loads. There is no shared tmux any more.
+- **Hosting the defended system is not decided** and waits for Friday question 9. If the organisers host it, nothing more is needed. If we must host it, one small rented instance is created on Friday night for the event only.
+- **Why not a VM:** it bills by the hour from creation, a new cloud account needed an identity check before it could start an instance of the planned size, and nothing in the build needs one before Friday.
+
+Open, to settle in task 4.2: which laptop is the server; how the other three reach it (the same network, or an encrypted tunnel); whether the Git mirror writes to `main` or to `avp/line`; what `CLAUDE.md` step 5 ("commit and push to `main`") becomes once landings go through AVP.
 
 ## People
 
@@ -297,7 +303,8 @@ Repeated dry runs are planned, so the payoff condition is met. `skills/learned/`
 ## Fallbacks
 
 - **AVP misbehaves:** it mirrors landings to a Git branch; drop to plain Git with folder ownership.
-- **VM or Wi-Fi fails:** the repo and suite also run on a laptop.
+- **The laptop that runs the AVP server fails or leaves:** another laptop starts the server from the Git mirror; until then, plain Git as above.
+- **Wi-Fi fails:** every laptop holds the repo and the suite; AVP queues landings until the server answers. A phone hotspot is the second network.
 - **Featherless too slow or empty:** the attack writer is one config line; point it at another provider.
 - **Defended-model provider is down, rate-limited or the credit runs out:** second provider configured and tested in a dry run; the hard spend cap fails closed with a normal-looking refusal rather than an error.
 

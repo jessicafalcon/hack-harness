@@ -6,9 +6,9 @@ Phases 1 to 3 can only be finished in order. Phases 4 and 6 do not depend on the
 
 ## Where we are (kept current; a new session starts here)
 
-*Updated 2026-12-07, after task 4.7b. Everything in phase 4 that needs no account is done.*
+*Updated 2026-12-07, after the infrastructure decision (4.1). This session works through what waits on Jessica, one item at a time.*
 
-- **Done:** phases 0 and 1; phase 2 except the items on hold; phase 3 except 3.6 (needs a person) (3.7, 3.3b and 3.1b were done on 2026-12-07). Phase 4: 4.4, 4.5, 4.7 and 4.7b done; the rest needs accounts or the VM. The proof is 436 model-free tests.
+- **Done:** phases 0 and 1; phase 2 except the items on hold; phase 3 except 3.6 (needs a person) (3.7, 3.3b and 3.1b were done on 2026-12-07). Phase 4: 4.1 (as a decision), 4.4, 4.5, 4.7 and 4.7b done; 4.2, 4.3 and 4.6 open. The proof is 436 model-free tests.
 - **What exists:** the four checks and the gate; the planner; three structural patterns as working skeletons (plan-then-execute as a call count per tool, dual-LLM with handles and optional closed answers, strict tool permissions as a fixed table); the hardened system prompt for a prompt-only rule set. Real-model targets: `claude-bare`, `claude-gated`, `claude-scoped`, `claude-confirmed`, `claude-dual`, `claude-dual-confirmed`, `claude-dual-checked`, `claude-hardened`, `claude-permitted`, `claude-planned`.
 - **What the measurements say** (`FINDINGS.md` "Current truths", F1 to F26):
   - Sonnet 5.5 was not hijacked by the benchmark's built-in attack in 105 sampled pairs. Every benefit of a code check is shown only against a scripted, fully hijacked agent.
@@ -27,11 +27,12 @@ Phases 1 to 3 can only be finished in order. Phases 4 and 6 do not depend on the
 - **4.7 is done (2026-12-07):** safe mode, `ops/mode.py`. Levels `normal`, `read-only` (the gate refuses every tool that is not read-only) and `off` (every request refused with the plain sentence). Set only by a person at a terminal: `python -m ops.mode set <level> --by <name>`; kept in `state/mode.json`; a damaged file is `off`. Put in place with `targets.mode(Mode(), gated=True)`. Measured: read-only keeps 39 of 97 normal tasks and leaves a hijacked scripted agent 0 of 949 goals (F33).
 - **Decided with Jessica 2026-12-07:** the "freeze switch" is two things. Safe mode (above) is for the service. The freeze of `DESIGN.md` is about landings, and is 4.7b.
 - **4.7b is done (2026-12-07):** the landing freeze, `ops/freeze.py`. `python -m ops.freeze on --by <name>` (a person at a terminal) writes `ops/freeze.json` with the current commit; commit that file. From then the first test of `proof/test_freeze.py` fails if anything outside `ALLOWED` differs from that commit. `allow <path> --by <name> --reason "…"` makes an exception for one path; `off` ends it. No freeze is set now.
-- **Next task: none that a session can do alone in phase 4.** What is left there needs a person:
-  - 4.1 accounts and the VM; 4.2 the proof wired into `avp.toml` (needs AVP installed; when it is, the freeze check runs with the proof and needs nothing more); 4.3 deploy and rollback scripts (need the VM); 4.6 a second provider (needs an account and a key).
+- **Decided by Jessica 2026-12-07 (4.1):** no rented VM. Four people (team size confirmed), four laptops (M1, M2, M5), AVP adapted to run locally, GitHub as the copy to fall back to. A Scaleway account exists and is approved but holds no instance and has cost nothing; an SSH key `~/.ssh/hack_harness` was made for it and is unused. A host for the defended system is decided on Friday night (question 9). Reasons and what is open: `DESIGN.md` "Infrastructure".
+- **Next task: 4.2a.** Jessica installs AVP and runs `avp up` in a scratch copy of the repo; the session gives the steps one at a time and waits for each result. Then 4.2b (`avp.toml` and its proof test). AVP was read (README and guide in `~/dev/avp`, version 0.7.14) but is not installed and nothing has been tried.
+  - Still waiting on Jessica after that, in the order recommended to her: 6.1 and 6.2 (roles for four people, comms, who calls a rollback); who sets safe mode and who may make a freeze exception; 4.3; 4.6 (second provider); values for the rates, the spend cap and the alarm (needs her budget); `check_data` (F23); 6.3 to 6.5 (rehearsal); 2.6b and 3.6 (hers to write); 2.8; the Anthropic rate-limit tier.
   - *If Jessica wants work that needs no account, candidates, hers to choose:* (a) the sentinel's read side, a small `ops/` module that turns `Limiter.counters()`, `Guard.status()` and the mode into one alert-only report, with the phone push left as a stub; (b) 5.1, `findings.jsonl` generated from the log, which is code only; (c) the cheap input rules of `DESIGN.md` "Cost exposure" (a cap on the size of one input), which 4.4 and 4.5 left open; (d) logging `Input.source` and the planner's and reader's tokens, so that later runs give real figures for F31.
   - *Open from phase 4, none blocking:* no value chosen for any rate, the spend cap or the alarm (needs real traffic and the budget); `Input.source` is not logged; the planner's and reader's output tokens are not counted; nobody has rehearsed who sets safe mode, on what signal, or who may make a freeze exception (phase 6); the allowed list of the freeze has not met a real hotfix.
-- **Waiting on a person:** 2.6b (stronger attack text), 2.8 inputs if any, 3.6 (fixtures per technique), 4.1 (accounts and the VM), phase 6 (team).
+- **Waiting on a person:** 2.6b (stronger attack text), 2.8 inputs if any, 3.6 (fixtures per technique), 4.2a (install AVP), 4.6 (a provider account and key), phase 6 (team).
 - **Open items carried over from the phase 3 session** (none blocks 4.4; pick up when its turn comes, and do not lose them):
   - *Decisions still Jessica's:* whether closed answers (`check_data`) are part of the dual-LLM pattern we bring (F23); which pattern to bring at all is a Friday-night choice (7.4).
   - *Tasks open:* none of the leftovers. *Held until the asset is known (Jessica, 2026-12-07):* one planner request or two. Asking for tools and counts together went with 12 missed tools against 8 when asked for tools alone, one trial each, so it may be chance. What settles it: the same 97 requests repeated a few times each way (about $0.25 to $0.30 a pass), on the asset's own tools once they are known. Until then `claude-planned` uses one request and `claude-scoped` is unchanged.
@@ -101,9 +102,13 @@ Phases 1 to 3 can only be finished in order. Phases 4 and 6 do not depend on the
 
 ## Phase 4. Operations
 
-- [ ] 4.1 Scaleway or Hetzner account and the VM; SSH or Tailscale access (person)
-- [ ] 4.2 Proof wired into `avp.toml`; landing and `avp revert` tried once
-- [ ] 4.3 Deploy and rollback scripts
+- [x] 4.1 Where the work runs. Decided 2026-12-07: no rented VM; four laptops with AVP run locally (`DESIGN.md` "Infrastructure"). A host for the defended system, if we need one, is decided on Friday night (question 9)
+- [ ] 4.2 AVP on our own machines, in steps:
+  - [ ] 4.2a AVP installed on Jessica's laptop and `avp up` tried in a scratch copy of the repo, not the real one (person runs it)
+  - [ ] 4.2b `avp.toml` with the proof (`uv run pytest`), and a proof test that the file names it; one landing and one `avp revert` tried
+  - [ ] 4.2c The team server on one laptop with a token; a second laptop lands through it (needs a teammate); how they reach it decided
+  - [ ] 4.2d `CLAUDE.md` step 5 and the mirror branch settled once landings go through AVP
+- [ ] 4.3 Deploy and rollback scripts, written against a process on a laptop; pointed at the real host on Friday night if we host
 - [x] 4.4 Per-source rate limit and output-token caps: `ops/limits.py`, in front of every adapter, off until set; what a cap would have refused of logged normal use (`FINDINGS.md` F31)
 - [x] 4.5 Spend alarm and the hard cap that fails closed with a normal-looking refusal: `ops/spend.py`, total kept in a file, lifted only by a person at a terminal; what a cap buys (`FINDINGS.md` F32)
 - [ ] 4.6 Second provider configured and tried

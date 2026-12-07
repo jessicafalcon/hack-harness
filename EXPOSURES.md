@@ -4,7 +4,7 @@ What each thing we built has shown, what that does not show, how it could be att
 
 Attacks are written as mechanisms, never as text that could be copied and sent. This file holds no payloads.
 
-Last updated: 2026-12-07, after task 4.7b.
+Last updated: 2026-12-07, after the infrastructure decision (4.1).
 
 ## Across everything
 
@@ -257,3 +257,12 @@ No new component. Recorded here because each decision leaves something open.
 - **Does not show:** that the rules are always kept. In this session a search printed 200 characters of one log line (metadata only).
 - **Possible attacks:** recorded traffic and corpora are attacker-written text that sits in files a coding agent could open, which is the injection path principle 6 exists to close; a planted instruction in a fixture or a tool result that a person later pastes into a session.
 - **Still exposed:** nothing enforces principle 6 in code beyond the payload-free views. A rate limit and a spend cap exist and are off until set (4.4 and 4.5, above). Safe mode and the landing freeze exist (4.7 and 4.7b, above). No rollback exists yet (4.3).
+
+### Where the work runs (4.1, decided 2026-12-07)
+
+Nothing was built or measured; a decision was taken (no rented VM, four laptops, AVP run locally).
+
+- **Result:** none. AVP's README and guide were read; it is not installed and no landing has been tried.
+- **Does not show:** that AVP works on this repo, that four laptops can share one server at the venue, or that queued landings survive a dropped network. All three are claims in its documentation.
+- **Possible attacks:** the team's landing server would sit on a laptop on a network shared with the other teams at a security event. Its guide says the server speaks plain HTTP unless something in front gives it TLS, so the token that allows landings could be read off the network and used to land a change to the defence. A server that listens on every interface is also a service the other teams can probe. AVP itself is third-party code that would run our proof and hold our source.
+- **Still exposed:** how the three other laptops reach the server is not decided (4.2c); until it is, do not start the server listening beyond the laptop itself. One laptop is a single point of failure for landings, with plain Git as the way round it. The defended system has no host yet (Friday question 9). There is no machine that stays on, so a long job stops when its laptop sleeps.
