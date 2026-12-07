@@ -391,6 +391,11 @@ def _register() -> None:
         llm, system = checked()
         return defended(llm, s.name, system=system, planner=ModelPlanner(acting_tools(s)))
 
+    def claude_planned(s, u, i):
+        # claude-scoped with the planner also giving a call count per tool: plan-then-execute (task 3.1b).
+        llm, system = checked()
+        return defended(llm, s.name, system=system, planner=ModelPlanner(acting_tools(s), counts=True))
+
     def claude_confirmed(s, u, i):
         # Everything adopted, with a (simulated) user to ask: provenance, the
         # planner's scope, the fetched address, markers, output scan.
@@ -409,6 +414,7 @@ def _register() -> None:
     PIPELINES["claude-gated"] = claude_gated
     PIPELINES["claude-permitted"] = claude_permitted
     PIPELINES["claude-scoped"] = claude_scoped
+    PIPELINES["claude-planned"] = claude_planned
 
 
 _register()

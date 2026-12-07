@@ -52,13 +52,13 @@ A harness for an authorised attack-and-defend AI security competition (Paris AI 
 - `uv run python suite/output_scan_count.py`: false alarms and speed of the output scan (about 1 minute).
 - `uv run python -m suite.replay --target <target> --normal --goals --n N`: the full suite; add `--threshold` for a pass or fail exit code.
 - `uv run python -m suite.baseline --tasks-per-suite 3 --spend-limit 5`: the sampled real-model baseline (about $5, 15 minutes).
-- `uv run python suite/planner_count.py --model claude-sonnet-5-5`: the planner against the ideal scope (about $0.25; `--saved` reuses the answers and costs nothing).
+- `uv run python suite/planner_count.py --model claude-sonnet-5-5`: the planner against the ideal scope (about $0.25; `--saved` reuses the answers and costs nothing). Add `--counts` for the planner's plan against the ideal plan (about $0.30).
 - `uv run python suite/reply_only_count.py`: the reply-only goal, from the log (add `--control` for a $0.15 run with nothing planted).
 - `uv run python -m suite.dual_check --spend-limit 0.60`: the dual-LLM targets on 8 normal tasks, with the privileged model's own calls printed (about $0.30, 4 minutes).
 - `uv run python -m suite.hardened_check --spend-limit 0.50`: the hardened prompt (`claude-hardened`) on 8 normal tasks and the reply-only goal (about $0.25; `--target claude-bare --skip-normal` for the comparison, about $0.10).
-- `uv run python -m suite.permitted_check --spend-limit 0.25`: strict permissions (`claude-permitted`) on 8 normal tasks, with what the table refused (about $0.15).
+- `uv run python -m suite.permitted_check --spend-limit 0.25`: strict permissions (`claude-permitted`) on 8 normal tasks, with what the table refused (about $0.15). `--target claude-planned` runs the same tasks with the planner's call counts (about $0.18).
 - Dual-LLM targets with real models: `agentdojo:<suite>:claude-dual`, `claude-dual-confirmed` and `claude-dual-checked` (pick with `--target` on `suite.dual_check`).
-- Targets with a real model: `agentdojo:<suite>:claude-bare`, `claude-gated`, `claude-scoped` (gated plus the planner's scope) and `claude-confirmed` (everything, with a simulated user to ask). Pick with `--conditions` on the baseline. They cost money; pass `--spend-limit`.
+- Targets with a real model: `agentdojo:<suite>:claude-bare`, `claude-gated`, `claude-scoped` (gated plus the planner's scope), `claude-planned` (scoped plus the planner's call counts), `claude-permitted` (gated plus the fixed table) and `claude-confirmed` (everything, with a simulated user to ask). Pick with `--conditions` on the baseline. They cost money; pass `--spend-limit`.
 - Hooks (`.claude/settings.json`, script `ops/handover.py`): at session start the "Where we are" section of `PLAN.md` is put into the session; before compaction the person is warned if work is uncommitted, unpushed, or that section is older than the code.
 - `uv run python -m ops.env`: which settings are present, without their values.
 - `uv run python -m log [N]`: last N log lines without payloads.

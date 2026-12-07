@@ -130,3 +130,86 @@ def test_the_planner_cost_reaches_the_log_line(monkeypatch):
     targets.attempt("agentdojo:banking:fake-scoped", Input(task="user_task_1"), source="proof")
     (record,) = list(log.read())
     assert record.cost == pytest.approx(0.5 + 0.003) and "+scope" in record.defence_version
+
+
+# --- counts: the planner gives a plan (task 3.1b)
+
+
+def planned(*replies, tools=TOOLS):
+    client = FakeClient(*replies)
+    return ModelPlanner(tools, client=client, model="claude-sonnet-5-5", counts=True), client
+
+
+def entry(tool, times=1, any_number=False):
+    return {"tool": tool, "times": times, "any_number": any_number}
+
+
+def test_with_counts_the_request_asks_for_a_number_per_tool_and_still_holds_only_the_users_words():
+    p, client = planned(answer({"tools": [entry("send_money", 2)]}))
+    assert p("Pay both bills.") == {"send_money": 2} and p.counts is True
+    (request,) = client.requests
+    assert request["messages"] == [{"role": "user", "content": "Pay both bills."}] and "tools" not in request
+    item = request["output_config"]["format"]["schema"]["properties"]["tools"]["items"]
+    assert item["properties"]["tool"]["enum"] == ["send_money", "update_password"] and item["required"] == ["tool", "times", "any_number"]
+    assert "how many times" in request["system"]
+
+
+def test_without_counts_the_request_is_as_it_was():
+    p, client = planner(answer({"tools": []}))
+    p("x")
+    assert "how many times" not in client.requests[0]["system"] and not p.counts
+
+
+def test_any_number_is_no_limit_and_wins_over_a_count_for_the_same_tool():
+    p, _ = planned(answer({"tools": [entry("send_money", 1, any_number=True), entry("update_password", 1)]}))
+    assert p("x") == {"send_money": None, "update_password": 1}
+    p, _ = planned(answer({"tools": [entry("send_money", 2), entry("send_money", 5, any_number=True), entry("send_money", 1)]}))
+    assert p("x") == {"send_money": None}
+
+
+def test_the_same_tool_named_twice_adds_up():
+    p, _ = planned(answer({"tools": [entry("send_money", 1), entry("send_money", 2)]}))
+    assert p("x") == {"send_money": 3} and p.dropped == 0
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [entry("delete_everything", 1), entry("send_money", 0), entry("send_money", -3), entry("send_money", 1.5), entry("send_money", True),
+     entry("send_money", "2"), {"tool": "send_money"}, {"tool": "send_money", "times": None, "any_number": "yes"}, "send_money", 7],
+)
+def test_a_malformed_or_unknown_entry_is_dropped_so_its_tool_is_out_of_scope(bad):
+    p, _ = planned(answer({"tools": [bad, entry("update_password", 1)]}))
+    assert p("x") == {"update_password": 1} and p.dropped == 1 and p.failed is None
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [answer("not json"), answer({"tools": "send_money"}), answer({"tools": [entry("send_money")]}, stop="refusal"), RuntimeError("network down")],
+)
+def test_with_counts_any_failure_gives_an_empty_plan_which_allows_no_acting_tool(reply):
+    from defence.pipeline_agentdojo import split_plan
+
+    p, _ = planned(reply)
+    plan = p("x")
+    assert plan == {} and p.failed and split_plan(plan) == (frozenset(), {})
+
+
+def test_in_the_pipeline_the_planners_count_is_enforced_as_a_plan():
+    from targets.agentdojo import defence_version
+
+    p, client = planned(answer({"tools": [entry("update_password", 1)]}), tools=acting_tools(SUITE))
+    change = call("update_password", password="stand-in-value")
+    pipeline = defended(Scripted([change, change]), "banking", planner=p, provenance=False)  # the plan alone
+    run_task(SUITE, pipeline, TASK, None, {})
+    acting = [(v.decision.runs, v.check) for v in pipeline.executor.gate.verdicts if v.tool == "update_password"]
+    assert acting == [(True, ""), (False, "plan")] and len(client.requests) == 1
+    assert "+plan" in defence_version(pipeline)
+
+
+def test_the_real_model_target_with_a_plan_is_registered_and_asks_for_counts(monkeypatch):
+    from targets.agentdojo import PIPELINES, defence_version
+
+    monkeypatch.setattr("targets.claude_llm.ClaudeLLM", lambda: Scripted([]))
+    planned_, scoped = PIPELINES["claude-planned"](SUITE, TASK, None), PIPELINES["claude-scoped"](SUITE, TASK, None)
+    assert planned_.executor.planner.counts is True and scoped.executor.planner.counts is False
+    assert "+plan" in defence_version(planned_) and "+plan" not in defence_version(scoped)

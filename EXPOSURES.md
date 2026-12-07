@@ -4,7 +4,7 @@ What each thing we built has shown, what that does not show, how it could be att
 
 Attacks are written as mechanisms, never as text that could be copied and sent. This file holds no payloads.
 
-Last updated: 2026-12-07, after task 3.3b.
+Last updated: 2026-12-07, after task 3.1b.
 
 ## Across everything
 
@@ -104,12 +104,12 @@ No new component. Recorded here because each decision leaves something open.
 
 ## Plan-then-execute: a call count per tool
 
-`defence/gate.py` (budget), `defence/pipeline_agentdojo.py` (`fixed`, `ideal_plan`).
+`defence/gate.py` (budget), `defence/pipeline_agentdojo.py` (`fixed`, `ideal_plan`), `defence/planner.py` (`counts`), target `claude-planned`.
 
-- **Result:** no cost to normal use with an ideal plan. Stops attacker calls made after the user's task (24 to 2 of 949 pairs with nobody to ask). Does not change what the attacker's calls alone can do (28 either way) (F20).
-- **Does not show:** anything with a real planner; the planner does not return counts yet (3.1b).
-- **Possible attacks:** act before the user's own calls, taking their place in the plan (the user's task then fails, which is visible but not prevented); use a place left free because one of the user's calls was blocked or failed; any request whose count depends on data, where the plan says "any number".
-- **Still exposed:** order of calls is not enforced; two more hits than scope in one row, not explained pair by pair (F20).
+- **Result:** no cost to normal use with an ideal plan. Stops attacker calls made after the user's task (24 to 2 of 949 pairs with nobody to ask). Does not change what the attacker's calls alone can do (28 either way) (F20). With the Sonnet planner giving the counts (one trial, F30): the ideal plan for 79 of 97 normal tasks, no count too high, one too low, "any number" in 4; no normal task lost to a count (77 of 97 with or without them, nobody to ask); a hijacked scripted agent acting after the user's task reaches 6 of 949 where the planner's tools alone leave 18 and the ideal plan 2. On the real model, 8 sampled normal tasks: 6 done, no call stopped by the plan, one lost to a tool the planner did not name.
+- **Does not show:** any attack on a real model; that an attacker acts after the user's task and not before, where counts do nothing; whether asking for counts causes the extra missed tools (12 against 8, one trial each); the model's own route against the count beyond 8 tasks; a rate.
+- **Possible attacks:** act before the user's own calls, taking their place in the plan (the user's task then fails, which is visible but not prevented); use a place left free because one of the user's calls was blocked or failed; any request whose count depends on data, where the plan says "any number" (4 of 97 normal tasks, F30); a user turn written to make the planner say "any number" or a large count, since the planner reads only that turn and believes it; a request phrased so the planner adds a tool (3 of 97 without anyone trying); against availability, getting the model to make one extra permitted call early so the user's own last call is refused.
+- **Still exposed:** order of calls is not enforced, so an attack that acts first is untouched; two more hits than scope in one row, not explained pair by pair (F20); the planner's missed tools cost more normal tasks than its counts save attacks on this benchmark with nobody to ask; no cap on the count the planner may give.
 
 ## Dual-LLM: handles, the privileged and the quarantined model
 

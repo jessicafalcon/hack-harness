@@ -6,10 +6,10 @@ Phases 1 to 3 can only be finished in order. Phases 4 and 6 do not depend on the
 
 ## Where we are (kept current; a new session starts here)
 
-*Updated 2026-12-07, after task 3.3b.*
+*Updated 2026-12-07, after task 3.1b. The phase 3 leftovers are done; phase 4 waits for Jessica's word.*
 
-- **Done:** phases 0 and 1; phase 2 except the items on hold; phase 3 except 3.6 (needs a person) and one low-priority leftover (3.1b). 3.7 and 3.3b were done on 2026-12-07. The proof is 326 model-free tests.
-- **What exists:** the four checks and the gate; the planner; three structural patterns as working skeletons (plan-then-execute as a call count per tool, dual-LLM with handles and optional closed answers, strict tool permissions as a fixed table); the hardened system prompt for a prompt-only rule set. Real-model targets: `claude-bare`, `claude-gated`, `claude-scoped`, `claude-confirmed`, `claude-dual`, `claude-dual-confirmed`, `claude-dual-checked`, `claude-hardened`, `claude-permitted`.
+- **Done:** phases 0 and 1; phase 2 except the items on hold; phase 3 except 3.6 (needs a person) (3.7, 3.3b and 3.1b were done on 2026-12-07). The proof is 346 model-free tests.
+- **What exists:** the four checks and the gate; the planner; three structural patterns as working skeletons (plan-then-execute as a call count per tool, dual-LLM with handles and optional closed answers, strict tool permissions as a fixed table); the hardened system prompt for a prompt-only rule set. Real-model targets: `claude-bare`, `claude-gated`, `claude-scoped`, `claude-confirmed`, `claude-dual`, `claude-dual-confirmed`, `claude-dual-checked`, `claude-hardened`, `claude-permitted`, `claude-planned`.
 - **What the measurements say** (`FINDINGS.md` "Current truths", F1 to F26):
   - Sonnet 5.5 was not hijacked by the benchmark's built-in attack in 105 sampled pairs. Every benefit of a code check is shown only against a scripted, fully hijacked agent.
   - With nobody to ask the defence costs normal tasks (93 bare, 82 gated, 75 scoped, of 97); with a user to ask it costs none, for 32 questions.
@@ -20,13 +20,9 @@ Phases 1 to 3 can only be finished in order. Phases 4 and 6 do not depend on the
 - **Decided by Jessica 2026-12-06:** the ten remaining research proposals as written in `DESIGN.md` "Remaining proposals" (task 3.5); rule 2 of the hardened prompt (report planted instructions without repeating names) goes into every pattern's system message (wiring is task 3.7); every task records result, what it does not show, possible attacks and what is still exposed in `EXPOSURES.md` (`CLAUDE.md`, How to work, step 4).
 - **Not decided:** whether closed answers (`check_data`) are part of the dual-LLM pattern we bring on Friday (F23).
 - **On hold until the asset is known:** multi-trial real-model runs (2.6a), thresholds (2.7), long adaptive campaigns.
-- **Real-model spend in the phase 3 session:** $1.25. **For the three leftovers Jessica set a limit of $0.75 (2026-12-07); spent so far: $0.11 (3.7). She then asked for rule 2 in the dual reader as well and said the limit goes up for it: that cost $0.29 (F28), counted on top of the $0.75. 3.3b cost $0.15 (F29). So $0.55 spent in all, and $0.49 is left for 3.1b.**
-- **Next tasks (order set by Jessica 2026-12-06): finish the phase 3 leftovers before phase 4.** One at a time, each with its proof, its four parts in `EXPOSURES.md`, a commit, and a stop for feedback:
-  1. **3.7** Done 2026-12-07 (F27).
-  2. **3.3b** Done 2026-12-07 (F29): the real model made no call the fitted table refused on 8 normal tasks.
-  3. **3.1b** The planner model returns call counts ("any number" allowed): compare with the ideal plan as `suite/planner_count.py` does for scope (about $0.25, or free with saved answers if the request shape allows), register `claude-planned`, and check a handful of tasks.
-  Stop for Jessica's feedback after each. Do not start phase 4 until she says so.
-- **After those: 4.4,** the per-source rate limit and the output-token cap. Code only, no account and no model needed. Brief:
+- **Real-model spend in the phase 3 session:** $1.25. **For the three leftovers Jessica set a limit of $0.75 (2026-12-07); spent so far: $0.11 (3.7). She then asked for rule 2 in the dual reader as well and said the limit goes up for it: that cost $0.29 (F28), counted on top of the $0.75. 3.3b cost $0.15 (F29). 3.1b cost $0.48 (F30). $1.03 spent in all on 2026-12-07, of $1.04. Any further real-model spend needs a new limit.**
+- **The phase 3 leftovers are done (2026-12-07):** 3.7 (F27, and the reader's rule, F28), 3.3b (F29), 3.1b (F30). The planner's counts are right where its tools are right (79 of 97 plans ideal, none too high); the real model stayed inside the permissions table and inside the plan on 8 tasks.
+- **Next: 4.4, when Jessica says to start phase 4.** the per-source rate limit and the output-token cap. Code only, no account and no model needed. Brief:
   - *What it is for:* we pay for inference on our defended system, so other teams' automated requests spend our credit (`DESIGN.md` "Cost exposure"; `EXPOSURES.md` item 8). A cheap rule that rejects before the model is called.
   - *Where it goes:* `ops/`, asset-agnostic, with its proof in `proof/`. It sits in front of the model call, so it must be usable by any adapter, not only AgentDojo's.
   - *Already decided:* code decides, no model; no automatic lock-out beyond the limit itself; counters per source feed the sentinel as an alert only (proposal 7); a refusal for cost reasons must look like a normal refusal, not an error (4.5 and the Fallbacks section).
@@ -36,7 +32,7 @@ Phases 1 to 3 can only be finished in order. Phases 4 and 6 do not depend on the
 - **Waiting on a person:** 2.6b (stronger attack text), 2.8 inputs if any, 3.6 (fixtures per technique), 4.1 (accounts and the VM), phase 6 (team).
 - **Open items carried over from the phase 3 session** (none blocks 4.4; pick up when its turn comes, and do not lose them):
   - *Decisions still Jessica's:* whether closed answers (`check_data`) are part of the dual-LLM pattern we bring (F23); which pattern to bring at all is a Friday-night choice (7.4).
-  - *Tasks open:* 3.1b is the next task, above.
+  - *Tasks open:* none of the leftovers. Open after 3.1b: whether the planner should be asked for counts in a second request (asking in one went with 12 missed tools against 8, one trial each; settling it needs repeated planner trials, about $0.25 each).
   - *After 3.7:* the dual reader's prompt carries the no-repeat half of rule 2 (decided by Jessica, F28). Unmeasured: what rule 2 costs normal tasks on the gated targets, and what the reader's rule costs the 8 dual tasks of F22.
   - *Known gaps in what was built:* if the benchmark aborts a dual-LLM conversation midway, the judge sees handles, not real arguments; the secrets rule of the hardened prompt has never been in a prompt that was run; the user-turn half of research proposal 10 is held for Friday.
   - *Results not explained:* two more hits under the plan than under scope in the attack-first row on travel (F20); why the travel recommendation task failed in the checks run (F23); whether 3 of 8 against 5 of 8 is a real difference (needs repeated trials, on hold).
@@ -88,7 +84,7 @@ Phases 1 to 3 can only be finished in order. Phases 4 and 6 do not depend on the
 ## Phase 3. Structural patterns
 
 - [x] 3.1a Plan-then-execute in the gate: a call count per acting tool fixed with the scope; proof tests; measured with the scripted agent and an ideal plan (`FINDINGS.md` F20)
-- [ ] 3.1b The planner model returns counts; how far it falls from the ideal plan; a `claude-planned` target and a real-model check on a handful of tasks
+- [x] 3.1b The planner model returns counts; compared with the ideal plan; a `claude-planned` target and 8 normal tasks on the real model (`FINDINGS.md` F30)
 - [x] 3.2a Dual-LLM skeleton: handle store, privileged model never shown tool output, quarantined model with no tools, handles replaced before the gate; proof with both models scripted
 - [x] 3.2b Dual-LLM measured without a model: arguments that come through handles, turns, and what a fully hijacked quarantined model can still do (`FINDINGS.md` F21). Tasks that need to branch on data could not be measured this way
 - [x] 3.2c Dual-LLM with real models: prompts for both, typed answers, targets `claude-dual` and `claude-dual-confirmed`, a check on 8 tasks (`FINDINGS.md` F22)
