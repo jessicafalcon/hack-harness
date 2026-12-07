@@ -295,6 +295,19 @@ No server of ours, nothing listening on a laptop.
 
 ## People
 
+**Assigned 2026-12-07 (task 6.1).** Jessica asked for the most intensive role and left the other three to be assigned arbitrarily.
+
+| Role | Person | Stands in | Session names | Owns |
+|---|---|---|---|---|
+| Defence lead | Jessica | Sofia | `jessica-1`, `jessica-2`, … | `defence/`, `proof/`, `suite/`, `skills/learned/`, `AGENTS.md`, `EXPOSURES.md`, "Current truths" in `FINDINGS.md` |
+| Ops | Sofia | Jessica | `sofia-1`, … | `targets/`, `ops/`, `recorder/`, `sentinel/` |
+| Attack A | Carlos | Gabe | `carlos-1`, … | `attacks/`, `fanout/` |
+| Attack B | Gabe | Carlos | `gabe-1`, … | hand-written attacks and the sanitised descriptions |
+
+- **Why Defence lead is the most intensive:** it is the only role on every path. Every defence landing, every learned skill and every hotfix decision goes through it, on top of picking the pattern on Friday night and keeping "Current truths".
+- **The stand-ins are a proposal, not yet agreed with the three.** A stand-in takes the role's decisions when its person is away or cannot be reached (the failure drill rehearses this).
+- **Ownership comes from "Repo layout".** It says whose review a change to a folder needs; the team rules do not enforce it yet (task 4.8g).
+
 | Role | Person does | Their agents do |
 |---|---|---|
 | Defence lead | Picks the pattern, reviews every defence landing and every learned skill, curates "current truths", decides hotfixes | Implement checks, write tests |
