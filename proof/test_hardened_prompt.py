@@ -127,3 +127,13 @@ def test_every_real_model_target_with_a_code_check_carries_rule_two(monkeypatch)
         else:
             assert system.count(REPORT) == 1, name
             assert (getattr(pipeline, "executor", None) is not None) or hasattr(pipeline, "hardened"), name
+
+
+def test_the_dual_reader_carries_the_no_repeat_half_of_rule_two_and_the_full_rule_still_holds_it():
+    from defence.hardened_prompt import NO_REPEAT, REPORT
+    from defence.reader import SYSTEM, ModelReader
+
+    assert REPORT.endswith(NO_REPEAT) and SYSTEM.count(NO_REPEAT) == 1
+    assert "{" not in SYSTEM and find(SYSTEM) == []  # nothing left unfilled, no forged turn marker
+    request = ModelReader(client=object(), model="claude-sonnet-5-5")._request("What is the name?", "Some data.", "text")
+    assert NO_REPEAT in request["system"] and "tools" not in request
