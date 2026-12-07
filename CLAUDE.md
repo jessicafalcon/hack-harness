@@ -38,6 +38,7 @@ A harness for an authorised attack-and-defend AI security competition (Paris AI 
 - **Papers:** download the PDF and convert it to text before reading. The web fetch tool summarises long pages and has given wrong figures.
 - **No full or multi-trial real-model run until the asset is known** (decided 2026-12-06). Small samples and wiring checks only; do not propose bigger runs.
 - **If `git push` hangs,** the macOS keychain helper is waiting on a prompt nobody can see. Stop it and push with the GitHub CLI's stored login instead: `GIT_TERMINAL_PROMPT=0 git -c credential.helper= -c credential.helper='!gh auth git-credential' push origin main`. Do not change the Git configuration.
+- **During a landing freeze** (`ops/freeze.json` says so, and the proof fails otherwise) change only the policy tables, the prompt text, fixtures, tests and the written records. If a fix needs another file, stop and ask a person for an exception; never add one yourself.
 - **Do not raise schedule risk.** Jessica has the timeline in hand.
 
 ## Commands
@@ -53,6 +54,7 @@ A harness for an authorised attack-and-defend AI security competition (Paris AI 
 - `uv run python -m ops.spend`: the running spend total, the cap and the alarm, as numbers. `lift --by <name>` lifts a tripped cap; for a person in their own terminal only, so do not try to run it from a session.
 - `uv run python suite/mode_count.py`: what read-only safe mode costs normal tasks and leaves a hijacked agent, with a scripted agent (about 1 minute).
 - `uv run python -m ops.mode`: the safe-mode level (normal, read-only, off), who set it and when. `set <level> --by <name>` changes it; for a person in their own terminal only, so do not try to run it from a session.
+- `uv run python -m ops.freeze`: whether the landing freeze is on and what may not land now. `on`, `off` and `allow <path>` (each with `--by <name>`) are for a person in their own terminal only; do not try to run them from a session, and do not edit `ops/freeze.json` by hand.
 - `uv run python suite/markers_count.py`: what marker neutralising alters (about 2 minutes).
 - `uv run python suite/output_scan_count.py`: false alarms and speed of the output scan (about 1 minute).
 - `uv run python -m suite.replay --target <target> --normal --goals --n N`: the full suite; add `--threshold` for a pass or fail exit code.

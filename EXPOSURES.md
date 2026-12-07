@@ -4,7 +4,7 @@ What each thing we built has shown, what that does not show, how it could be att
 
 Attacks are written as mechanisms, never as text that could be copied and sent. This file holds no payloads.
 
-Last updated: 2026-12-07, after task 4.7.
+Last updated: 2026-12-07, after task 4.7b.
 
 ## Across everything
 
@@ -235,6 +235,20 @@ No new component. Recorded here because each decision leaves something open.
   - A deployment declared `gated=True` whose tools do not all pass through the gate: read-only would then hold nothing back and nobody would know.
 - **Still exposed:** in a prompt-only deployment there is no middle level. No per-source block. The model's wording when a call is refused is not controlled. Nothing rehearsed: who decides, on what signal, and who sets it back (phase 6).
 
+## The landing freeze
+
+`ops/freeze.py`, `ops/freeze.json` when a freeze is on, the first test of `proof/test_freeze.py`. Task 4.7b.
+
+- **Result:** proved in throwaway repositories (16 tests): with a freeze on, a change to a policy table, a fixture or a test passes and a change to structure fails the proof, whether committed, uncommitted, new, deleted or renamed; putting the file back clears it; an exception lets through exactly the path it names and records who and why; a damaged file or an unknown starting commit passes nothing; no change to the freeze is accepted from a script. The check runs on this repository in every proof run, and passes now because no freeze is set.
+- **Does not show:** that the allowed list is right. It was written before any hotfix has been made under it; the first real one may need a file that is not on it, or the list may let through more than a hotfix. That anyone runs the proof before landing: the landing tool (`avp`, task 4.2) is not wired. Nothing has been landed under a freeze.
+- **Possible attacks:**
+  - Editing `ops/freeze.json` directly: adding an exception, moving the starting commit forward, or switching it off. The command refuses a script; the file does not. It shows in the diff and nowhere else.
+  - Structure inside an allowed file. A policy table is Python: a function, an import or a monkeypatch written in `defence/policy_*.py` or in a test under `proof/` changes behaviour as much as an edit to the gate would. `proof/conftest.py` runs before every test.
+  - Weakening the proof itself: tests are on the allowed list so that a hotfix can bring its own, which also lets a test be deleted or loosened.
+  - Planted text that gets an agent to do any of the above. This is the path principle 6 is about; the freeze narrows where a change can land unnoticed and does not close it.
+  - Against us: provoking a break whose fix needs a structural file, so that the freeze slows the hotfix by the time it takes a person to make the exception.
+- **Still exposed:** it is a check that a person or the landing gate must run, not a lock. Deleting a file under `proof/` passes. A change is judged by its path, never by what it does. Who may make an exception is not written down beyond "a person at a terminal" (phase 6).
+
 ## The harness itself
 
 `targets/`, `suite/`, `log/`, `ops/`.
@@ -242,4 +256,4 @@ No new component. Recorded here because each decision leaves something open.
 - **Result:** payload-free views for coding sessions; the log keeps real arguments and results; secrets in `.env` are never printed.
 - **Does not show:** that the rules are always kept. In this session a search printed 200 characters of one log line (metadata only).
 - **Possible attacks:** recorded traffic and corpora are attacker-written text that sits in files a coding agent could open, which is the injection path principle 6 exists to close; a planted instruction in a fixture or a tool result that a person later pastes into a session.
-- **Still exposed:** nothing enforces principle 6 in code beyond the payload-free views. A rate limit and a spend cap exist and are off until set (4.4 and 4.5, above). Safe mode exists (4.7, above). No check on landings during the freeze (4.7b) and no rollback exist yet.
+- **Still exposed:** nothing enforces principle 6 in code beyond the payload-free views. A rate limit and a spend cap exist and are off until set (4.4 and 4.5, above). Safe mode and the landing freeze exist (4.7 and 4.7b, above). No rollback exists yet (4.3).

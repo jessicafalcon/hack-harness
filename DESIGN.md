@@ -237,6 +237,16 @@ No full dry run happens during the event; the two checks above are the only rehe
 
 "Freeze" means no new structure or refactors. Hotfixes through the hotfix loop are allowed during the freeze. This is a default until Friday's rules are known.
 
+*Made a check 2026-12-07 (task 4.7b): `ops/freeze.py`.* What was settled in the task:
+
+- **A committed file, `ops/freeze.json`,** so the freeze reaches every clone and agent with a pull and every change to it is in the history. No file means no freeze.
+- **Compared against the commit at which the freeze was switched on.** The first proof test fails if any file differs from that commit (committed since, changed and not committed, new, deleted or renamed) and is not on the allowed list. Files Git ignores are not landings.
+- **The allowed list** (`ALLOWED`): the policy tables `defence/policy_*.py`, the prompt text, fixtures, results, tests in `proof/`, `.env.example`, the four written records and the freeze file. Everything else is structure: the gate, the pipelines, the adapters, `ops/`, the suite runner, dependencies, `CLAUDE.md` and the session settings.
+- **An exception** names one exact path, a person and a reason, and is written in the same file. A pattern is not accepted.
+- **A person switches it on and off and makes exceptions:** `python -m ops.freeze on|off|allow`, which refuses unless someone is at a terminal.
+- **Fails closed.** A freeze file that cannot be read, or a freeze set at a commit the clone does not have, passes nothing.
+- **It is a check and not a lock.** Whoever can commit can edit the file; the point is that a structural change during the freeze fails the proof and is seen.
+
 ## Rehearsal (decided 2026-12-06)
 
 The aim is to rehearse coordination between people, not only the tooling.
