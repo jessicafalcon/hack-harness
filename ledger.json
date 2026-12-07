@@ -119,7 +119,23 @@
     "PLAN.md"
    ],
    "status": "landed"
+  },
+  {
+   "id": "t19",
+   "owner": "jessica-1",
+   "scope": [
+    ".env.example",
+    "CLAUDE.md",
+    "DESIGN.md",
+    "EXPOSURES.md",
+    "FINDINGS.md",
+    "PLAN.md",
+    "ops/deploy.py",
+    "ops/env.py",
+    "proof/test_deploy.py"
+   ],
+   "status": "open"
   }
  ],
- "version": 18
+ "version": 19
 }
