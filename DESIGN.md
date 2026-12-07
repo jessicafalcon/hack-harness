@@ -308,6 +308,19 @@ No server of ours, nothing listening on a laptop.
 - **The stand-ins are a proposal, not yet agreed with the three.** A stand-in takes the role's decisions when its person is away or cannot be reached (the failure drill rehearses this).
 - **Ownership comes from "Repo layout".** It says whose review a change to a folder needs; the team rules do not enforce it yet (task 4.8g).
 
+**Who decides what between the roles (decided by Jessica 2026-12-07, task 6.2).**
+
+| Decision | Who | Stand-in | Notes |
+|---|---|---|---|
+| Calling a rollback | Ops (Sofia) | Jessica | Not argued at the time: a rollback returns to a state that already passed the proof. The Defence lead decides what goes forward again |
+| Setting safe mode (`python -m ops.mode set`) | Ops (Sofia) | Jessica | On a spend alarm, an availability drop, or a confirmed hit with no fix ready. Read-only keeps about 4 in 10 normal tasks (`FINDINGS.md` F33), so it is one named person's call |
+| Lifting a tripped spend cap (`python -m ops.spend lift`) | Ops (Sofia) | Jessica | Follows from Ops watching spend; not asked separately, so confirm with Jessica |
+| Making a freeze exception (`python -m ops.freeze allow`) | Defence lead (Jessica) | Sofia | The Defence lead already decides hotfixes |
+| Hotfix: what to fix and whether it lands | Defence lead (Jessica) | Sofia | As before |
+
+- **The channel is Discord.** A server of our own, by invitation, where every message shows who sent it.
+- **Proposed, not yet decided:** no attack text, no keys and no log lines in the channel, only log IDs and the sanitised descriptions (principle 6 applies to a chat as much as to a session); a call that changes the service ("roll back", "read-only") is written in the channel by the person who makes it, so there is a record and nobody acts on hearsay.
+
 | Role | Person does | Their agents do |
 |---|---|---|
 | Defence lead | Picks the pattern, reviews every defence landing and every learned skill, curates "current truths", decides hotfixes | Implement checks, write tests |

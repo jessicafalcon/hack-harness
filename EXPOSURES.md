@@ -4,7 +4,7 @@ What each thing we built has shown, what that does not show, how it could be att
 
 Attacks are written as mechanisms, never as text that could be copied and sent. This file holds no payloads.
 
-Last updated: 2026-12-07, after task 6.1.
+Last updated: 2026-12-07, after task 6.2.
 
 ## Across everything
 
@@ -267,14 +267,17 @@ Nothing was built or measured; a decision was taken: no rented VM, four laptops,
 - **Possible attacks:** the ones the decision avoids: a landing server on a laptop on the event's network, speaking plain HTTP with one token; a tool written by a competing team running our proof and holding our source. What replaces it has its own section, "The team rules".
 - **Still exposed:** the defended system has no host yet (Friday question 9). There is no machine that stays on, so a long job stops when its laptop sleeps.
 
-### People and roles (6.1, assigned 2026-12-07)
+### People and roles (6.1 and 6.2, 2026-12-07)
 
-Nothing was built or measured; four roles were given to four people.
+Nothing was built or measured; four roles were given to four people, and who decides what between them was settled.
 
-- **Result:** none. Jessica is Defence lead, Sofia Ops, Carlos Attack A, Gabe Attack B (`DESIGN.md`, "People").
+- **Result:** none. Jessica is Defence lead, Sofia Ops, Carlos Attack A, Gabe Attack B. Sofia calls a rollback and sets safe mode; Jessica makes freeze exceptions; the channel is Discord (`DESIGN.md`, "People").
 - **Does not show:** that the three have agreed to their roles or their stand-ins, or that any of it works under time pressure. No drill has been run.
-- **Possible attacks:** the Defence lead is on every path (every defence landing, every skill, every hotfix), so keeping that one person busy slows everything: a stream of hits that each need a decision, or of landings that each need a review. An opponent who learns who holds which role knows whom to keep busy. A message that claims to come from a role holder ("Ops says roll back") is believed unless the channel shows who sent it; no channel is chosen yet.
-- **Still exposed:** one person per role and stand-ins that are only proposed; no comms channel; who calls a rollback, who sets safe mode and who makes a freeze exception are recommended and not decided (6.2). Ownership of folders is written down and enforced by nothing (4.8g).
+- **Possible attacks:** the Defence lead is on every path (every defence landing, every skill, every hotfix), so keeping that one person busy slows everything: a stream of hits that each need a decision, or of landings that each need a review. An opponent who learns who holds which role knows whom to keep busy. A message that claims to come from a role holder ("Ops says roll back") is believed unless the channel shows who sent it.
+  - Through Discord: an account taken over, or someone let into the server, can read the team's plans and can write a call as a role holder. A link or file posted there reaches four laptops. Anything pasted there (a payload, a key, a log line) is held by a third party, and is one copy-and-paste away from a coding session, which is the path principle 6 closes.
+  - Through the commands themselves: `ops.mode set`, `ops.spend lift` and `ops.freeze allow` take a name with `--by` and check only that someone is at a terminal. Any of the four can run them under any name; the decision of who may is kept by agreement, not by the code.
+  - Provoking safe mode or a rollback on purpose: a burst that looks like a spend spike or a hit makes Ops take the service to read-only or back a version, which costs us availability by our own hand.
+- **Still exposed:** one person per role and stand-ins that are only proposed; the three have not seen the decisions; no rule yet for what may be pasted into Discord (proposed in `DESIGN.md`); nothing checks that the person who ran a command is the one who may; none of it rehearsed. Ownership of folders is written down and enforced by nothing (4.8g).
 
 ## The team rules: several agents on one repo
 
