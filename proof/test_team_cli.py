@@ -1,0 +1,301 @@
+"""Proof for the command an agent uses to share the repo (task 4.8c): `ops/team_cli.py`.
+
+Throwaway repositories again: a bare one as the remote, a clone per laptop, and the folders the
+command makes beside them. The proof a landing runs is replaced here by a function, so these
+tests say what the command does around the proof; `proof_command` is tested for what it would run.
+"""
+
+import ast
+import json
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from ops import team_cli, team_git
+from ops.team_git import Repo
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def git(path, *args):
+    out = subprocess.run(["git", "-C", str(path), *args], capture_output=True, text=True)
+    assert out.returncode == 0, out.stderr
+    return out.stdout.strip()
+
+
+def passes(folder, changed):
+    return True
+
+
+@pytest.fixture
+def world(tmp_path, monkeypatch):
+    origin = tmp_path / "origin.git"
+    subprocess.run(["git", "init", "--quiet", "--bare", "-b", "main", str(origin)], check=True)
+    monkeypatch.setenv("HARNESS_TEAM_DIR", str(tmp_path / "tasks"))
+
+    def clone(name):
+        path = tmp_path / name
+        subprocess.run(["git", "clone", "--quiet", str(origin), str(path)], check=True, capture_output=True)
+        git(path, "config", "user.name", name)
+        git(path, "config", "user.email", f"{name}@example.invalid")
+        return path
+
+    seed = clone("seed")
+    for name in ("ops/a.py", "proof/b.py"):
+        (seed / name).parent.mkdir(exist_ok=True)
+        (seed / name).write_text("line one\nline two\n")
+    git(seed, "add", "-A")
+    git(seed, "commit", "--quiet", "-m", "start")
+    git(seed, "push", "--quiet", "origin", "HEAD:main")
+    laptop = clone("laptop")
+    team_git.init(Repo(laptop), "jessica")
+    return origin, laptop, tmp_path / "tasks"
+
+
+def run(capsys, argv, cwd, proof=passes):
+    code = team_cli.main(argv, cwd=cwd, proof=proof)
+    return code, capsys.readouterr().out
+
+
+def opened(capsys, laptop, name="ada-1", scope=("ops/",)):
+    code, out = run(capsys, ["open", "--as", name, "--scope", *scope], laptop)
+    assert code == 0, out
+    return Path(out.strip().splitlines()[-1].removeprefix("Work in: "))
+
+
+pytestmark = pytest.mark.team
+
+
+# --- open
+
+
+def test_open_claims_the_scope_and_gives_the_session_a_folder_of_its_own_at_the_head(world, capsys):
+    origin, laptop, tasks = world
+    folder = opened(capsys, laptop)
+    assert folder == tasks / "ada-1" and (folder / "ops/a.py").exists()
+    assert git(folder, "rev-parse", "HEAD") == git(origin, "rev-parse", "main")
+    assert git(laptop, "status", "--porcelain") == ""  # the main checkout is untouched
+    code, out = run(capsys, ["status"], laptop)
+    assert code == 0 and "t1  ada-1  ops/" in out
+
+
+def test_a_session_holds_one_task_and_an_overlapping_scope_is_refused_to_another(world, capsys):
+    origin, laptop, tasks = world
+    opened(capsys, laptop)
+    code, out = run(capsys, ["open", "--as", "ada-1", "--scope", "proof/"], laptop)
+    assert code == 1 and "already holds t1" in out
+    code, out = run(capsys, ["open", "--as", "ada-2", "--scope", "ops/a.py"], laptop)
+    assert code == 1 and "overlaps" in out and not (tasks / "ada-2").exists()
+    assert opened(capsys, laptop, "ada-2", ("proof/",)) == tasks / "ada-2"
+
+
+@pytest.mark.parametrize("name", ["", "Ada", "a", "ada 1", "../x", "ada_1"])
+def test_a_session_needs_a_plain_name(world, capsys, name):
+    origin, laptop, tasks = world
+    code, out = run(capsys, ["open", "--as", name, "--scope", "ops/"], laptop)
+    assert code == 1 and "--as" in out and not tasks.exists()
+
+
+# --- land
+
+
+def test_land_makes_one_commit_of_everything_in_the_folder_proves_it_there_and_moves_main(world, capsys):
+    origin, laptop, tasks = world
+    folder = opened(capsys, laptop)
+    start = git(origin, "rev-parse", "main")
+    (folder / "ops/a.py").write_text("changed\n")
+    (folder / "ops/new.py").write_text("new\n")
+    git(folder, "add", "-A")
+    git(folder, "commit", "--quiet", "-m", "a first commit of the agent's own")
+    (folder / "ops/a.py").write_text("changed again\n")  # and something not committed at all
+    seen = []
+
+    def proof(where, changed):
+        seen.append((where, sorted(changed), (where / "ops/a.py").read_text()))
+        return True
+
+    code, out = run(capsys, ["land", "-m", "change a, add new"], folder / "ops", proof)
+    assert code == 0 and "t1 landed as position 1" in out, out
+    head = git(origin, "rev-parse", "main")
+    assert git(origin, "rev-parse", "main~1") == start and git(origin, "show", "main:ops/a.py") == "changed again"
+    assert git(origin, "log", "-1", "--format=%s%n%an", "main").splitlines() == ["change a, add new", "ada-1"]
+    assert seen == [(folder, ["ops/a.py", "ops/new.py"], "changed again\n")]  # proved once, on what landed
+    assert git(folder, "rev-parse", "HEAD") == head and team_cli._read_marker(folder) is None
+    code, out = run(capsys, ["land", "-m", "again"], folder)
+    assert code == 1 and "not a folder with a task" in out
+
+
+def test_land_is_refused_outside_the_scope_on_a_red_proof_and_without_a_message(world, capsys):
+    origin, laptop, tasks = world
+    folder = opened(capsys, laptop)
+    start = git(origin, "rev-parse", "main")
+    (folder / "ops/a.py").write_text("changed\n")
+    code, out = run(capsys, ["land"], folder)
+    assert code == 1 and "say what the change does" in out
+    code, out = run(capsys, ["land", "-m", "x"], folder, lambda where, changed: False)
+    assert code == 1 and "proof is red" in out
+    (folder / "proof/b.py").write_text("not mine\n")
+    asked = []
+    code, out = run(capsys, ["land", "-m", "x"], folder, lambda where, changed: asked.append(1) or True)
+    assert code == 1 and "outside the scope" in out and "proof/b.py" in out and asked == []
+    assert git(origin, "rev-parse", "main") == start
+
+
+def test_when_the_line_moved_land_replays_and_proves_the_two_changes_together(world, capsys):
+    origin, laptop, tasks = world
+    hers, his = opened(capsys, laptop, "ada-1", ("ops/",)), opened(capsys, laptop, "bob-1", ("proof/",))
+    (hers / "ops/a.py").write_text("hers\n")
+    (his / "proof/b.py").write_text("his\n")
+    assert run(capsys, ["land", "-m", "hers"], hers)[0] == 0
+    together = []
+
+    def proof(where, changed):
+        together.append(((where / "ops/a.py").read_text(), (where / "proof/b.py").read_text(), changed))
+        return True
+
+    code, out = run(capsys, ["land", "-m", "his"], his, proof)
+    assert code == 0 and "position 2" in out, out
+    assert together == [("hers\n", "his\n", ["proof/b.py"])]  # proved with her change underneath, and only his counted as changed
+    assert git(origin, "show", "main:ops/a.py") == "hers" and git(origin, "show", "main:proof/b.py") == "his"
+
+
+def test_someone_landing_during_the_proof_makes_land_start_again(world, capsys):
+    origin, laptop, tasks = world
+    hers, his = opened(capsys, laptop, "ada-1", ("ops/",)), opened(capsys, laptop, "bob-1", ("proof/",))
+    (hers / "ops/a.py").write_text("hers\n")
+    (his / "proof/b.py").write_text("his\n")
+    runs = []
+
+    def proof(where, changed):
+        runs.append((where / "ops/a.py").read_text())
+        if len(runs) == 1:  # she lands while his proof is running
+            assert team_cli.main(["land", "-m", "hers"], cwd=hers, proof=passes) == 0
+        return True
+
+    code, out = run(capsys, ["land", "-m", "his"], his, proof)
+    assert code == 0, out
+    assert runs == ["line one\nline two\n", "hers\n"]  # the second proof saw her change
+    assert git(origin, "show", "main:ops/a.py") == "hers" and git(origin, "show", "main:proof/b.py") == "his"
+
+
+def test_a_folder_that_changed_while_the_proof_ran_is_not_landed(world, capsys):
+    origin, laptop, tasks = world
+    folder = opened(capsys, laptop)
+    start = git(origin, "rev-parse", "main")
+    (folder / "ops/a.py").write_text("proved\n")
+
+    def proof(where, changed):
+        (where / "ops/a.py").write_text("slipped in after\n")
+        return True
+
+    code, out = run(capsys, ["land", "-m", "x"], folder, proof)
+    assert code == 1 and "changed while the proof ran" in out and git(origin, "rev-parse", "main") == start
+
+
+def test_a_conflict_with_a_commit_from_outside_the_rules_is_refused_and_names_the_file(world, capsys):
+    origin, laptop, tasks = world
+    folder = opened(capsys, laptop)
+    (folder / "ops/a.py").write_text("mine\nline two\n")
+    (laptop / "ops/a.py").write_text("theirs\nline two\n")
+    git(laptop, "commit", "--quiet", "-am", "straight to main")
+    git(laptop, "push", "--quiet", "origin", "HEAD:main")
+    code, out = run(capsys, ["land", "-m", "x"], folder)
+    assert code == 1 and "without the rules" in out
+    team_git.resync(Repo(laptop), "jessica")
+    code, out = run(capsys, ["land", "-m", "x"], folder)
+    assert code == 1 and "ops/a.py" in out and "a person must look" in out
+
+
+# --- release, and coming back after a crash
+
+
+def test_release_frees_the_scope_and_leaves_the_files(world, capsys):
+    origin, laptop, tasks = world
+    folder = opened(capsys, laptop)
+    (folder / "ops/a.py").write_text("unfinished\n")
+    code, out = run(capsys, ["release"], folder)
+    assert code == 0 and "t1 released" in out and (folder / "ops/a.py").read_text() == "unfinished\n"
+    code, out = run(capsys, ["open", "--as", "ada-1", "--scope", "ops/"], laptop)
+    assert code == 1 and "never landed" in out  # her folder is not wiped for her
+    assert opened(capsys, laptop, "bob-1", ("ops/",)).name == "bob-1"
+
+
+def test_resume_gives_the_folder_back_as_it_was_or_a_fresh_one_if_it_is_gone(world, capsys):
+    origin, laptop, tasks = world
+    folder = opened(capsys, laptop)
+    (folder / "ops/a.py").write_text("half done\n")
+    code, out = run(capsys, ["resume", "--as", "ada-1"], laptop)
+    assert code == 0 and "as you left it" in out and (folder / "ops/a.py").read_text() == "half done\n"
+    shutil.rmtree(folder)  # the crash took the folder
+    code, out = run(capsys, ["resume", "--as", "ada-1"], laptop)
+    assert code == 0 and "its work was lost" in out and (folder / "ops/a.py").read_text() == "line one\nline two\n"
+    (folder / "ops/a.py").write_text("done\n")
+    assert run(capsys, ["land", "-m", "after the crash"], folder)[0] == 0
+    assert git(origin, "show", "main:ops/a.py") == "done"
+    code, out = run(capsys, ["resume", "--as", "ada-1"], laptop)
+    assert code == 1 and "holds no open task" in out
+
+
+# --- a person's commands
+
+
+@pytest.mark.parametrize("argv", [["init", "--by", "x"], ["take-over", "t1", "--by", "x"], ["resync", "--by", "x"]])
+def test_starting_taking_over_and_resync_are_refused_when_nobody_is_at_a_terminal(world, capsys, argv):
+    origin, laptop, tasks = world
+    opened(capsys, laptop)
+    before = git(origin, "rev-parse", "team")
+    code, out = run(capsys, argv, laptop)
+    assert code == 1 and "a person in their own terminal" in out and git(origin, "rev-parse", "team") == before
+
+
+def test_the_command_runs_as_python_m_ops_team(world):
+    origin, laptop, tasks = world
+    out = subprocess.run([sys.executable, "-m", "ops.team", "status"], cwd=laptop, env={"PYTHONPATH": str(ROOT), "PATH": "/usr/bin:/bin:/opt/homebrew/bin"}, capture_output=True, text=True)
+    assert out.returncode == 0 and "no open task" in out.stdout, out.stderr
+
+
+# --- which proof a landing runs
+
+
+def test_a_change_to_a_team_file_runs_the_whole_proof_and_any_other_leaves_the_slow_tests_out():
+    short, full = ["uv", "run", "pytest", "-q", "-m", "not team"], ["uv", "run", "pytest", "-q"]
+    assert team_cli.proof_command(["defence/gate.py", "proof/test_gate.py", "ops/limits.py"]) == short
+    for path in ("ops/team.py", "ops/team_git.py", "ops/team_cli.py", "suite/team_model.py", "proof/test_team.py", "proof/conftest.py", "pyproject.toml", "uv.lock"):
+        assert team_cli.proof_command(["defence/gate.py", path]) == full, path
+
+
+def test_every_slow_test_depends_only_on_files_that_bring_the_whole_proof_back():
+    """The split is safe only if a test left out could not have changed its answer. So: every test file that
+    uses the `team` mark, and every repo module such a file imports (and what those import), is under FULL_WHEN."""
+    marked = [p for p in (ROOT / "proof").glob("test_*.py") if "mark.team" in p.read_text()]
+    assert {p.name for p in marked} == {"test_team.py", "test_team_git.py", "test_team_cli.py"}
+
+    def repo_imports(path: Path) -> set[Path]:
+        found = set()
+        for node in ast.walk(ast.parse(path.read_text())):
+            names = []
+            if isinstance(node, ast.ImportFrom) and node.module:
+                names = [node.module] + [f"{node.module}.{a.name}" for a in node.names]
+            elif isinstance(node, ast.Import):
+                names = [a.name for a in node.names]
+            for name in names:
+                file = ROOT / (name.replace(".", "/") + ".py")
+                if file.exists():
+                    found.add(file)
+        return found
+
+    todo, seen = list(marked), set()
+    while todo:
+        path = todo.pop()
+        if path not in seen:
+            seen.add(path)
+            todo += repo_imports(path)
+    for path in seen:
+        relative = path.relative_to(ROOT).as_posix()
+        assert relative.startswith(team_cli.FULL_WHEN), f"{relative} decides a slow test and does not bring the whole proof back"
+    assert json.dumps(sorted(p.relative_to(ROOT).as_posix() for p in seen if p not in marked)) == json.dumps(
+        ["ops/team.py", "ops/team_cli.py", "ops/team_git.py", "suite/team_model.py"]
+    )

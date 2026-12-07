@@ -214,3 +214,11 @@ def replay(base: Tree, work: Tree, head: Tree) -> Tree:
 
 def _set_status(tasks: tuple[Task, ...], task_id: str, status: str) -> tuple[Task, ...]:
     return tuple(replace(t, status=status) if t.id == task_id else t for t in tasks)
+
+
+if __name__ == "__main__":  # `python -m ops.team ...` is the command; it lives in ops/team_cli.py so that this file stays rules only
+    import sys
+
+    from ops import team_cli
+
+    raise SystemExit(team_cli.main(sys.argv[1:]))

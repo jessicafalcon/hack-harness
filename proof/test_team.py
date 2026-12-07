@@ -25,6 +25,7 @@ def both_changed_is_red(tree):
 # --- every interleaving, within the bounds
 
 
+@pytest.mark.team
 def test_no_interleaving_breaks_an_invariant_and_nothing_gets_stuck():
     found = model.explore(BOUNDS, keep=True)
     assert found.broken is None, (found.broken, found.trace)
@@ -33,11 +34,13 @@ def test_no_interleaving_breaks_an_invariant_and_nothing_gets_stuck():
     assert model.cannot_land_alone(found, BOUNDS) == 0  # L2: whoever holds an open task can land it if the others stand still
 
 
+@pytest.mark.team
 def test_the_line_stays_green_when_two_changes_only_fail_together():
     found = model.explore(BOUNDS, green=both_changed_is_red)
     assert found.broken is None, (found.broken, found.trace)
 
 
+@pytest.mark.team
 @pytest.mark.parametrize(
     "left_out, green, invariant",
     [
@@ -53,6 +56,7 @@ def test_each_rule_is_needed_leaving_it_out_has_a_counterexample(left_out, green
     assert found.trace  # the steps that lead there, shortest first found
 
 
+@pytest.mark.team
 def test_the_checker_can_see_every_kind_of_step():
     found = model.explore(BOUNDS, keep=True)
     kinds = {kind for out in found.edges for kind, _, _ in out}

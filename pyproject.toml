@@ -15,3 +15,4 @@ dev = [
 [tool.pytest.ini_options]
 pythonpath = ["."]
 testpaths = ["proof"]
+markers = ["team: slow tests of the team rules; a landing leaves them out unless it touches the team files (ops/team_cli.py, FULL_WHEN)"]

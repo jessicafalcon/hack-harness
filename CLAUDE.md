@@ -43,7 +43,7 @@ A harness for an authorised attack-and-defend AI security competition (Paris AI 
 
 ## Commands
 
-- `uv run pytest`: the proof (seconds, no model).
+- `uv run pytest`: the whole proof (about 30 seconds, no model).
 - `uv run python suite/provenance_count.py`: the provenance measurement.
 - `uv run python suite/gate_count.py`: what the gate, scope and plan cost and stop, with a scripted agent (about 2.5 minutes).
 - `uv run python suite/dual_count.py`: what the dual-LLM pattern costs and leaves open, with scripted models (about 15 seconds).
@@ -55,6 +55,8 @@ A harness for an authorised attack-and-defend AI security competition (Paris AI 
 - `uv run python suite/mode_count.py`: what read-only safe mode costs normal tasks and leaves a hijacked agent, with a scripted agent (about 1 minute).
 - `uv run python -m ops.mode`: the safe-mode level (normal, read-only, off), who set it and when. `set <level> --by <name>` changes it; for a person in their own terminal only, so do not try to run it from a session.
 - `uv run python -m ops.freeze`: whether the landing freeze is on and what may not land now. `on`, `off` and `allow <path>` (each with `--by <name>`) are for a person in their own terminal only; do not try to run them from a session, and do not edit `ops/freeze.json` by hand.
+- `uv run python -m ops.team status`: the team ledger: open tasks, who holds which paths. `open`, `land`, `release` and `resume` are the agent's commands (`ops/team_cli.py`); **not in use yet: no ledger exists until a person runs `init`, and until then work lands by commit and push as in step 5.** `init`, `take-over` and `resync` are for a person in their own terminal only; do not try to run them from a session.
+- `uv run pytest -m "not team"`: the proof without the slow tests of the team rules (about 3 seconds). Enough before a commit that does not touch `ops/team*`, `suite/team_*` or `proof/test_team*`; otherwise run all of `uv run pytest` (about 30 seconds).
 - `uv run python suite/team_count.py`: the team rules of `ops/team.py` under every order of events, and the counterexample for each rule left out (about 3 minutes, no model).
 - `uv run python suite/markers_count.py`: what marker neutralising alters (about 2 minutes).
 - `uv run python suite/output_scan_count.py`: false alarms and speed of the output scan (about 1 minute).

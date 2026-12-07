@@ -1,0 +1,303 @@
+"""The command an agent uses to share the repo with the others (task 4.8c).
+
+    uv run python -m ops.team status
+    uv run python -m ops.team open --as <session> --scope ops/limits.py proof/test_limits.py
+    uv run python -m ops.team land -m "what this change does"       # run inside the folder `open` printed
+    uv run python -m ops.team release                               # likewise; gives the task up
+    uv run python -m ops.team resume --as <session>                 # after a crash: the task and a folder again
+
+    uv run python -m ops.team init --by <name>                      # a person, in their own terminal only, once
+    uv run python -m ops.team take-over <task> --by <name>          # likewise: free a task whose agent is gone
+    uv run python -m ops.team resync --by <name>                    # likewise: after a push that went round the rules
+
+A session is one agent at work, with a name of its own (`jessica-1`, `jessica-2`): one name per
+session, not per person (decided by Jessica 2026-12-07). A session holds one task at a time and
+has one folder, a Git worktree beside the repo, so two sessions on one laptop never share files.
+
+`land` does the whole landing: it gathers everything in the folder into one commit on the head
+of the line, replaying it first if the line moved; runs the proof in that folder; checks that
+the folder still holds exactly what was proved; and sends it. If someone else landed meanwhile
+it starts again, three times at most. The rules that accept or refuse are `ops/team.py`; the
+push is `ops/team_git.py`.
+
+The proof it runs is `uv run pytest`. The tests marked `team` (every order of events, and Git
+in throwaway repositories) take most of the time and can only change their answer when the team
+files change, so they are left out unless the change touches one of `FULL_WHEN`.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+from typing import Callable, Iterable
+
+from ops import team, team_git
+from ops.team import OPEN, Refused
+from ops.team_git import Repo, Stale
+
+PERSON_ONLY = ("init", "take-over", "resync")
+NAME = re.compile(r"[a-z0-9][a-z0-9-]{1,30}")
+TRIES = 3
+
+# A change under any of these runs the whole proof; any other change leaves the tests marked `team` out.
+FULL_WHEN = ("ops/team", "suite/team_", "proof/test_team", "proof/conftest.py", "pyproject.toml", "uv.lock")
+
+
+def proof_command(changed: Iterable[str]) -> list[str]:
+    full = any(path.startswith(FULL_WHEN) for path in changed)
+    return ["uv", "run", "pytest", "-q"] + ([] if full else ["-m", "not team"])
+
+
+def run_proof(folder: Path, changed: list[str]) -> bool:
+    env = {k: v for k, v in os.environ.items() if k != "VIRTUAL_ENV"}  # the folder has an environment of its own
+    out = subprocess.run(proof_command(changed), cwd=folder, capture_output=True, text=True, env=env)
+    if out.returncode != 0:
+        print("\n".join(out.stdout.splitlines()[-25:]))
+    return out.returncode == 0
+
+
+# --- git, in one folder
+
+
+def _git(folder: Path, *args: str, stdin: str | None = None, ok: tuple[int, ...] = (0,)) -> subprocess.CompletedProcess:
+    out = subprocess.run(["git", "-C", str(folder), *args], input=stdin, capture_output=True, text=True, timeout=120)
+    if out.returncode not in ok:
+        raise RuntimeError(f"git {args[0]} failed: {out.stderr.strip()[:300]}")
+    return out
+
+
+def _top(cwd: Path) -> Path:
+    out = _git(cwd, "rev-parse", "--show-toplevel", ok=(0, 128))
+    if out.returncode != 0:
+        raise Refused("run this inside the repo or a task folder")
+    return Path(out.stdout.strip())
+
+
+def _main_checkout(cwd: Path) -> Path:
+    """The checkout every task folder hangs off, whichever of them we are in."""
+    return Path(_git(cwd, "rev-parse", "--path-format=absolute", "--git-common-dir").stdout.strip()).parent
+
+
+def folder_of(cwd: Path, owner: str) -> Path:
+    main = _main_checkout(cwd)
+    base = Path(os.environ.get("HARNESS_TEAM_DIR") or f"{main}.tasks")
+    return base / owner
+
+
+def _marker(folder: Path) -> Path:
+    return Path(_git(folder, "rev-parse", "--absolute-git-dir").stdout.strip()) / "team.json"
+
+
+def _read_marker(folder: Path) -> dict | None:
+    try:
+        data = json.loads(_marker(folder).read_text())
+        return data if {"task", "owner", "base"} <= data.keys() else None
+    except (OSError, ValueError, RuntimeError):
+        return None
+
+
+def _clean(folder: Path) -> bool:
+    return not _git(folder, "status", "--porcelain").stdout.strip()
+
+
+def _lay_out(cwd: Path, owner: str, task_id: str, commit: str) -> Path:
+    """The session's folder at this commit, marked as holding this task."""
+    folder = folder_of(cwd, owner)
+    if folder.exists():
+        _git(folder, "checkout", "--quiet", "--detach", commit)
+    else:
+        folder.parent.mkdir(parents=True, exist_ok=True)
+        _git(cwd, "worktree", "prune")
+        _git(cwd, "worktree", "add", "--quiet", "--detach", str(folder), commit)
+    _marker(folder).write_text(json.dumps({"task": task_id, "owner": owner, "base": commit}))
+    return folder
+
+
+def _check_folder_free(cwd: Path, owner: str) -> None:
+    folder = folder_of(cwd, owner)
+    if folder.exists() and not _clean(folder):
+        raise Refused(f"{folder} holds changes that were never landed: keep or discard them yourself first")
+
+
+def _name(owner: str) -> str:
+    if not NAME.fullmatch(owner or ""):
+        raise Refused("give the session's name with --as: lower-case letters, digits and -, such as jessica-1")
+    return owner
+
+
+def _held_by(shared: team.Shared, owner: str) -> list[team.Task]:
+    return [t for t in shared.open_tasks() if t.owner == owner]
+
+
+# --- what an agent does
+
+
+def open_task(cwd: Path, owner: str, scope: list[str]) -> str:
+    owner, repo = _name(owner), Repo(_top(cwd))
+    held = _held_by(team_git.read(repo).shared, owner)
+    if held:
+        raise Refused(f"{owner} already holds {held[0].id}: land it, release it, or run resume. Two sessions need two names")
+    _check_folder_free(cwd, owner)
+    task = team_git.claim(repo, owner, frozenset(scope))
+    folder = _lay_out(cwd, owner, task.id, team_git.read(repo).line_commit)
+    return f"{task.id} is yours. You may change: {' '.join(sorted(task.scope))}\nWork in: {folder}"
+
+
+def resume(cwd: Path, owner: str) -> str:
+    owner, repo = _name(owner), Repo(_top(cwd))
+    seen = team_git.read(repo)
+    held = _held_by(seen.shared, owner)
+    if not held:
+        raise Refused(f"{owner} holds no open task")
+    task, folder = held[0], folder_of(cwd, owner)
+    marker = _read_marker(folder) if folder.exists() else None
+    if marker and marker["task"] == task.id:
+        return f"{task.id} is still yours, with its folder as you left it. You may change: {' '.join(sorted(task.scope))}\nWork in: {folder}"
+    _check_folder_free(cwd, owner)
+    folder = _lay_out(cwd, owner, task.id, seen.line_commit)
+    return f"{task.id} is still yours; its work was lost. You may change: {' '.join(sorted(task.scope))}\nWork in a fresh folder: {folder}"
+
+
+def _task_folder(cwd: Path) -> tuple[Path, dict]:
+    folder = _top(cwd)
+    marker = _read_marker(folder)
+    if marker is None:
+        raise Refused("this is not a folder with a task: run it inside the folder that open or resume printed")
+    return folder, marker
+
+
+def _one_commit(folder: Path, marker: dict, head: str, message: str) -> str:
+    """Everything in the folder as one commit directly on `head`, replayed if the folder was laid out on an older one."""
+    owner = marker["owner"]
+    identity = ["-c", f"user.name={owner}", "-c", f"user.email={owner}@team.invalid"]
+    _git(folder, "add", "-A")
+    tree = _git(folder, "write-tree").stdout.strip()
+    if marker["base"] != head:
+        mine = _git(folder, *identity, "commit-tree", tree, "-p", marker["base"], "-m", message).stdout.strip()
+        merged = _git(folder, "merge-tree", "--write-tree", "--name-only", f"--merge-base={marker['base']}", head, mine, ok=(0, 1))
+        lines = merged.stdout.splitlines()
+        if merged.returncode == 1:
+            files = lines[1 : lines.index("")] if "" in lines else lines[1:]  # the names come first, then a blank line, then prose
+            raise Refused(
+                f"the line changed the same lines as this task in: {' '.join(sorted(set(files))[:10])}. "
+                "That can only come from a commit that went round the rules; a person must look"
+            )
+        tree = lines[0]
+    commit = _git(folder, *identity, "commit-tree", tree, "-p", head, "-m", message).stdout.strip()
+    _git(folder, "reset", "--quiet", "--hard", commit)
+    marker["base"] = head
+    _marker(folder).write_text(json.dumps(marker))
+    return commit
+
+
+def land(cwd: Path, message: str, proof: Callable[[Path, list[str]], bool] = run_proof) -> str:
+    folder, marker = _task_folder(cwd)
+    if not message.strip():
+        raise Refused('say what the change does: -m "..."')
+    repo = Repo(folder)
+    for _ in range(TRIES):
+        seen = team_git.read(repo)
+        commit = _one_commit(folder, marker, seen.line_commit, message.strip())
+        changed = _git(folder, "diff", "--name-only", seen.line_commit, commit).stdout.split("\n")
+        changed = [path for path in changed if path]
+
+        def proved(what: str) -> bool:
+            if not proof(folder, changed):
+                return False
+            if _git(folder, "rev-parse", "HEAD").stdout.strip() != what or not _clean(folder):
+                raise Refused("the folder changed while the proof ran: what was proved is not what is there now. Run land again")
+            return True
+
+        try:
+            team_git.land(repo, marker["task"], marker["owner"], commit, proved)
+        except Stale:
+            continue
+        _marker(folder).unlink(missing_ok=True)
+        return f"{marker['task']} landed as position {seen.shared.head + 1} ({commit[:10]}): {len(changed)} file(s)"
+    raise Refused(f"others landed first {TRIES} times while this was being proved: run land again")
+
+
+def release(cwd: Path, owner: str = "") -> str:
+    if owner:
+        owner, repo = _name(owner), Repo(_top(cwd))
+        held = _held_by(team_git.read(repo).shared, owner)
+        if not held:
+            raise Refused(f"{owner} holds no open task")
+        task_id, folder = held[0].id, folder_of(cwd, owner)
+    else:
+        folder, marker = _task_folder(cwd)
+        repo, owner, task_id = Repo(folder), marker["owner"], marker["task"]
+    team_git.release(repo, task_id, owner)
+    if folder.exists():
+        _marker(folder).unlink(missing_ok=True)
+    return f"{task_id} released. Whatever was written in {folder} is still there and belongs to no task"
+
+
+def status(cwd: Path) -> str:
+    seen = team_git.read(Repo(_top(cwd)))
+    rows = [f"version {seen.shared.version}, {seen.shared.head} position(s) landed, head {seen.line_commit[:10]}"]
+    tasks = seen.shared.open_tasks()
+    rows.append("open tasks:" if tasks else "no open task")
+    rows += [f"  {t.id}  {t.owner}  {' '.join(sorted(t.scope))}" for t in tasks]
+    if seen.outside:
+        rows.append(f"{len(seen.outside)} commit(s) reached the line outside the rules and were recorded by a person")
+    return "\n".join(rows)
+
+
+# --- the command
+
+
+def main(argv: list[str], cwd: Path | None = None, proof: Callable[[Path, list[str]], bool] = run_proof) -> int:
+    cwd = Path(cwd or Path.cwd())
+
+    def option(name: str) -> str:
+        return argv[argv.index(name) + 1] if name in argv and argv.index(name) + 1 < len(argv) else ""
+
+    def several(name: str) -> list[str]:
+        if name not in argv:
+            return []
+        rest = argv[argv.index(name) + 1 :]
+        return rest[: next((n for n, word in enumerate(rest) if word.startswith("-")), len(rest))]
+
+    what = argv[0] if argv else "status"
+    try:
+        if what in PERSON_ONLY:
+            if not (sys.stdin.isatty() and sys.stdout.isatty()):
+                # Starting the ledger, freeing someone's task and accepting an unproved commit are a person's decisions.
+                print(f"Refused: {what} is done by a person in their own terminal.")
+                return 1
+            repo = Repo(_top(cwd))
+            if what == "init":
+                team_git.init(repo, option("--by"))
+                print("The ledger is started. From now on changes land with: python -m ops.team open, then land.")
+            elif what == "take-over":
+                team_git.take_over(repo, argv[1] if len(argv) > 1 else "", option("--by"))
+                print(f"{argv[1]} is released. Its paths can be claimed again.")
+            else:
+                team_git.resync(repo, option("--by"))
+                print("Recorded as a position nobody proved. Run the proof on the head now.")
+        elif what == "status":
+            print(status(cwd))
+        elif what == "open":
+            print(open_task(cwd, option("--as") or os.environ.get("HARNESS_TEAM_NAME", ""), several("--scope")))
+        elif what == "resume":
+            print(resume(cwd, option("--as") or os.environ.get("HARNESS_TEAM_NAME", "")))
+        elif what == "land":
+            print(land(cwd, option("-m"), proof))
+        elif what == "release":
+            print(release(cwd, option("--as")))
+        else:
+            print(__doc__.split("\n\n")[1])
+            return 1
+    except Refused as refusal:
+        print(f"Refused: {refusal}")
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1:]))

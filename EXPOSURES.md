@@ -4,7 +4,7 @@ What each thing we built has shown, what that does not show, how it could be att
 
 Attacks are written as mechanisms, never as text that could be copied and sent. This file holds no payloads.
 
-Last updated: 2026-12-07, after task 4.8b.
+Last updated: 2026-12-07, after task 4.8c.
 
 ## Across everything
 
@@ -269,13 +269,15 @@ Nothing was built or measured; a decision was taken: no rented VM, four laptops,
 
 ## The team rules: several agents on one repo
 
-`ops/team.py` (the rules), `ops/team_git.py` (the rules carried by Git), `suite/team_model.py` (every order of events), `suite/team_count.py`, `proof/test_team.py`, `proof/test_team_git.py`. Tasks 4.8a and 4.8b. Design: `DESIGN.md`, "Working together".
+`ops/team.py` (the rules), `ops/team_git.py` (the rules carried by Git), `ops/team_cli.py` (the command, `python -m ops.team`), `suite/team_model.py` (every order of events), `suite/team_count.py`, `proof/test_team.py`, `proof/test_team_git.py`, `proof/test_team_cli.py`. Tasks 4.8a to 4.8c. Design: `DESIGN.md`, "Working together".
 
 - **Result:**
   - *The rules (4.8a):* nine invariants hold in every order of events at six sizes, the largest 1,559,763 states, and under all 8 verdicts a proof could give. Nothing gets stuck and a lone agent can always land (41,883 states). Leaving out any one of four rules gives a counterexample of 2 to 10 steps; leaving out a fifth gives none (F34). 23 proof tests.
   - *In Git (4.8b):* each change is one atomic push of `main` and the ledger branch with no force. In throwaway repositories, colliding claims, a landing under a task taken over, and two landings on one head are each refused as the rules require; four racing clones give one winner; a stray push to `main`, a rewritten `main` and a damaged ledger each stop everything. 18 proof tests. One run against scratch branches of the real GitHub repo gave the same refusals (F35).
+  - *The command (4.8c):* `open`, `land`, `release`, `resume` and `status` work in throwaway repositories with the proof replaced by a function: one commit of the whole folder, proved in the folder, replayed when the line moved, started again when someone lands during the proof, refused when the folder changed during the proof. 22 proof tests. The real proof passes in a fresh worktree of the real repo. Landings that do not touch the team files run the proof without its slow tests: 3 seconds instead of 29 (F36).
 - **Does not show:**
-  - That the system is usable: there is no command, no folder per task, no proof run, no hook (4.8c, 4.8d). No ledger exists on the real repo; nobody has run `init`.
+  - A real landing: no ledger exists on the real repo, nobody has run `init`, and `land` has never run the real proof and pushed to the real `main` in one go. Nothing tells an agent to use the command yet (4.8d).
+  - Other laptops: replaying needs Git 2.38 or later, and the teammates' versions are unknown.
   - Anything past the model's bounds (at most 3 agents, 3 paths, 3 tasks, flat paths).
   - GitHub beyond one run: not under load, not during an outage, not from the event's network.
   - That agents will use it. An agent that commits and pushes to `main` directly goes round every rule, and is found afterwards, not stopped.
@@ -287,7 +289,11 @@ Nothing was built or measured; a decision was taken: no rented VM, four laptops,
   - Blocking us with claims: one wide claim (`ops/`, `defence/`) stops every other task in those folders until a person takes it over. Planted text that gets one agent to claim widely is enough.
   - Starving a task: landing small changes continually makes another agent replay and prove for ever (L1 and L2 say progress is possible, not guaranteed).
   - A change that stays in scope and passes the proof and is still harmful: scope and proof judge where and whether tests pass, never what the change does. A test deleted inside the scope passes.
-  - A `proved` function that says yes without running anything: the layer trusts whatever it is given until 4.8c supplies the real one, and even then the proof runs on the sender's own laptop.
+  - The proof runs on the sender's own laptop, from the sender's own folder, with the sender's own copy of this code. A task whose scope includes `ops/team_cli.py`, `ops/team.py`, `proof/` or `pyproject.toml` can change what its own landing checks: the rules, the proof command, or the tests. The rule that such a change brings the whole proof back is itself in one of those files.
+  - The fast proof: a landing that does not touch the team files skips 47 tests. A change elsewhere that a team file comes to depend on later would not rerun them; the proof test covers imports made by the marked tests, not every way one file can affect another (a setting read from the environment, a file read at run time).
+  - Files Git ignores are in the folder during the proof and not in the commit. A proof that passes only because of an ignored file (a cache, a local setting) lands a tree that fails elsewhere.
+  - `land` takes everything in the folder, including a file the agent did not mean to add. Inside the scope nothing stops it; outside the scope the landing is refused whole until the stray file is removed.
+  - A session's name is whatever it says. `--as` with another session's name resumes that session's task and, in that session's folder, lands or releases it.
   - Against the take-over: a person frees a task whose agent is in fact alive; its work is refused at landing and lost unless it claims again.
   - Availability of GitHub: every claim and landing needs it. If it is unreachable or the account is locked, nothing lands; each laptop still has a full clone and plain Git.
-- **Still exposed:** everything above. No enforcement on GitHub's side, no identity behind an owner name, no check that the ledger's own history followed the rules, no approval for a folder another role owns (needs the roles, 6.1), the proof run trusted to each laptop, and one shared repo whose loss stops all landings.
+- **Still exposed:** everything above. No enforcement on GitHub's side, no identity behind a session name, no check that the ledger's own history followed the rules, no approval for a folder another role owns or for a change to the team files themselves (needs the roles, 6.1), the proof run trusted to each laptop, and one shared repo whose loss stops all landings. The switch itself is still to come: until a person runs `init` and `CLAUDE.md` step 5 changes (4.8d), none of this is in use.

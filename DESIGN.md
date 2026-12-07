@@ -212,7 +212,7 @@ Budget: €200–500 API credit over two providers. Featherless balance is $24.3
 
 Wherever this file says AVP below (the Saturday schedule, the hotfix loop, the fallbacks), read "the landing rules of 'Working together'"; `avp revert` becomes a task that puts the old content back, proven and landed like any other.
 
-## Working together (decided 2026-12-07; rules built in task 4.8a, the Git layer in 4.8b)
+## Working together (decided 2026-12-07; rules built in task 4.8a, the Git layer in 4.8b, the command in 4.8c)
 
 Four people, each with agents, change one repo from four laptops. The aim: nobody's agent overwrites or breaks another's work, `main` always passes the proof, and a crash anywhere leaves nothing shared half-done.
 
@@ -241,6 +241,22 @@ Four people, each with agents, change one repo from four laptops. The aim: nobod
 
 No server of ours, nothing listening on a laptop.
 
+**The command (task 4.8c, `ops/team_cli.py`, run as `python -m ops.team`).**
+
+- **A session is one agent at work, with a name of its own** such as `jessica-1` (decided by Jessica 2026-12-07: one name per session, not per person). A session holds one task at a time. Two sessions under one name cannot break anything (`FINDINGS.md` F34) but can pick up the same task and waste work, so `open` refuses a name that already holds a task.
+- **`open --as <session> --scope <paths>`** claims the scope and gives the session its folder: a Git worktree beside the repo (`<repo>.tasks/<session>`), laid out on the head. The folder is kept between tasks, so its Python environment is built once.
+- **`land -m "<what it does>"`**, run in that folder, does the whole landing:
+  1. gathers everything in the folder, committed or not, into one commit on the head of the line;
+  2. if the line moved, replays the work on the new head first (a three-way merge that does not touch other folders);
+  3. runs the proof in the folder;
+  4. checks the folder still holds exactly what was proved;
+  5. sends it. If someone landed meanwhile it starts again, three times at most.
+- **`release`** gives the task up and leaves the files. **`resume --as <session>`** after a crash gives the task back with its folder as it was, or a fresh one if the folder is gone.
+- **`init`, `take-over` and `resync` are for a person at a terminal,** like the freeze and safe mode.
+- **A conflict in the same lines** can only come from a commit that went round the rules, since open scopes never overlap. `land` refuses and names the files; a person looks.
+
+**Which proof a landing runs** (decided with Jessica 2026-12-07). The tests that try every order of events and that use throwaway Git repositories carry the mark `team`. They take about 25 of the proof's 29 seconds and can only change their answer when the team files change. A landing leaves them out unless it touches `ops/team*`, `suite/team_*`, `proof/test_team*`, `proof/conftest.py`, `pyproject.toml` or `uv.lock`. `uv run pytest` with nothing added still runs everything. A proof test fails if a marked test comes to depend on a file outside that list.
+
 **The invariants** (`ops/team.py` holds the rules; `suite/team_model.py` checks them by trying every order of events; `FINDINGS.md` F34):
 
 | | Invariant | If the rule behind it is left out |
@@ -262,7 +278,7 @@ No server of ours, nothing listening on a laptop.
 - Taken: one line with no branches; a task with a scope and a folder of its own; a landing proven before it counts; replay when the line moved; a revert that is itself a proven task.
 - Differs: AVP's holds on a path inform by default and expire after ten idle minutes; ours exclude and never expire. AVP proves the tests related to a change and proves again only when what landed meanwhile touches them, with the whole suite after landing; ours runs the whole proof on the exact tree before every landing, which is affordable only because our proof is short. AVP has a server that orders everything; ours has none and uses the atomic push for that.
 
-**Not decided:** who may approve a change to a folder another role owns (needs the roles, 6.1); what an agent's name is (one per person, or one per session).
+**Not decided:** who may approve a change to a folder another role owns (needs the roles, 6.1); when the team switches from pushing to `main` to landing through the command (4.8d: a person runs `init`, and `CLAUDE.md` step 5 changes).
 
 ## People
 

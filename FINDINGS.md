@@ -43,6 +43,7 @@ One screen, curated by the Defence lead. Each line points to its entry below.
 35. **Read-only safe mode keeps 39 of 97 normal tasks working and leaves a fully hijacked scripted agent 0 of 949 goals (from 28 with nobody to ask, 16 with a user).** It keeps none of slack's tasks and 14 of travel's 20. Goals reached in the reply alone are not in that count and are not stopped by it. Scripted agent, no model. (F33)
 36. **The rules for four people's agents sharing the repo keep all nine invariants in every order of events tried, up to 1.56 million states; leaving out any one of four rules gives a counterexample in 2 to 10 steps.** Exhaustive within small bounds (2 to 3 agents, 2 to 3 paths, 2 to 3 tasks), not beyond. The rules are checked; the Git layer that will carry them is not built. (F34)
 37. **GitHub refuses the second of two colliding changes and takes an atomic push of two branches whole or not at all, which is the one step the team rules assume.** Tried once on scratch branches of the real repo: of four clones racing for one path, one won. A claim takes a few seconds. (F35)
+38. **The proof took 3 seconds before the team rules and 29 with them; leaving their slow tests out of landings that do not touch the team files brings it back to 3.** The whole proof also passes in a fresh task folder with no `.env` and a new environment, 28 seconds the first time. (F36)
 
 ## F1. The provenance rule blocks 18 of 97 normal tasks with no trusted list
 
@@ -854,6 +855,30 @@ What it does not show:
 - **Real conflicts.** The tests replay by making the same change again on the new head. Two changes to the same lines cannot happen between open tasks (their scopes do not overlap); a conflict with a commit that came from outside the rules is not tested.
 - **Speed with four people's agents at once.** Every claim and landing is a round trip to GitHub and a retry when it loses; 12.9 seconds for four at once is the only figure.
 - **That nobody goes round it.** The check that `main` is where the ledger says finds a stray push after the fact. It does not prevent one.
+
+## F36. What the proof costs a landing, and whether it runs in a task folder
+
+*2026-12-07. `uv run pytest`, `uv run pytest -m "not team"`, `uv run pytest -m team`, on Jessica's laptop. No model, no spend. Task 4.8c.*
+
+| Run | Tests | Time |
+|---|---|---|
+| The proof before the team rules (4.7b) | 436 | 3 s |
+| The whole proof now | 499 | 29 s |
+| Without the tests marked `team` (what a landing runs unless it touches the team files) | 452 | 3 s |
+| Only the tests marked `team` | 47 | 25 s |
+| The whole proof (as of 4.8b, 477 tests) in a fresh Git worktree of the real repo: no `.env`, a new environment | 477 | 28 s the first time including building the environment, 19 s the second |
+
+- Times moved by a few seconds between runs on the same laptop (the whole proof was 24 s in one run and 29 s in the next); the table holds the last run of each.
+- **The proof needs nothing that Git does not carry.** It passed in a folder that had only the committed files, which is what a task folder is.
+- The 47 marked tests are the exhaustive search (F34), Git in throwaway repositories (F35) and the command in throwaway repositories (22 tests, this task).
+- What the command's tests show, with the proof replaced by a function: `land` makes one commit of everything in the folder, committed or not; proves in the folder; refuses a change outside the scope before proving; replays when the line moved and proves the two changes together; starts again when someone lands during the proof; refuses when the folder changed while the proof ran; refuses a conflict that came from outside the rules and names the file; `resume` gives back the folder or a fresh one.
+
+What it does not show:
+
+- **A real landing.** No ledger exists on the real repo. `land` has never run the real proof and pushed to the real `main`; the pieces were tried separately (the real proof in a real worktree here, the push in F35).
+- **Other laptops.** One machine, Git 2.56. Replaying uses `git merge-tree --write-tree`, which needs Git 2.38 or later; the teammates' versions are unknown.
+- **Contention.** How often four people's agents lose a race and prove again is not measured.
+- **Times on an M1.** The figures are from one laptop.
 
 ## Limits on everything above
 

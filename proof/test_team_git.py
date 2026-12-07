@@ -17,6 +17,9 @@ from ops.team import Refused
 from ops.team_git import Outside, Repo, Stale
 
 
+pytestmark = pytest.mark.team
+
+
 def git(path, *args, stdin=None):
     out = subprocess.run(["git", "-C", str(path), *args], input=stdin, capture_output=True, text=True)
     assert out.returncode == 0, out.stderr
