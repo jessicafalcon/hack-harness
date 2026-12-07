@@ -44,6 +44,7 @@ One screen, curated by the Defence lead. Each line points to its entry below.
 36. **The rules for four people's agents sharing the repo keep all nine invariants in every order of events tried, up to 1.56 million states; leaving out any one of four rules gives a counterexample in 2 to 10 steps.** Exhaustive within small bounds (2 to 3 agents, 2 to 3 paths, 2 to 3 tasks), not beyond. The rules are checked; the Git layer that will carry them is not built. (F34)
 37. **GitHub refuses the second of two colliding changes and takes an atomic push of two branches whole or not at all, which is the one step the team rules assume.** Tried once on scratch branches of the real repo: of four clones racing for one path, one won. A claim takes a few seconds. (F35)
 38. **The proof took 3 seconds before the team rules and 29 with them; leaving their slow tests out of landings that do not touch the team files brings it back to 3.** The whole proof also passes in a fresh task folder with no `.env` and a new environment, 28 seconds the first time. (F36)
+39. **The first real use of the team command found two defects that no test had: the macOS keychain asked the person for a password on every call, and a failed login crashed the command.** Both are fixed, and the fix was the first change landed through the command itself. One laptop, one person. (F37)
 
 ## F1. The provenance rule blocks 18 of 97 normal tasks with no trusted list
 
@@ -879,6 +880,32 @@ What it does not show:
 - **Other laptops.** One machine, Git 2.56. Replaying uses `git merge-tree --write-tree`, which needs Git 2.38 or later; the teammates' versions are unknown.
 - **Contention.** How often four people's agents lose a race and prove again is not measured.
 - **Times on an M1.** The figures are from one laptop.
+
+## F37. The team command on the real repo: first use
+
+*2026-12-07. Jessica ran `uv run python -m ops.team init --by jessica` in her terminal; the session then ran `open`, `release`, `open` and `land` as `jessica-1`. No model, no spend. Task 4.8d.*
+
+What happened, in order:
+
+1. `init` created the branch `team` on GitHub with an empty ledger. `status` showed version 0 and no open task.
+2. `open` claimed five record files as `t1` and made the folder `hack-harness.tasks/jessica-1`.
+3. The next call (`status`) **crashed with a traceback**: Git could not get a login. At the same time **Jessica was being asked for her password again and again.** Cause: each call of the command to GitHub went through the macOS keychain helper, which asks the person when a script uses it and fails when nobody answers. The throwaway repositories of the proof need no login, and the one run against GitHub in F35 had set the GitHub CLI login by hand, so neither met this.
+4. The fix needed files outside the scope of `t1`. `t1` was released and `t3` opened with the team files added (the release itself is version 2, which is why the next id is `t3`).
+5. Fixed in the task folder: calls to the remote ask the GitHub CLI for the login first; a failure of Git or the remote is one plain line. One proof test each.
+6. `land` in the folder: the commit that carries this entry is that landing, the first position on the ledger.
+
+What it shows:
+
+- **The whole path works on the real repo for one session:** claim, folder, change, proof in the folder, landing, with `main` and the ledger moving together.
+- **Changing scope mid-task costs a release and a new claim.** It worked, and it is the designed way; an agent has to know to do it.
+- **A defect in the command can be fixed through the command,** as long as the command still works well enough to land.
+
+What it does not show:
+
+- **Two sessions at once on the real repo,** or a second laptop. Everything here was one session.
+- **A laptop without the GitHub CLI,** or one where `gh` is not logged in: there the usual helper is used, and on macOS that is the keychain again.
+- **How the keychain behaves for the teammates.** It may have been set to "always allow" on their machines, or not.
+- **That agents follow step 5.** The instruction is new and no other session has read it yet.
 
 ## Limits on everything above
 

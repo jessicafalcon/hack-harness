@@ -313,3 +313,32 @@ def test_the_rules_asked_are_the_checked_ones():
     for rule in ("team.claim(", "team.land(", "team.release(", "team.take_over("):
         assert source.count(rule) == 1, rule
     assert team.claim.__module__ == "ops.team"
+
+
+# --- the login for calls to the remote
+
+
+def test_calls_to_the_remote_ask_the_github_cli_for_the_login_before_the_keychain(monkeypatch, tmp_path):
+    """Found on the first real use: the macOS keychain asked the person for a password on every call."""
+    calls = []
+
+    def fake_run(command, **kwargs):
+        calls.append(command)
+        usual = "osxkeychain\n" if command[:3] == ["git", "config", "--get-all"] else ""
+        return subprocess.CompletedProcess(command, 0, stdout=usual, stderr="")
+
+    monkeypatch.setattr(team_git.subprocess, "run", fake_run)
+    monkeypatch.setattr(team_git.shutil, "which", lambda name: "/somewhere/gh")
+    repo = Repo(tmp_path)
+    for verb in ("ls-remote", "fetch", "push"):
+        calls.clear()
+        team_git._git(repo, verb, "origin")
+        helpers = [word for word in calls[-1] if word.startswith("credential.helper=")]
+        assert helpers == ["credential.helper=", "credential.helper=!gh auth git-credential", "credential.helper=osxkeychain"], verb
+    calls.clear()
+    team_git._git(repo, "rev-parse", "HEAD")
+    assert not any("credential" in word for word in calls[-1])  # only calls that reach the remote
+    monkeypatch.setattr(team_git.shutil, "which", lambda name: None)
+    calls.clear()
+    team_git._git(repo, "push", "origin")
+    assert not any("credential" in word for word in calls[-1])  # without the CLI, Git's own settings stand

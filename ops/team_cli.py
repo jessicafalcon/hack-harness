@@ -296,6 +296,11 @@ def main(argv: list[str], cwd: Path | None = None, proof: Callable[[Path, list[s
     except Refused as refusal:
         print(f"Refused: {refusal}")
         return 1
+    except (RuntimeError, subprocess.TimeoutExpired) as error:
+        # Git or the remote failed part-way. What is shared changes only by one whole push, so it is in order;
+        # this session may hold a task without a folder, which resume puts right.
+        print(f"Stopped: {str(error)[:300]}\nNothing shared is half-done. Run status to see where things are; resume gives a claimed task its folder.")
+        return 2
     return 0
 
 

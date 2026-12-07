@@ -4,7 +4,7 @@ What each thing we built has shown, what that does not show, how it could be att
 
 Attacks are written as mechanisms, never as text that could be copied and sent. This file holds no payloads.
 
-Last updated: 2026-12-07, after task 4.8c.
+Last updated: 2026-12-07, after task 4.8d.
 
 ## Across everything
 
@@ -269,14 +269,16 @@ Nothing was built or measured; a decision was taken: no rented VM, four laptops,
 
 ## The team rules: several agents on one repo
 
-`ops/team.py` (the rules), `ops/team_git.py` (the rules carried by Git), `ops/team_cli.py` (the command, `python -m ops.team`), `suite/team_model.py` (every order of events), `suite/team_count.py`, `proof/test_team.py`, `proof/test_team_git.py`, `proof/test_team_cli.py`. Tasks 4.8a to 4.8c. Design: `DESIGN.md`, "Working together".
+`ops/team.py` (the rules), `ops/team_git.py` (the rules carried by Git), `ops/team_cli.py` (the command, `python -m ops.team`), `suite/team_model.py` (every order of events), `suite/team_count.py`, `proof/test_team.py`, `proof/test_team_git.py`, `proof/test_team_cli.py`. Tasks 4.8a to 4.8d. Design: `DESIGN.md`, "Working together".
 
 - **Result:**
   - *The rules (4.8a):* nine invariants hold in every order of events at six sizes, the largest 1,559,763 states, and under all 8 verdicts a proof could give. Nothing gets stuck and a lone agent can always land (41,883 states). Leaving out any one of four rules gives a counterexample of 2 to 10 steps; leaving out a fifth gives none (F34). 23 proof tests.
   - *In Git (4.8b):* each change is one atomic push of `main` and the ledger branch with no force. In throwaway repositories, colliding claims, a landing under a task taken over, and two landings on one head are each refused as the rules require; four racing clones give one winner; a stray push to `main`, a rewritten `main` and a damaged ledger each stop everything. 18 proof tests. One run against scratch branches of the real GitHub repo gave the same refusals (F35).
+  - *In use (4.8d):* the ledger was started on the real repo and the first change landed through the command. The first real use found two defects no test had (the keychain asking for a password on every call; a crash on a failed login); both are fixed with a test each (F37).
   - *The command (4.8c):* `open`, `land`, `release`, `resume` and `status` work in throwaway repositories with the proof replaced by a function: one commit of the whole folder, proved in the folder, replayed when the line moved, started again when someone lands during the proof, refused when the folder changed during the proof. 22 proof tests. The real proof passes in a fresh worktree of the real repo. Landings that do not touch the team files run the proof without its slow tests: 3 seconds instead of 29 (F36).
 - **Does not show:**
-  - A real landing: no ledger exists on the real repo, nobody has run `init`, and `land` has never run the real proof and pushed to the real `main` in one go. Nothing tells an agent to use the command yet (4.8d).
+  - More than one session on the real repo: the ledger is live and one session has landed through the command (F37); two at once, and a second laptop, have not been tried.
+  - That agents follow the new step 5 of `CLAUDE.md`. No other session has read it yet.
   - Other laptops: replaying needs Git 2.38 or later, and the teammates' versions are unknown.
   - Anything past the model's bounds (at most 3 agents, 3 paths, 3 tasks, flat paths).
   - GitHub beyond one run: not under load, not during an outage, not from the event's network.
@@ -295,5 +297,6 @@ Nothing was built or measured; a decision was taken: no rented VM, four laptops,
   - `land` takes everything in the folder, including a file the agent did not mean to add. Inside the scope nothing stops it; outside the scope the landing is refused whole until the stray file is removed.
   - A session's name is whatever it says. `--as` with another session's name resumes that session's task and, in that session's folder, lands or releases it.
   - Against the take-over: a person frees a task whose agent is in fact alive; its work is refused at landing and lost unless it claims again.
+  - The login: the command now hands every call to the remote to the GitHub CLI's stored login. Whoever can run a command as the person can land as them, with no prompt; the keychain's prompt, annoying as it was, was the only moment a person was asked. A `gh` earlier on the PATH than the real one would be handed the request for the login.
   - Availability of GitHub: every claim and landing needs it. If it is unreachable or the account is locked, nothing lands; each laptop still has a full clone and plain Git.
-- **Still exposed:** everything above. No enforcement on GitHub's side, no identity behind a session name, no check that the ledger's own history followed the rules, no approval for a folder another role owns or for a change to the team files themselves (needs the roles, 6.1), the proof run trusted to each laptop, and one shared repo whose loss stops all landings. The switch itself is still to come: until a person runs `init` and `CLAUDE.md` step 5 changes (4.8d), none of this is in use.
+- **Still exposed:** everything above. No enforcement on GitHub's side, no identity behind a session name, no check that the ledger's own history followed the rules, no approval for a folder another role owns or for a change to the team files themselves (needs the roles, 6.1), the proof run trusted to each laptop, and one shared repo whose loss stops all landings. Since the switch, a direct push to `main` by any session that has not read the new step 5 halts the team until a person runs `resync`; nothing but the instruction prevents it.

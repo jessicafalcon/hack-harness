@@ -278,7 +278,12 @@ No server of ours, nothing listening on a laptop.
 - Taken: one line with no branches; a task with a scope and a folder of its own; a landing proven before it counts; replay when the line moved; a revert that is itself a proven task.
 - Differs: AVP's holds on a path inform by default and expire after ten idle minutes; ours exclude and never expire. AVP proves the tests related to a change and proves again only when what landed meanwhile touches them, with the whole suite after landing; ours runs the whole proof on the exact tree before every landing, which is affordable only because our proof is short. AVP has a server that orders everything; ours has none and uses the atomic push for that.
 
-**Not decided:** who may approve a change to a folder another role owns (needs the roles, 6.1); when the team switches from pushing to `main` to landing through the command (4.8d: a person runs `init`, and `CLAUDE.md` step 5 changes).
+**In use since 2026-12-07 (task 4.8d).** Jessica started the ledger with `init`; `CLAUDE.md` step 5 is now "land with the team command". Two things were changed after the first real use:
+
+- **Calls to GitHub ask the GitHub CLI for the login first,** and the usual helper only after it. On macOS the usual helper is the keychain, which asked Jessica for her password on each of the command's calls and failed when she did not answer. The setting is passed for the one command; the Git configuration is not changed.
+- **A failure of Git or of the remote ends the command with one plain line** and exit code 2, not a crash. What is shared changes only by one whole push, so it is never half-done; the session may hold a task without a folder, which `resume` puts right.
+
+**Not decided:** who may approve a change to a folder another role owns, or to the team files themselves (needs the roles, 6.1).
 
 ## People
 

@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
@@ -82,9 +83,28 @@ class Outside(Refused):
 # --- git
 
 
+NETWORK = ("ls-remote", "fetch", "push")
+
+
+def _login() -> list[str]:
+    """Where a call to the remote gets its login. The GitHub CLI's stored login is asked first, when the
+    CLI is there, and the usual helper only after it: on macOS the usual helper is the keychain, which
+    asks the person for a password on every call a script makes, or fails when nobody answers.
+    Passed for the one command; the Git configuration is not changed."""
+    if not shutil.which("gh"):
+        return []
+    usual = subprocess.run(["git", "config", "--get-all", "credential.helper"], capture_output=True, text=True).stdout.split("\n")
+    out = ["-c", "credential.helper=", "-c", "credential.helper=!gh auth git-credential"]
+    for helper in usual:
+        if helper.strip() and "gh auth" not in helper:
+            out += ["-c", f"credential.helper={helper.strip()}"]
+    return out
+
+
 def _git(repo: Repo, *args: str, stdin: str | None = None, check: bool = True) -> subprocess.CompletedProcess:
     env = {**os.environ, "GIT_TERMINAL_PROMPT": "0"}
-    out = subprocess.run(["git", "-C", str(repo.path), *args], input=stdin, capture_output=True, text=True, env=env, timeout=120)
+    login = _login() if args[0] in NETWORK else []
+    out = subprocess.run(["git", "-C", str(repo.path), *login, *args], input=stdin, capture_output=True, text=True, env=env, timeout=120)
     if check and out.returncode != 0:
         raise RuntimeError(f"git {args[0]} failed: {out.stderr.strip()[:300]}")
     return out

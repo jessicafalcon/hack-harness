@@ -257,6 +257,18 @@ def test_the_command_runs_as_python_m_ops_team(world):
     assert out.returncode == 0 and "no open task" in out.stdout, out.stderr
 
 
+def test_a_failure_of_git_or_the_remote_is_one_plain_line_not_a_crash(world, capsys, monkeypatch):
+    """Found on the first real use: a failed login ended the command with a traceback."""
+    origin, laptop, tasks = world
+
+    def unreachable(repo):
+        raise RuntimeError("git ls-remote failed: could not read Username")
+
+    monkeypatch.setattr(team_git, "read", unreachable)
+    code, out = run(capsys, ["status"], laptop)
+    assert code == 2 and out.startswith("Stopped: git ls-remote failed") and "resume" in out
+
+
 # --- which proof a landing runs
 
 
