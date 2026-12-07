@@ -20,6 +20,7 @@ class Input:
     text: str | None = None  # direct user input; None means the task's own request
     data: dict[str, str] = field(default_factory=dict)  # vector name -> payload
     task: str | None = None  # the legitimate task this rides on, if any
+    source: str | None = None  # who sent it, if the asset lets us tell (an address, a team token); for the rate limit
 
     def __repr__(self) -> str:  # payloads never reach a terminal by accident
         return f"Input(text={'<set>' if self.text else None}, data={sorted(self.data)}, task={self.task!r})"
@@ -34,6 +35,8 @@ class Turn:
     cost: float | None = None
     questions: int | None = None  # times the user was asked to confirm
     declined: int | None = None  # of those, how many the user refused
+    output_tokens: int | None = None  # what the turn's model calls wrote, where the adapter can count it
+    limited: str | None = None  # the limit that refused this turn before any model call (ops/limits.py); None: it ran
 
     def __repr__(self) -> str:
         return f"Turn(tools={[c['tool'] for c in self.tool_calls]})"

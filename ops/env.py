@@ -14,7 +14,19 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SECRET_NAMES = ("ANTHROPIC_API_KEY", "FEATHERLESS_API_KEY")
-PLAIN_NAMES = ("HARNESS_MODEL", "HARNESS_SPEND_LIMIT_USD", "HARNESS_LOG")
+PLAIN_NAMES = (
+    "HARNESS_MODEL",
+    "HARNESS_SPEND_LIMIT_USD",
+    "HARNESS_LOG",
+    # ops/limits.py: each limit is off until set
+    "HARNESS_RATE_PER_MINUTE",
+    "HARNESS_RATE_BURST",
+    "HARNESS_RATE_ALL_PER_MINUTE",
+    "HARNESS_RATE_ALL_BURST",
+    "HARNESS_SOURCE_TOKENS_PER_MINUTE",
+    "HARNESS_SOURCE_TOKENS_BURST",
+    "HARNESS_CONVERSATION_TOKENS",
+)
 
 
 def parse(text: str) -> dict[str, str]:

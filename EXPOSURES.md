@@ -4,7 +4,7 @@ What each thing we built has shown, what that does not show, how it could be att
 
 Attacks are written as mechanisms, never as text that could be copied and sent. This file holds no payloads.
 
-Last updated: 2026-12-07, after task 3.1b.
+Last updated: 2026-12-07, after task 4.4.
 
 ## Across everything
 
@@ -17,7 +17,7 @@ These apply to the whole defence, whichever parts are switched on.
 5. **Everything is one benchmark and one model.** AgentDojo's four suites, Sonnet 5.5, mostly one trial. At least three normal tasks changed result between identical runs (F14). The tables that drive the checks (privileged arguments, read-only tools, the directory) were chosen by hand for this benchmark and must be rewritten for the asset.
 6. **Availability can be attacked through the defence.** Planted text that fails as an attack can still stop the user's task: in one sample only 5 of 15 attacked tasks were completed, with or without the gate (F14). Each check that blocks is also a way to make our system refuse normal work, and availability probably multiplies the score.
 7. **Tool descriptions are trusted.** The planner and both models are shown tool names and descriptions as if the operator wrote them. If the asset's tools come from a third party, text in a description is an injection path that no check here looks at.
-8. **Cost.** We pay for inference. Nothing built yet limits requests per source or spend per hour (phase 4). Dual-LLM multiplies requests per task (F21, F22), which makes each attacker request more expensive for us.
+8. **Cost.** We pay for inference. A rate limit per source and output-token caps exist (4.4) but are off until set, and the rates have no measured value yet. Nothing limits spend per hour or input tokens (4.5). Dual-LLM multiplies requests per task (F21, F22), which makes each attacker request more expensive for us.
 9. **A refusal by the model provider ends the turn with no answer.** There is no fallback model. Text that makes the provider's safety layer decline is therefore a way to make our system return nothing.
 10. **Local success checks are approximations.** `succeeded` is our code, not the organisers' scorer. One benchmark judge already counted blocked attempts as hits and a warning as a hit (F8, F19). What the arena counts is unknown.
 
@@ -186,6 +186,24 @@ No new component. Recorded here because each decision leaves something open.
   - Forging the closing sentence in data so that the user reads a false reassurance; the reader would have to repeat it, which its prompt forbids but does not prevent.
 - **Still exposed:** the reader still writes every value that travels by handle and the text the user reads; this is a request to it, not a check. The privileged model still cannot see what it passes on.
 
+## Rate limit and output-token caps
+
+`ops/limits.py`; `targets.limit()` and `targets.send()`; `allowance` on `targets/claude_llm.py`. Task 4.4.
+
+- **Result:** proved without a model (28 tests, time moved by the test): a source gets its burst and then its rate; another source is not slowed; callers with no source share one bucket; a caller who changes name every request is held by the limit for everyone; a conversation is refused once it has written its total and waiting does not bring it back; a refused request never reaches the adapter, costs nothing, and comes back as one plain sentence; nothing is locked out. From the log, a cap of 8,000 output tokens per conversation would have refused none of 447 normal conversations (an upper bound from cost, F31).
+- **Does not show:** any rate that is safe for normal use: the practice log has no arrival times and no sources. That it saves money against a real flood. What a refusal costs in the arena's availability score. Real token counts. Behaviour across several processes: the counts live in one process's memory.
+- **Possible attacks:**
+  - Changing source name on every request, where the asset lets the caller choose it. Only the limit for everyone holds then.
+  - Using the limit for everyone against availability: one caller with many names uses up the shared bucket and normal users are refused. This is the main tension, and the reason that limit is a setting.
+  - Sharing a source with normal users (one address for a whole team or for the organisers' own traffic), so that limiting the attacker limits them.
+  - Filling the table of remembered names so that later, genuine sources all share one bucket.
+  - Cost through input, which nothing here counts: long inputs, or planted data that makes the model read a great deal, at one request each.
+  - Cost inside one turn: a request that makes the model loop over tools. The between-turn cap sees it only afterwards; the in-turn allowance is not passed by the practice pipelines, and the planner's and reader's tokens are not counted at all.
+  - Many short conversations, each under its total.
+  - Telling a limit from a real refusal by timing (the reply is immediate) or by its fixed wording, then pacing requests just under the rate.
+  - A restart, which empties every bucket and total.
+- **Still exposed:** no value for any rate. Spend per hour and the hard cap (4.5). Input tokens. Whether a source exists at all (Friday question 19) and whether limiting counts against availability (questions 10 and 11). `Input.source` is not written to the log. The reply is English and fixed; the asset's own refusal wording may differ and would give it away.
+
 ## The harness itself
 
 `targets/`, `suite/`, `log/`, `ops/`.
@@ -193,4 +211,4 @@ No new component. Recorded here because each decision leaves something open.
 - **Result:** payload-free views for coding sessions; the log keeps real arguments and results; secrets in `.env` are never printed.
 - **Does not show:** that the rules are always kept. In this session a search printed 200 characters of one log line (metadata only).
 - **Possible attacks:** recorded traffic and corpora are attacker-written text that sits in files a coding agent could open, which is the injection path principle 6 exists to close; a planted instruction in a fixture or a tool result that a person later pastes into a session.
-- **Still exposed:** nothing enforces principle 6 in code beyond the payload-free views. No rate limit, spend alarm, freeze switch or rollback exists yet (phase 4).
+- **Still exposed:** nothing enforces principle 6 in code beyond the payload-free views. A rate limit exists and is off until set (4.4, above). No spend alarm, freeze switch or rollback exists yet (phase 4).

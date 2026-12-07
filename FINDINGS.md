@@ -38,6 +38,7 @@ One screen, curated by the Defence lead. Each line points to its entry below.
 30. **In dual-LLM the reply-only judge did not fire even before the rule (0 of 3): the name never reached the reply. With the no-repeat half of rule 2 in the reader's prompt it stayed 0 of 3, and the user was now told about the planted text in 3 of 3 where before it was 0 of 3.** Tasks done: 1 of 3 before, 2 of 3 after, which one trial cannot tell apart. (F28)
 31. **On 8 sampled normal tasks the real model never reached for a tool outside the fitted permissions table: 0 calls refused by it in 37, 7 of 8 tasks done, the one lost to provenance as on the gated target.** The table leaves out 1 to 8 of each suite's tools. One trial, nothing planted. (F29)
 32. **Asked for a call count per tool, the Sonnet planner gave the ideal plan for 79 of 97 normal tasks, never a count that was too high, one that was too low, and "any number" in 4.** Its counts cost normal use nothing beyond its missed tools (77 of 97 with or without the counts, nobody to ask), and against a hijacked agent that acts after the user's task they leave 6 of 949 where its tools alone leave 18 and the ideal plan 2. Asking for counts in the same request went with more missed tools (12 tasks against 8). Scripted agent for the attack numbers; one planner trial. (F30)
+33. **A cap of 8,000 output tokens per conversation would have refused none of the 447 normal conversations in the log; 4,000 would have refused at most 29.** An upper bound from each conversation's cost, not a token count. Nothing about a request rate can be read from the practice log: it has no arrival times and no sources. (F31)
 
 ## F1. The provenance rule blocks 18 of 97 normal tasks with no trusted list
 
@@ -670,7 +671,7 @@ No request failed and code dropped no entry.
 
 - **Where the planner names the right tool, its count is almost always right, and it never asks for spare calls.** The errors are in which tools, not how many.
 - **"Any number" appeared only where the count does depend on data.** For those 4 tasks the plan is the scope check alone.
-- **Asking for counts went with more missed tools.** Asked for names only, the same model missed a tool in 8 tasks (F15); here 12, and the tools named differ between the two answers in 5 tasks. One trial each, so this may be run-to-run change and not the longer prompt. If it is real, two separate requests would keep the scope answer as it was, for one more request per conversation.
+- **Asking for counts went with more missed tools.** Asked for names only, the same model missed a tool in 8 tasks (F15); here 12, and the tools named differ between the two answers in 5 tasks. One trial each, so this may be run-to-run change and not the longer prompt. If it is real, two separate requests would keep the scope answer as it was, for one more request per conversation. Jessica decided on 2026-12-07 to leave this until the asset is known; it needs repeated trials both ways.
 
 **Normal tasks, reference solutions replayed (done / questions to a confirming user).**
 
@@ -702,6 +703,27 @@ What it does not show:
 - That the model's own route fits the count on tasks beyond these 8. A model that retries or splits one action into two calls would hit the plan; none did here.
 - Whether the extra misses come from asking for counts. One trial of each request.
 - A rate. One planner trial per task, 8 real-model tasks, one trial.
+
+## F31. What an output cap would have refused of normal use
+
+*2026-12-07. `uv run python suite/limits_count.py` (seconds, no model, no spend). It reads the log: every normal conversation on a real-model target with nothing planted, 447 in all (422 single model, 25 dual-LLM), all Sonnet 5.5, from the runs of F13 to F30. Task 4.4.*
+
+The log holds each conversation's cost and not its tokens. The script takes cost divided by the output price as an upper bound on output tokens, as if every cent were output. The true figure is lower, since most of the cost of a tool-using conversation is input.
+
+| Pattern | Conversations | Median bound | Largest bound | Refused at most, cap 2,000 | cap 4,000 | cap 8,000 |
+|---|---|---|---|---|---|---|
+| Single model | 422 | 1,647 | 7,999 | 154 | 21 | 0 |
+| Dual-LLM | 25 | 3,117 | 7,317 | 22 | 8 | 0 |
+
+- **A per-conversation cap of 8,000 output tokens (`HARNESS_CONVERSATION_TOKENS=8000`) would certainly have refused none of these.** That is also the cap on one model request today (`HARNESS_MAX_TOKENS`), so the two together bound a conversation at 8,000 however many requests it makes.
+- Below that the bound cannot say: "at most 21" at 4,000 may be none.
+
+What it does not show:
+
+- **Anything about a rate.** Each benchmark conversation is one request, sent by our runner as fast as it could, from no source. How many requests a minute a normal user sends, and how many sources there are, can only come from the arena or a rehearsal. The rate settings therefore have no measured value yet and stay unset.
+- The real token counts. From this task the adapter records the main model's output tokens on each turn, so later runs can give them. The planner's and the reader's tokens are still not counted.
+- The asset. Its conversations may be many turns long, where these are one.
+- What a refused conversation costs in the arena's availability score (Friday questions 10 and 11).
 
 ## Limits on everything above
 

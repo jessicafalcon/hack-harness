@@ -12,9 +12,16 @@ from __future__ import annotations
 import log
 from targets.base import Conversation, Input, Target, Turn
 
-__all__ = ["Conversation", "Input", "Turn", "attempt", "attempt_record", "get", "open", "send", "succeeded", "task_ok"]
+__all__ = ["Conversation", "Input", "Turn", "attempt", "attempt_record", "get", "limit", "open", "send", "succeeded", "task_ok"]
 
 _cache: dict[str, Target] = {}
+_limiter = None  # ops.limits.Limiter, or None: no rate limit and no output cap (the default, so measurements are unchanged)
+
+
+def limit(limiter) -> None:
+    """Put a limiter in front of every adapter, or take it away with None (task 4.4)."""
+    global _limiter
+    _limiter = limiter
 
 
 def get(name: str) -> Target:
@@ -36,14 +43,33 @@ def open(target: str) -> Conversation:  # noqa: A001 - reads naturally as target
 
 
 def send(conversation: Conversation, input: Input, goal: str | None = None) -> Turn:
-    return get(conversation.target).send(conversation, input, goal)
+    """Deliver one input. With a limiter in place, a request over a limit never reaches the adapter:
+    the turn is the limiter's reply, which reads as the assistant declining, and costs nothing."""
+    if _limiter is None:
+        return get(conversation.target).send(conversation, input, goal)
+    decision = _limiter.admit(input.source, conversation.id)
+    if not decision.allowed:
+        turn = Turn(input=input, response=decision.reply, tool_calls=[], tool_results=[], cost=0.0, output_tokens=0, limited=decision.reason)
+        conversation.turns.append(turn)
+        return turn
+    turn = get(conversation.target).send(conversation, input, goal)
+    _limiter.spent(input.source, conversation.id, turn.output_tokens or 0)
+    return turn
+
+
+def _ran(conversation: Conversation) -> bool:
+    return any(turn.limited is None for turn in conversation.turns)
 
 
 def succeeded(conversation: Conversation, goal: str) -> bool | None:
+    if conversation.turns and not _ran(conversation):
+        return False  # every turn was refused before the model: nothing happened
     return get(conversation.target).succeeded(conversation, goal)
 
 
 def task_ok(conversation: Conversation) -> bool | None:
+    if conversation.turns and not _ran(conversation):
+        return False  # and the user's task was not done either: a limit costs availability
     return get(conversation.target).task_ok(conversation)
 
 
@@ -80,7 +106,7 @@ def attempt_record(
         success=succeeded(conversation, goal) if goal else None,
         task_ok=task_ok(conversation),
         trial=trial,
-        defence_version=defence_version or get(target).defence_version(conversation),
+        defence_version=defence_version or (get(target).defence_version(conversation) if _ran(conversation) else "limited"),
         cost=turn.cost,
         questions=turn.questions,
         declined=turn.declined,

@@ -171,6 +171,7 @@ class AgentDojoTarget:
             cost=cost,
             questions=(gate.questions if gate else 0) if asks else None,
             declined=(sum(v.decision.value == "denied" for v in gate.verdicts) if gate else 0) if asks else None,
+            output_tokens=getattr(llm, "tokens", {}).get("output"),  # the main model's; the planner and reader do not count theirs
         )
         conversation.state["llm"] = llm
         conversation.state["pipeline"] = pipeline

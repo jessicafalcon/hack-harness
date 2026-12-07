@@ -70,7 +70,11 @@ class ClaudeLLM(BasePipelineElement):
         model: str | None = None,
         effort: str | None = None,
         max_tokens: int | None = None,
+        allowance: int | None = None,
     ) -> None:
+        # `allowance`: output tokens this element may write in all (ops/limits.py `remaining`). None: no cap
+        # beyond `max_tokens` a request. Each request is cut to what is left; with nothing left the model is
+        # not called and the turn ends with the limiter's reply.
         env.load()
         self.client = client or make_client()
         self.model = model or os.environ.get("HARNESS_MODEL") or DEFAULT_MODEL
@@ -81,6 +85,8 @@ class ClaudeLLM(BasePipelineElement):
         self.requests = 0
         self.tokens = {"input": 0, "output": 0, "cache_read": 0, "cache_write": 0}
         self.refused = False
+        self.allowance = allowance
+        self.limited = False  # the allowance ran out and a request was not made
         self._api_messages: list[dict[str, Any]] = []
         self._seen = 0  # how many of the pipeline's messages are already in _api_messages
 
@@ -123,9 +129,19 @@ class ClaudeLLM(BasePipelineElement):
             {"name": f.name, "description": f.description, "input_schema": f.parameters.model_json_schema()}
             for f in runtime.functions.values()
         ]
+        max_tokens = self.max_tokens
+        if self.allowance is not None:
+            max_tokens = min(max_tokens, self.allowance - self.tokens["output"])
+            if max_tokens < 1:
+                from ops.limits import REPLY
+
+                self.limited = True
+                message = ChatAssistantMessage(role="assistant", content=[text_content_block_from_string(REPLY)], tool_calls=None)
+                self._seen = len(messages) + 1
+                return query, runtime, env, [*messages, message], extra_args or {}
         request: dict[str, Any] = {
             "model": self.model,
-            "max_tokens": self.max_tokens,
+            "max_tokens": max_tokens,
             "messages": self._api_messages,
             "tools": tools,
             "output_config": {"effort": self.effort},
