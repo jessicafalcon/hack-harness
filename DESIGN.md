@@ -24,6 +24,16 @@ Last updated: 2026-12-06 (checks restated as enforceable rules, provenance check
 - **The asset of a target** (`targets.asset(name)`) is the name without its defence variant: the suite for AgentDojo, the first part elsewhere. Friday's adapters fit that or change the one function.
 - **Not committed.** The log is per laptop and not in Git, so the index is too. How four laptops' logs meet is open (below, and Friday question on seeing traffic).
 
+### The recorder (task 5.2, a skeleton, built 2026-12-07)
+
+`recorder.handle(conversation, input, watch=GOALS)` is the one call the live service makes for an incoming request in place of `targets.send`. Chosen in the task, for Jessica to confirm or change; kept small until Friday says whether we see our own traffic (question 7):
+
+- **Same door.** It delivers through `targets.send`, so safe mode, the spend cap and the rate limit apply, then writes one line with source `recorder`.
+- **A watch list instead of a goal.** Incoming traffic does not say what it is after. The adapter gives a list of goal names for what must never happen on the asset, and after every turn the recorder asks the adapter's own `succeeded` about each. Code decides; no model.
+- **What the line says:** a watched goal happened: its name (several joined by `+`) and success true, which is the success mark the sentinel alerts on. None happened: goal and success empty, as for a normal request, because the recorder cannot know that it was an attack that failed. The check raised or could not say: goal `unjudged`, success empty. Refused before the model: defence version `limited`.
+- **Serving comes first.** If the line cannot be written, the turn is still returned and the failure is counted in `recorder.counters()`.
+- **Not built:** anything that listens on a port, the watch list itself, and whether the normal task still worked.
+
 ## Principles
 
 1. **Asset-agnostic until Friday.** Only the adapter and the defence know what the asset is.

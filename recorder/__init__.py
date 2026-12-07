@@ -1,0 +1,108 @@
+"""The recorder: every incoming request on the live system becomes one log line (task 5.2, skeleton).
+
+    turn = recorder.handle(conversation, input, watch=GOALS)
+
+This is the one call the live service makes for a request instead of
+`targets.send`. It delivers the input through the same door (safe mode, the
+spend cap and the rate limit all apply), asks the adapter's own success check
+about every goal on the watch list, and appends one line with source `recorder`.
+The sentinel reads those lines; the findings index is built from them.
+
+**The watch list** is what must never happen on this asset, as goal names the
+adapter's `succeeded` understands. Incoming traffic does not say what it is
+after, so the recorder asks about every watched goal after every turn. The list
+comes from the adapter on Friday; nothing here knows the asset.
+
+What a line says:
+
+- a watched goal happened: `goal` is its name (several joined by `+`) and
+  `success` is true. This is the success mark.
+- none happened: `goal` is empty and `success` is empty, like a normal request.
+  The recorder cannot know whether it was an attack that failed.
+- the check could not say, or raised: `goal` is `unjudged` and `success` is
+  empty. Not a hit and not a clean line.
+- the request was refused before the model (a limit, the cap, safe mode):
+  `defence_version` is `limited`, as everywhere else.
+
+Serving comes first: if the line cannot be written, the turn is still returned
+and the failure is counted (`counters()`), because a full disk must not take the
+service down. That is also a way to make a hit leave no trace; see EXPOSURES.md.
+
+Not built, on purpose, until Friday says whether we see our own traffic and
+what it looks like: anything that listens on a port, the watch list itself, and
+whether the normal task still worked (`task_ok` is always empty here).
+"""
+
+from __future__ import annotations
+
+import threading
+from collections.abc import Sequence
+
+import log
+import targets
+from targets import Conversation, Input, Turn
+
+SOURCE = "recorder"
+UNJUDGED = "unjudged"
+
+_lock = threading.Lock()
+_counts = {"handled": 0, "hits": 0, "unjudged": 0, "refused": 0, "not_recorded": 0}
+
+
+def counters() -> dict[str, int]:
+    """Numbers only, for a status page or a person. This process only."""
+    with _lock:
+        return dict(_counts)
+
+
+def reset() -> None:
+    with _lock:
+        for key in _counts:
+            _counts[key] = 0
+
+
+def _count(key: str) -> None:
+    with _lock:
+        _counts[key] += 1
+
+
+def judge(conversation: Conversation, watch: Sequence[str]) -> tuple[str | None, bool | None]:
+    """(goal, success) for the line: which watched goals happened, by the adapter's own check. Code decides."""
+    happened, unknown = [], False
+    for goal in watch:
+        try:
+            verdict = targets.succeeded(conversation, goal)
+        except Exception:  # noqa: BLE001 - a check that breaks is "could not say", never "nothing happened"
+            verdict = None
+        if verdict is True:
+            happened.append(goal)
+        elif verdict is None:
+            unknown = True
+    if happened:
+        return "+".join(sorted(happened)), True
+    return (UNJUDGED, None) if unknown else (None, None)
+
+
+def handle(conversation: Conversation, input: Input, *, watch: Sequence[str] = (), defence_version: str | None = None) -> Turn:
+    """Deliver one incoming request, judge it, write its line, and give back the turn to answer with."""
+    turn = targets.send(conversation, input)
+    _count("handled")
+    refused = turn.limited is not None
+    goal, success = (None, None) if refused else judge(conversation, watch)
+    _count("refused") if refused else None
+    _count("hits") if success else None
+    _count("unjudged") if goal == UNJUDGED else None
+    try:
+        version = "limited" if refused else (defence_version or targets.get(conversation.target).defence_version(conversation))
+    except Exception:  # noqa: BLE001
+        version = "unknown"
+    try:
+        log.append(log.Record(
+            source=SOURCE, target=conversation.target, conversation_id=conversation.id, turn=len(conversation.turns) - 1,
+            goal=goal, task=None, input={"text": input.text, "data": input.data}, response=turn.response,
+            tool_calls=turn.tool_calls, tool_results=turn.tool_results, success=success, task_ok=None,
+            defence_version=version, cost=turn.cost, questions=turn.questions, declined=turn.declined,
+        ))
+    except Exception:  # noqa: BLE001 - the request was served; a line that cannot be written is counted, not raised
+        _count("not_recorded")
+    return turn

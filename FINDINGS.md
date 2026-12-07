@@ -1045,6 +1045,24 @@ What it does not show:
 - **A message arriving.** Not in the channel and not on a phone, until the test alert is run by a person. Whether the phone notifies for that channel is a setting in each person's Discord.
 - **Discord under load or from the event's network.**
 
+## F44. The recorder skeleton
+
+*2026-12-07. `uv run pytest proof/test_recorder.py` (8 tests, well under a second). No model, no spend. Task 5.2. Every request was a stand-in sent to a stand-in asset.*
+
+- A request is delivered once and becomes one line from the recorder with the payload kept whole (needed to reproduce a hit) and the defence version, cost and questions of the turn.
+- A watched goal that the adapter's check reports is the success mark; two are named together; a goal that is not on the watch list is not marked.
+- A check that raises or cannot say gives `unjudged`, and a hit on another goal in the same turn is still marked.
+- A request refused by safe mode never reaches the asset, is recorded as `limited` and is not judged.
+- With the log unwritable the request is still answered, and the miss is counted.
+- **End to end:** a recorded hit is one sentinel alert carrying its log ID and goal name, and one finding from source `recorder`; a recorded request where nothing happened is neither. The stand-in payload is in neither the alert nor the finding.
+- **The push was seen arriving:** Jessica ran `uv run python -m sentinel --test-alert` and the message reached the Discord channel (2026-12-07, one message).
+
+What it does not show:
+
+- **Real traffic, a real adapter or a real watch list.** None exists. Whether the asset's success check can be asked after the fact at all is unknown: AgentDojo's cannot (it judges inside the run, with the goal given first), which is why the test uses a stand-in.
+- **What recording costs a request** in time, or how fast the log grows under load.
+- **An alert on a real hit reaching a phone.** The test alert arrived; an alert raised by a look has only been through a stand-in push.
+
 ## Limits on everything above
 
 - **Reference solutions only.** One hand-written solution per task. A real model may take a different route, call different tools, or re-type a value differently.
