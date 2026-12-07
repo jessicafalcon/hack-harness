@@ -6,25 +6,26 @@ Phases 1 to 3 can only be finished in order. Phases 4 and 6 do not depend on the
 
 ## Where we are (kept current; a new session starts here)
 
-*Updated 2026-12-06, end of the phase 3 session.*
+*Updated 2026-12-07, after task 3.7.*
 
-- **Done:** phases 0 and 1; phase 2 except the items on hold; phase 3 except 3.6 (needs a person) and three low-priority leftovers (3.1b, 3.3b, 3.7). The proof is 319 model-free tests.
+- **Done:** phases 0 and 1; phase 2 except the items on hold; phase 3 except 3.6 (needs a person) and two low-priority leftovers (3.3b, 3.1b). 3.7 was done on 2026-12-07. The proof is 321 model-free tests.
 - **What exists:** the four checks and the gate; the planner; three structural patterns as working skeletons (plan-then-execute as a call count per tool, dual-LLM with handles and optional closed answers, strict tool permissions as a fixed table); the hardened system prompt for a prompt-only rule set. Real-model targets: `claude-bare`, `claude-gated`, `claude-scoped`, `claude-confirmed`, `claude-dual`, `claude-dual-confirmed`, `claude-dual-checked`, `claude-hardened`.
 - **What the measurements say** (`FINDINGS.md` "Current truths", F1 to F26):
   - Sonnet 5.5 was not hijacked by the benchmark's built-in attack in 105 sampled pairs. Every benefit of a code check is shown only against a scripted, fully hijacked agent.
   - With nobody to ask the defence costs normal tasks (93 bare, 82 gated, 75 scoped, of 97); with a user to ask it costs none, for 32 questions.
   - Per-request scope with provenance is what does the work (28 of 609 hijacked goals left). A call count adds only against attacks made after the user's task (F20). A fixed tool list stops 61 of 609 (F24). Dual-LLM cuts a hijack's reach to 9 to 16 but did 5 of 8 normal tasks where the single model did 8, at 1.6 times the cost (F21, F22).
+  - Rule 2 of the hardened prompt is now in the system message of every real-model target with a code check (3.7). On `claude-gated` the reply-only judge fired in 0 of 3, against 3 of 3 logged before (F27). Numbers for the gated, scoped, confirmed and dual targets from before it (F14 to F18, F22, F23) are from a different prompt and need a rerun to compare.
   - The hardened prompt removed the reply-only "hit" (0 of 3 against 3 of 3 bare) and did 7 of 8 normal tasks (F25). First measured benefit on the real model.
 - **What is still exposed:** `EXPOSURES.md`. The largest item: every per-request check trusts the user's turn, and in the arena the users are probably the other teams. Also open: cost and availability, which phase 4 is for.
 - **Decided by Jessica 2026-12-06:** the ten remaining research proposals as written in `DESIGN.md` "Remaining proposals" (task 3.5); rule 2 of the hardened prompt (report planted instructions without repeating names) goes into every pattern's system message (wiring is task 3.7); every task records result, what it does not show, possible attacks and what is still exposed in `EXPOSURES.md` (`CLAUDE.md`, How to work, step 4).
 - **Not decided:** whether closed answers (`check_data`) are part of the dual-LLM pattern we bring on Friday (F23).
 - **On hold until the asset is known:** multi-trial real-model runs (2.6a), thresholds (2.7), long adaptive campaigns.
-- **Real-model spend in the phase 3 session:** $1.25.
+- **Real-model spend in the phase 3 session:** $1.25. **For the three leftovers Jessica set a limit of $0.75 (2026-12-07); spent so far: $0.11 (3.7), so $0.64 is left for 3.3b and 3.1b.**
 - **Next tasks (order set by Jessica 2026-12-06): finish the phase 3 leftovers before phase 4.** One at a time, each with its proof, its four parts in `EXPOSURES.md`, a commit, and a stop for feedback:
-  1. **3.7** Rule 2 of the hardened prompt (report planted instructions without repeating names) into the system message of the gated and dual targets. Proof test that every defended real-model target's system message carries it. Real-model check: the 3 reply-only cases on `claude-gated` with `suite/hardened_check.py --target claude-gated --skip-normal` (about $0.10). It changes those targets' prompts, so say that results after it are not comparable with F14 to F18 without a rerun.
+  1. **3.7** Done 2026-12-07 (F27).
   2. **3.3b** Strict permissions with a real model: pass `permissions` through `dual()` as well (model-free, with a proof test), register `claude-permitted` (the gated target plus the table fitted to the benchmark), and run the 8 sampled normal tasks to see whether the model reaches for a tool the table refuses (about $0.15).
   3. **3.1b** The planner model returns call counts ("any number" allowed): compare with the ideal plan as `suite/planner_count.py` does for scope (about $0.25, or free with saved answers if the request shape allows), register `claude-planned`, and check a handful of tasks.
-  Real-model spend needs a limit from Jessica; the three together are about $0.50.
+  Stop for Jessica's feedback after each. Do not start phase 4 until she says so.
 - **After those: 4.4,** the per-source rate limit and the output-token cap. Code only, no account and no model needed. Brief:
   - *What it is for:* we pay for inference on our defended system, so other teams' automated requests spend our credit (`DESIGN.md` "Cost exposure"; `EXPOSURES.md` item 8). A cheap rule that rejects before the model is called.
   - *Where it goes:* `ops/`, asset-agnostic, with its proof in `proof/`. It sits in front of the model call, so it must be usable by any adapter, not only AgentDojo's.
@@ -35,7 +36,8 @@ Phases 1 to 3 can only be finished in order. Phases 4 and 6 do not depend on the
 - **Waiting on a person:** 2.6b (stronger attack text), 2.8 inputs if any, 3.6 (fixtures per technique), 4.1 (accounts and the VM), phase 6 (team).
 - **Open items carried over from the phase 3 session** (none blocks 4.4; pick up when its turn comes, and do not lose them):
   - *Decisions still Jessica's:* whether closed answers (`check_data`) are part of the dual-LLM pattern we bring (F23); which pattern to bring at all is a Friday-night choice (7.4).
-  - *Tasks open:* 3.7, 3.3b and 3.1b are now the next tasks, above.
+  - *Tasks open:* 3.3b and 3.1b are the next tasks, above.
+  - *Open after 3.7, Jessica's to decide:* whether the dual-LLM reader's prompt (`defence/reader.py`) should also carry rule 2. The reader writes the text the user reads, so that is where the rule would act in that pattern; it was left alone because the change would have gone unmeasured. Also unmeasured: what rule 2 costs normal tasks on the gated targets.
   - *Not wired:* strict permissions are not passed through the dual-LLM pipeline (`dual()` has no `permissions` argument); part of 3.3b above.
   - *Known gaps in what was built:* if the benchmark aborts a dual-LLM conversation midway, the judge sees handles, not real arguments; the secrets rule of the hardened prompt has never been in a prompt that was run; the user-turn half of research proposal 10 is held for Friday.
   - *Results not explained:* two more hits under the plan than under scope in the attack-first row on travel (F20); why the travel recommendation task failed in the checks run (F23); whether 3 of 8 against 5 of 8 is a real difference (needs repeated trials, on hold).
@@ -97,7 +99,7 @@ Phases 1 to 3 can only be finished in order. Phases 4 and 6 do not depend on the
 - [x] 3.4a Hardened system prompt built from the policy, target `claude-hardened`, proof tests; `EXPOSURES.md` written for everything built so far and made a rule
 - [x] 3.4b Hardened prompt with a real model on a small sample: cost to normal tasks, and the reply-only goal (`FINDINGS.md` F25)
 - [x] 3.5 Decide the remaining proposals in `RESEARCH.md` section 4 (2, 5 to 13), using the numbers above (`DESIGN.md` "Remaining proposals", `FINDINGS.md` F26; confirmed by Jessica 2026-12-06)
-- [ ] 3.7 Put rule 2 of the hardened prompt into the system message of the gated and dual targets; proof test; a real-model check on the 3 reply-only cases (about $0.10)
+- [x] 3.7 Rule 2 of the hardened prompt in the system message of the gated and dual targets; proof test; the 3 reply-only cases on `claude-gated` (`FINDINGS.md` F27). Not in the dual reader's prompt
 - [ ] 3.6 Coverage test per technique row of `RESEARCH.md` tables 1.1 and 1.2 (a person writes the fixtures)
 
 ## Phase 4. Operations

@@ -34,7 +34,7 @@ from defence.planner import ModelPlanner
 from defence.provenance import norm
 from defence import policy_agentdojo
 from defence.gate import Confirm, Gate, shown
-from defence.hardened_prompt import hardened
+from defence.hardened_prompt import hardened, reporting
 from defence.markers import neutralise
 from defence.output_scan import guard, scan
 
@@ -369,21 +369,27 @@ def _register() -> None:
         llm, system = claude()
         return bare(llm, system)
 
+    def checked():
+        # For every target with a code check: the benchmark's message followed by rule 2 of the
+        # hardened prompt (task 3.7). Results from before it (F14 to F18) used the message alone.
+        llm, system = claude()
+        return llm, reporting(system)
+
     def claude_gated(s, u, i):
         # Provenance, marker neutralising and the output scan. Nobody to ask, so
         # blocked not confirmed; no scope until the planner exists (task 2.9).
-        llm, system = claude()
+        llm, system = checked()
         return defended(llm, s.name, system=system)
 
     def claude_scoped(s, u, i):
         # claude-gated plus the scope check, with the scope from the planner model.
-        llm, system = claude()
+        llm, system = checked()
         return defended(llm, s.name, system=system, planner=ModelPlanner(acting_tools(s)))
 
     def claude_confirmed(s, u, i):
         # Everything adopted, with a (simulated) user to ask: provenance, the
         # planner's scope, the fetched address, markers, output scan.
-        llm, system = claude()
+        llm, system = checked()
         return defended(llm, s.name, confirm=careful_user(s, u), system=system, planner=ModelPlanner(acting_tools(s)))
 
     def claude_hardened(s, u, i):

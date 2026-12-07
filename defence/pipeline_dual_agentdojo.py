@@ -34,6 +34,7 @@ import math
 
 from defence.dual import CHECKS, FORMS, MAX_COUNT, Quarantined, UnknownHandle, Vault, closed, privileged_prompt
 from defence.gate import Confirm
+from defence.hardened_prompt import reporting
 from defence.markers import neutralise
 from defence.pipeline_agentdojo import GatedToolsExecutor, Planner, Refusal, ReplyGuard, _head, acting_tools, careful_user
 from defence.planner import ModelPlanner
@@ -242,7 +243,9 @@ def _register() -> None:
     from targets.agentdojo import PIPELINES
 
     def system(checks: bool = False) -> str:
-        return f"{load_system_message(None).strip()}\n\n{privileged_prompt(checks)}"
+        # Rule 2 of the hardened prompt last (task 3.7). The privileged model sees no data, so here it
+        # bears only on what it is told about failed calls and closed answers; the reader's prompt is its own.
+        return reporting(f"{load_system_message(None).strip()}\n\n{privileged_prompt(checks)}")
 
     def claude_dual(s, u, i):
         # Dual-LLM in front of what claude-gated has: provenance, markers, the output scan. Nobody to ask.

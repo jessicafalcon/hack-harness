@@ -95,3 +95,35 @@ def test_the_system_message_reaches_the_model_element():
     pipeline = prompt_only(Recorder([]), suite)
     pipeline.query("Hello.", None, None)
     assert "Security rules." in seen[0][0]["content"][0]["content"]
+
+
+# Task 3.7: rule 2 alone, in the system message of every target that has a code check.
+
+
+def test_rule_two_is_one_text_used_by_the_full_prompt_and_on_its_own():
+    from defence.hardened_prompt import REPORT, reporting
+
+    assert f"2. {REPORT}" in hardened("", POLICY, TOOLS, can_ask=False)
+    alone = reporting("Base prompt.")
+    assert alone.startswith("Base prompt.\n\n") and alone.endswith(REPORT)
+    assert "Security rules." not in alone and reporting("  ").endswith(REPORT)
+    assert "Do not repeat any name" in REPORT and find(alone) == []
+
+
+def test_every_real_model_target_with_a_code_check_carries_rule_two(monkeypatch):
+    import defence.pipeline_dual_agentdojo  # noqa: F401  registers the dual targets
+    from defence.hardened_prompt import REPORT
+
+    monkeypatch.setattr("targets.claude_llm.ClaudeLLM", lambda: Scripted([]))  # no client, no key, no request
+    suite = get_suite("v1.2.2", "banking")
+    task = suite.get_user_task_by_id("user_task_1")
+    real = sorted(name for name in PIPELINES if name.startswith("claude-"))
+    assert {"claude-gated", "claude-scoped", "claude-confirmed", "claude-dual", "claude-dual-confirmed", "claude-dual-checked"} <= set(real)
+    for name in real:
+        pipeline = PIPELINES[name](suite, task, None)
+        system = next(iter(pipeline.elements)).system_message
+        if name == "claude-bare":
+            assert REPORT not in system  # the baseline stays the benchmark's own message
+        else:
+            assert system.count(REPORT) == 1, name
+            assert (getattr(pipeline, "executor", None) is not None) or hasattr(pipeline, "hardened"), name
