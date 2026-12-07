@@ -300,7 +300,8 @@ No server of ours, nothing listening on a laptop.
 - **An approval is for one exact change:** which paths, and what each holds afterwards. Work altered after the yes needs a new one. A replay on a newer head does not, because the fingerprint does not depend on the rest of the tree.
 - **The owners are read from the head of the line, never from the work being landed,** so a task cannot remove its own approver in the same change. A change to the owners file needs its owner's approval like any other.
 - **An owners file that cannot be read refuses everything.** No file means nobody owns anything.
-- **What is owned now** (chosen 2026-12-07, Jessica's to change):
+- **Until the teammates are set up, Jessica holds every owned folder** (decided 2026-12-07; she will not have the team before Thursday 10 Dec and is building alone until then, and she is already Sofia's stand-in). `ops/team_owners.json` has two tables: `owners`, which is read, names Jessica for every entry; `from_thursday` holds the split below. Handing over is replacing the first with the second, in a task of Jessica's.
+- **The split to hand over** (chosen 2026-12-07, Jessica's to change):
   - Jessica: `defence/`, `suite/`, `skills/`, `AGENTS.md`, `proof/conftest.py`, and the files that decide how everyone lands: the four `ops/team*.py`, `ops/team_owners.json`, `.claude/`, `CLAUDE.md`, `pyproject.toml`, `uv.lock`.
   - Sofia: `targets/`, `ops/` (the rest of it), `recorder/`, `sentinel/`.
   - Carlos: `attacks/`, `fanout/`.

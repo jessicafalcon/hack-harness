@@ -423,11 +423,14 @@ def test_an_owners_file_that_cannot_be_read_refuses_everything(owned):
         team_git.claim(sofia, "sofia-1", {"ops/"})
 
 
-def test_the_real_owners_file_names_the_four_people_and_puts_the_team_files_with_one_of_them():
-    owners = json.loads((Path(__file__).resolve().parent.parent / team_git.OWNERS).read_text())["owners"]
-    assert all(team.entry_ok(entry) for entry in owners) and set(owners.values()) <= {"jessica", "sofia", "carlos", "gabe"}
-    guards = tuple(owners.items())
+def test_the_real_owners_file_is_valid_now_and_as_it_will_be_handed_over():
+    """Until the teammates are set up Jessica holds every folder; the split to hand over is kept beside it."""
+    data = json.loads((Path(__file__).resolve().parent.parent / team_git.OWNERS).read_text())
+    for table in (data["owners"], data["from_thursday"]):
+        assert all(team.entry_ok(entry) for entry in table) and set(table.values()) <= {"jessica", "sofia", "carlos", "gabe"}
+    assert set(data["owners"]) == set(data["from_thursday"])  # the same paths are guarded before and after
+    later = tuple(data["from_thursday"].items())
     for path in ("ops/team.py", "ops/team_git.py", "ops/team_cli.py", "ops/team_hook.py", "ops/team_owners.json", ".claude/settings.json", "pyproject.toml", "CLAUDE.md"):
-        assert team.owner_of(guards, path) == "jessica", path
-    assert team.owner_of(guards, "ops/limits.py") == "sofia" and team.owner_of(guards, "defence/gate.py") == "jessica"
-    assert team.owner_of(guards, "attacks/x.py") == "carlos" and team.owner_of(guards, "PLAN.md") is None
+        assert team.owner_of(later, path) == "jessica", path
+    assert team.owner_of(later, "ops/limits.py") == "sofia" and team.owner_of(later, "defence/gate.py") == "jessica"
+    assert team.owner_of(later, "attacks/x.py") == "carlos" and team.owner_of(later, "PLAN.md") is None

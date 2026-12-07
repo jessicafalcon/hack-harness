@@ -1,5 +1,28 @@
 {
+ "note": "Until Sofia, Carlos and Gabe have their laptops set up (expected Thursday 10 Dec), Jessica holds every folder as stand-in. To hand them over: replace `owners` with `from_thursday`, in a task of Jessica's.",
  "owners": {
+  ".claude/": "jessica",
+  "AGENTS.md": "jessica",
+  "CLAUDE.md": "jessica",
+  "attacks/": "jessica",
+  "defence/": "jessica",
+  "fanout/": "jessica",
+  "ops/": "jessica",
+  "ops/team.py": "jessica",
+  "ops/team_cli.py": "jessica",
+  "ops/team_git.py": "jessica",
+  "ops/team_hook.py": "jessica",
+  "ops/team_owners.json": "jessica",
+  "proof/conftest.py": "jessica",
+  "pyproject.toml": "jessica",
+  "recorder/": "jessica",
+  "sentinel/": "jessica",
+  "skills/": "jessica",
+  "suite/": "jessica",
+  "targets/": "jessica",
+  "uv.lock": "jessica"
+ },
+ "from_thursday": {
   ".claude/": "jessica",
   "AGENTS.md": "jessica",
   "CLAUDE.md": "jessica",
