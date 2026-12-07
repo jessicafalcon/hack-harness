@@ -1,0 +1,312 @@
+"""Proof for the team rules carried by Git (task 4.8b): `ops/team_git.py`.
+
+Everything runs in throwaway repositories: one bare repository standing in for GitHub and a
+clone per agent. Where a test needs two senders to collide, one prepares its change, the other
+sends first, and then the first sends: the remote must refuse it whole.
+"""
+
+import json
+import subprocess
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+import pytest
+
+from ops import team, team_git
+from ops.team import Refused
+from ops.team_git import Outside, Repo, Stale
+
+
+def git(path, *args, stdin=None):
+    out = subprocess.run(["git", "-C", str(path), *args], input=stdin, capture_output=True, text=True)
+    assert out.returncode == 0, out.stderr
+    return out.stdout.strip()
+
+
+@pytest.fixture
+def world(tmp_path):
+    """A remote with one commit on main, and a way to make clones of it."""
+    origin = tmp_path / "origin.git"
+    subprocess.run(["git", "init", "--quiet", "--bare", "-b", "main", str(origin)], check=True)
+
+    def clone(name: str) -> Repo:
+        path = tmp_path / name
+        subprocess.run(["git", "clone", "--quiet", str(origin), str(path)], check=True, capture_output=True)
+        git(path, "config", "user.name", name)
+        git(path, "config", "user.email", f"{name}@example.invalid")
+        return Repo(path)
+
+    seed = clone("seed")
+    for name in ("ops/a.py", "proof/b.py"):
+        (seed.path / name).parent.mkdir(exist_ok=True)
+        (seed.path / name).write_text("0\n")
+    git(seed.path, "add", "-A")
+    git(seed.path, "commit", "--quiet", "-m", "start")
+    git(seed.path, "push", "--quiet", "origin", "HEAD:main")
+    return origin, clone
+
+
+def work(repo: Repo, files: dict[str, str], on: str | None = None) -> str:
+    """A commit with these files changed, directly on `on` (the remote's main by default). Returns its id."""
+    git(repo.path, "fetch", "--quiet", "origin")
+    git(repo.path, "checkout", "--quiet", "--detach", on or "origin/main")
+    for name, text in files.items():
+        (repo.path / name).parent.mkdir(exist_ok=True)
+        (repo.path / name).write_text(text)
+    git(repo.path, "add", "-A")
+    git(repo.path, "commit", "--quiet", "-m", "work")
+    return git(repo.path, "rev-parse", "HEAD")
+
+
+def remote_main(origin) -> str:
+    return git(origin, "rev-parse", "refs/heads/main")
+
+
+def ledger(origin) -> dict:
+    return json.loads(git(origin, "show", f"refs/heads/team:{team_git.FILE}"))
+
+
+def green(commit):
+    return True
+
+
+@pytest.fixture
+def pair(world):
+    origin, clone = world
+    ada, bob = clone("ada"), clone("bob")
+    team_git.init(ada, "jessica")
+    return origin, ada, bob
+
+
+# --- starting
+
+
+def test_nothing_works_before_a_person_starts_the_ledger_and_it_starts_once(world):
+    origin, clone = world
+    ada = clone("ada")
+    with pytest.raises(Refused, match="no ledger"):
+        team_git.claim(ada, "ada", {"ops/"})
+    team_git.init(ada, "jessica")
+    assert ledger(origin) == {"version": 0, "head": remote_main(origin), "positions": 0, "tasks": [], "outside": []}
+    with pytest.raises(Refused, match="already exists"):
+        team_git.init(clone("bob"), "bob")
+
+
+# --- claims
+
+
+def test_a_claim_is_seen_from_another_clone_and_an_overlapping_one_is_refused(pair):
+    origin, ada, bob = pair
+    first = team_git.claim(ada, "ada", {"ops/"})
+    assert first.id == "t1" and team_git.read(bob).shared.open_tasks()[0].owner == "ada"
+    with pytest.raises(Refused, match="overlaps"):
+        team_git.claim(bob, "bob", {"ops/a.py"})
+    assert team_git.claim(bob, "bob", {"proof/"}).id == "t2"
+    assert [t["id"] for t in ledger(origin)["tasks"]] == ["t1", "t2"]
+
+
+def test_two_claims_decided_on_the_same_state_cannot_both_be_sent(pair):
+    """I1 in Git. Each checked a state in which the path was free; the remote takes one."""
+    origin, ada, bob = pair
+    hers, his = team_git.prepare_claim(ada, "ada", {"ops/"}), team_git.prepare_claim(bob, "bob", {"ops/a.py"})
+    team_git.send(ada, hers)
+    with pytest.raises(Stale):
+        team_git.send(bob, his)
+    assert [t["owner"] for t in ledger(origin)["tasks"]] == ["ada"]
+    with pytest.raises(Refused, match="overlaps"):  # and when he looks again, the rule refuses him
+        team_git.claim(bob, "bob", {"ops/a.py"})
+
+
+def test_four_clones_racing_for_one_path_one_wins(world):
+    origin, clone = world
+    repos = [clone(f"agent{n}") for n in range(4)]
+    team_git.init(repos[0], "jessica")
+
+    def attempt(n):
+        try:
+            return team_git.claim(repos[n], f"agent{n}", {"ops/"}).id
+        except Refused as refusal:
+            return refusal
+
+    with ThreadPoolExecutor(4) as pool:
+        results = list(pool.map(attempt, range(4)))
+    assert sum(isinstance(r, str) for r in results) == 1
+    assert len(team_git.read(repos[0]).shared.open_tasks()) == 1
+
+
+def test_four_clones_racing_for_different_paths_all_win_with_ids_of_their_own(world):
+    origin, clone = world
+    repos = [clone(f"agent{n}") for n in range(4)]
+    team_git.init(repos[0], "jessica")
+    with ThreadPoolExecutor(4) as pool:
+        ids = list(pool.map(lambda n: team_git.claim(repos[n], f"agent{n}", {f"area{n}/"}).id, range(4)))
+    assert sorted(ids) == ["t1", "t2", "t3", "t4"] and ledger(origin)["version"] == 4
+
+
+# --- landings
+
+
+def test_a_landing_moves_main_and_the_ledger_together(pair):
+    origin, ada, bob = pair
+    task = team_git.claim(ada, "ada", {"ops/"})
+    commit = work(ada, {"ops/a.py": "1\n"})
+    team_git.land(ada, task.id, "ada", commit, green)
+    now = ledger(origin)
+    assert remote_main(origin) == commit == now["head"] and now["positions"] == 1 and now["tasks"][0]["status"] == "landed"
+    assert team_git.read(bob).shared.head == 1
+
+
+def test_what_a_landing_is_refused_for_and_the_proof_is_only_run_when_the_rest_is_in_order(pair):
+    origin, ada, bob = pair
+    task = team_git.claim(ada, "ada", {"ops/"})
+    asked = []
+
+    def proved(commit):
+        asked.append(commit)
+        return False
+
+    start = remote_main(origin)
+    outside = work(ada, {"ops/a.py": "1\n", "proof/b.py": "1\n"})
+    with pytest.raises(Refused, match="outside the scope"):
+        team_git.land(ada, task.id, "ada", outside, proved)
+    inside = work(ada, {"ops/a.py": "1\n"})
+    with pytest.raises(Refused, match="does not hold that commit"):
+        team_git.land(bob, task.id, "bob", inside, proved)
+    git(ada.path, "branch", "--force", "shown", inside)
+    git(bob.path, "fetch", "--quiet", str(ada.path), "shown")
+    with pytest.raises(Refused, match="belongs to ada"):
+        team_git.land(bob, task.id, "bob", inside, proved)
+    two = work(ada, {"ops/a.py": "2\n"}, on=inside)
+    with pytest.raises(Refused, match="one commit on the head"):
+        team_git.land(ada, task.id, "ada", two, proved)
+    assert asked == []
+    with pytest.raises(Refused, match="proof is red"):
+        team_git.land(ada, task.id, "ada", inside, proved)
+    assert asked == [inside] and remote_main(origin) == start and ledger(origin)["version"] == 1
+
+
+def test_a_task_taken_over_while_its_landing_was_being_prepared_does_not_land(pair):
+    """I5 in Git, and the reason for one atomic push: main alone could have moved forward here."""
+    origin, ada, bob = pair
+    task = team_git.claim(ada, "ada", {"ops/"})
+    start = remote_main(origin)
+    plan = team_git.prepare_land(ada, task.id, "ada", work(ada, {"ops/a.py": "1\n"}), green)
+    team_git.take_over(bob, task.id, "jessica")
+    with pytest.raises(Stale):
+        team_git.send(ada, plan)
+    assert remote_main(origin) == start and ledger(origin)["tasks"][0]["status"] == "released"
+    with pytest.raises(Refused, match="not open"):
+        team_git.land(ada, task.id, "ada", plan.line_commit, green)
+
+
+def test_two_landings_prepared_on_the_same_head_the_second_replays_and_both_changes_are_kept(pair):
+    """I2 and I7 in Git: the second is not merged unproven; it is refused, replayed, proved and landed."""
+    origin, ada, bob = pair
+    hers, his = team_git.claim(ada, "ada", {"ops/"}), team_git.claim(bob, "bob", {"proof/"})
+    a = team_git.prepare_land(ada, hers.id, "ada", work(ada, {"ops/a.py": "1\n"}), green)
+    b = team_git.prepare_land(bob, his.id, "bob", work(bob, {"proof/b.py": "1\n"}), green)
+    team_git.send(ada, a)
+    with pytest.raises(Stale):
+        team_git.send(bob, b)
+    with pytest.raises(Refused, match="one commit on the head"):  # looking again is not enough: the work is on the old head
+        team_git.land(bob, his.id, "bob", b.line_commit, green)
+    replayed = work(bob, {"proof/b.py": "1\n"})  # the same change, on the new head
+    team_git.land(bob, his.id, "bob", replayed, green)
+    assert git(origin, "show", "main:ops/a.py") == "1" and git(origin, "show", "main:proof/b.py") == "1"
+    assert ledger(origin)["positions"] == 2
+
+
+# --- release
+
+
+def test_a_released_scope_can_be_claimed_again(pair):
+    origin, ada, bob = pair
+    task = team_git.claim(ada, "ada", {"ops/"})
+    with pytest.raises(Refused, match="belongs to ada"):
+        team_git.release(bob, task.id, "bob")
+    team_git.release(ada, task.id, "ada")
+    assert team_git.claim(bob, "bob", {"ops/"}).id == "t3"
+
+
+# --- when something goes round the rules
+
+
+def test_a_push_straight_to_main_stops_everything_until_a_person_records_it(pair):
+    origin, ada, bob = pair
+    task = team_git.claim(ada, "ada", {"ops/"})
+    stray = work(bob, {"proof/b.py": "9\n"})
+    git(bob.path, "push", "--quiet", "origin", f"{stray}:main")
+    for attempt in (lambda: team_git.read(ada), lambda: team_git.claim(ada, "ada", {"x/"}), lambda: team_git.release(ada, task.id, "ada")):
+        with pytest.raises(Outside, match="without the rules"):
+            attempt()
+    with pytest.raises(Refused, match="who"):
+        team_git.resync(ada, "")
+    team_git.resync(ada, "jessica")
+    now = ledger(origin)
+    assert now["head"] == stray and now["positions"] == 1 and now["outside"] == [{"commit": stray, "by": "jessica", "version": 2, "commits": 1}]
+    assert team_git.read(ada).shared.open_tasks()[0].id == task.id  # the open task is still open
+    with pytest.raises(Refused, match="nothing to do"):
+        team_git.resync(ada, "jessica")
+    commit = work(ada, {"ops/a.py": "1\n"})
+    team_git.land(ada, task.id, "ada", commit, green)
+    assert ledger(origin)["outside"] == now["outside"]  # the record of it stays
+
+
+def test_a_rewritten_line_is_not_mended_by_resync(pair):
+    origin, ada, bob = pair
+    task = team_git.claim(ada, "ada", {"ops/"})
+    team_git.land(ada, task.id, "ada", work(ada, {"ops/a.py": "1\n"}), green)
+    git(bob.path, "fetch", "--quiet", "origin")
+    git(bob.path, "push", "--quiet", "--force", "origin", "origin/main~1:main")  # I3 broken from outside
+    with pytest.raises(Outside):
+        team_git.read(ada)
+    with pytest.raises(Refused, match="rewritten"):
+        team_git.resync(ada, "jessica")
+
+
+@pytest.mark.parametrize("text", ["not json", '{"version": "1"}', '{"version": 1, "head": "x", "positions": 0, "tasks": [{"id": "t1", "owner": "a", "scope": ["x"], "status": "mine"}]}'])
+def test_a_ledger_that_cannot_be_read_refuses_everything(pair, text):
+    origin, ada, bob = pair
+    git(bob.path, "fetch", "--quiet", "origin")
+    blob = git(bob.path, "hash-object", "-w", "--stdin", stdin=text)
+    tree = git(bob.path, "mktree", stdin=f"100644 blob {blob}\t{team_git.FILE}\n")
+    parent = git(origin, "rev-parse", "refs/heads/team")
+    bad = git(bob.path, "commit-tree", tree, "-p", parent, "-m", "damage")
+    git(bob.path, "push", "--quiet", "origin", f"{bad}:refs/heads/team")
+    with pytest.raises(Refused, match="cannot be read"):
+        team_git.claim(ada, "ada", {"ops/"})
+
+
+def test_a_changed_file_mode_counts_as_a_change(pair):
+    origin, ada, bob = pair
+    task = team_git.claim(ada, "ada", {"ops/"})
+    git(ada.path, "fetch", "--quiet", "origin")
+    git(ada.path, "checkout", "--quiet", "--detach", "origin/main")
+    git(ada.path, "update-index", "--chmod=+x", "proof/b.py")
+    git(ada.path, "commit", "--quiet", "-m", "mode")
+    with pytest.raises(Refused, match="outside the scope"):
+        team_git.land(ada, task.id, "ada", git(ada.path, "rev-parse", "HEAD"), green)
+
+
+# --- the clone itself
+
+
+def test_no_step_touches_the_folder_the_index_or_the_branch_of_the_clone(pair):
+    origin, ada, bob = pair
+    commit = work(ada, {"ops/a.py": "1\n"})
+    (ada.path / "scratch.txt").write_text("mine\n")
+    before = (git(ada.path, "status", "--porcelain"), git(ada.path, "rev-parse", "HEAD"), sorted(p.name for p in Path(ada.path).iterdir()))
+    task = team_git.claim(ada, "ada", {"ops/"})
+    team_git.land(ada, task.id, "ada", commit, green)
+    other = team_git.claim(ada, "ada", {"proof/"})
+    team_git.release(ada, other.id, "ada")
+    after = (git(ada.path, "status", "--porcelain"), git(ada.path, "rev-parse", "HEAD"), sorted(p.name for p in Path(ada.path).iterdir()))
+    assert before == after
+
+
+def test_the_rules_asked_are_the_checked_ones():
+    """This layer adds no rule of its own to a claim or a landing: it calls ops/team.py."""
+    source = Path(team_git.__file__).read_text()
+    for rule in ("team.claim(", "team.land(", "team.release(", "team.take_over("):
+        assert source.count(rule) == 1, rule
+    assert team.claim.__module__ == "ops.team"

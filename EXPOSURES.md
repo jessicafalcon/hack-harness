@@ -4,7 +4,7 @@ What each thing we built has shown, what that does not show, how it could be att
 
 Attacks are written as mechanisms, never as text that could be copied and sent. This file holds no payloads.
 
-Last updated: 2026-12-07, after task 4.8a.
+Last updated: 2026-12-07, after task 4.8b.
 
 ## Across everything
 
@@ -269,20 +269,25 @@ Nothing was built or measured; a decision was taken: no rented VM, four laptops,
 
 ## The team rules: several agents on one repo
 
-`ops/team.py` (the rules), `suite/team_model.py` (every order of events), `suite/team_count.py`, `proof/test_team.py`. Task 4.8a. Design: `DESIGN.md`, "Working together".
+`ops/team.py` (the rules), `ops/team_git.py` (the rules carried by Git), `suite/team_model.py` (every order of events), `suite/team_count.py`, `proof/test_team.py`, `proof/test_team_git.py`. Tasks 4.8a and 4.8b. Design: `DESIGN.md`, "Working together".
 
-- **Result:** nine invariants (no two open tasks on one path; the line always passes the proof; the line only grows; a landing stays in its scope and is its owner's; a task ends once; versions; nothing landed is dropped; own task only; own folder only) hold in every order of events at six sizes, the largest 1,559,763 states, and under all 8 verdicts a proof could give. Nothing gets stuck and a lone agent can always land (41,883 states). Leaving out any one of four rules gives a counterexample of 2 to 10 steps; leaving out a fifth gives none (F34). 23 proof tests.
+- **Result:**
+  - *The rules (4.8a):* nine invariants hold in every order of events at six sizes, the largest 1,559,763 states, and under all 8 verdicts a proof could give. Nothing gets stuck and a lone agent can always land (41,883 states). Leaving out any one of four rules gives a counterexample of 2 to 10 steps; leaving out a fifth gives none (F34). 23 proof tests.
+  - *In Git (4.8b):* each change is one atomic push of `main` and the ledger branch with no force. In throwaway repositories, colliding claims, a landing under a task taken over, and two landings on one head are each refused as the rules require; four racing clones give one winner; a stray push to `main`, a rewritten `main` and a damaged ledger each stop everything. 18 proof tests. One run against scratch branches of the real GitHub repo gave the same refusals (F35).
 - **Does not show:**
-  - That the system works: there is no Git layer, no command, no hook. Only the decision rules exist.
-  - Anything past the bounds (at most 3 agents, 3 paths, 3 tasks, flat paths).
-  - That GitHub's atomic push of two branches is the indivisible step the model assumes.
-  - That agents will use it. An agent that commits and pushes to `main` directly goes round every rule.
+  - That the system is usable: there is no command, no folder per task, no proof run, no hook (4.8c, 4.8d). No ledger exists on the real repo; nobody has run `init`.
+  - Anything past the model's bounds (at most 3 agents, 3 paths, 3 tasks, flat paths).
+  - GitHub beyond one run: not under load, not during an outage, not from the event's network.
+  - That agents will use it. An agent that commits and pushes to `main` directly goes round every rule, and is found afterwards, not stopped.
 - **Possible attacks:**
-  - Going round it: a direct push to `main` or to the ledger branch. On a private repo without a paid plan GitHub does not enforce a rule on a branch, so this is refused by nobody; it would show as a position with no task.
+  - Going round it: a direct push to `main` or to the ledger branch. On a private repo without a paid plan GitHub enforces no rule on a branch. A stray push to `main` stops all claims and landings until a person runs `resync`, so it is also a way to halt the team: one push per halt, by anyone with push access or by an agent talked into it.
+  - Writing the ledger directly: a commit on `team` that marks someone's task released, widens a scope, or changes the recorded head to match a stray commit. The layer checks that the file is well formed, not that each ledger commit followed the rules from the one before.
+  - Rewriting history with a forced push. Detected for `main` (the ledger's commit is no longer in it); a forced push of the ledger branch to an older, well-formed state is not detected.
   - Giving another owner's name. Owners are names, not identities; the rules stop mistakes, not impersonation by someone with push access.
-  - Blocking us with claims: one wide claim (`./`-like scopes are refused, but `ops/` and `defence/` are not) stops every other task in those folders until a person takes it over. Planted text that gets one agent to claim widely is enough.
+  - Blocking us with claims: one wide claim (`ops/`, `defence/`) stops every other task in those folders until a person takes it over. Planted text that gets one agent to claim widely is enough.
   - Starving a task: landing small changes continually makes another agent replay and prove for ever (L1 and L2 say progress is possible, not guaranteed).
   - A change that stays in scope and passes the proof and is still harmful: scope and proof judge where and whether tests pass, never what the change does. A test deleted inside the scope passes.
-  - Planted text in a task's goal or a hand-over note, read by the next agent: the ledger will carry free text written by agents.
+  - A `proved` function that says yes without running anything: the layer trusts whatever it is given until 4.8c supplies the real one, and even then the proof runs on the sender's own laptop.
   - Against the take-over: a person frees a task whose agent is in fact alive; its work is refused at landing and lost unless it claims again.
-- **Still exposed:** everything above until 4.8b to 4.8d exist, and after them: no enforcement on GitHub's side, no identity behind an owner name, no approval for a folder another role owns (needs the roles, 6.1), and a single shared repo whose loss or lock-out stops all landings (each laptop still has a full clone).
+  - Availability of GitHub: every claim and landing needs it. If it is unreachable or the account is locked, nothing lands; each laptop still has a full clone and plain Git.
+- **Still exposed:** everything above. No enforcement on GitHub's side, no identity behind an owner name, no check that the ledger's own history followed the rules, no approval for a folder another role owns (needs the roles, 6.1), the proof run trusted to each laptop, and one shared repo whose loss stops all landings.

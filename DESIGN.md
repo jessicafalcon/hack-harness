@@ -212,7 +212,7 @@ Budget: €200–500 API credit over two providers. Featherless balance is $24.3
 
 Wherever this file says AVP below (the Saturday schedule, the hotfix loop, the fallbacks), read "the landing rules of 'Working together'"; `avp revert` becomes a task that puts the old content back, proven and landed like any other.
 
-## Working together (decided 2026-12-07; rules built in task 4.8a, the Git layer is 4.8b)
+## Working together (decided 2026-12-07; rules built in task 4.8a, the Git layer in 4.8b)
 
 Four people, each with agents, change one repo from four laptops. The aim: nobody's agent overwrites or breaks another's work, `main` always passes the proof, and a crash anywhere leaves nothing shared half-done.
 
@@ -227,7 +227,19 @@ Four people, each with agents, change one repo from four laptops. The aim: nobod
 - **A person can take a task over** when its agent is gone or stuck. The task is released, never handed on, so the old agent cannot land under it. There is no timer: nothing is taken away by a clock.
 - **Each task has its own folder** (a Git worktree), so two agents on one laptop never share files on disk.
 
-**In Git (task 4.8b, not built).** The ledger is a file on its own branch. A claim, landing or release is one `git push --atomic` of `main` and the ledger branch together, fast-forward only: GitHub accepts both or neither, and refuses if either moved. That refusal is the version check. No server of ours, nothing listening on a laptop.
+**In Git (task 4.8b, `ops/team_git.py`).**
+
+- **The ledger** is one file, `ledger.json`, on the branch `team`: the version, the commit of `main` it belongs to, how many positions the line has, every task, and any commit a person recorded as having arrived outside the rules.
+- **Every change is one new commit on `team`** whose parent is the ledger commit the sender read. A landing also moves `main` to the work, which must be one commit directly on the `main` the sender read.
+- **One `git push --atomic`, no force,** sends both. GitHub takes both or neither and refuses if either branch moved. That refusal is the version check, made by GitHub, so two senders cannot both win. Tried on the real repo (`FINDINGS.md` F35).
+- **A claim or release that loses looks again and decides again,** up to 8 times. A landing that loses is not retried: its work is on an old head and must be replayed and proved again.
+- **The proof is asked last,** only when the task, the scope and the head are in order, so a refusal that needs no proof costs no proof.
+- **Nothing touches the folder, the index or the branch of the clone it runs in.**
+- **If `main` is not where the ledger says** (someone pushed straight to it), every claim, landing and release is refused until a person runs `resync`, which records that commit as a position nobody proved. If `main` was rewritten, `resync` refuses too: a person must restore it.
+- **A ledger that cannot be read refuses everything.**
+- **A person runs `init` once** to start the ledger. Until then nothing here works, and work lands as before.
+
+No server of ours, nothing listening on a laptop.
 
 **The invariants** (`ops/team.py` holds the rules; `suite/team_model.py` checks them by trying every order of events; `FINDINGS.md` F34):
 

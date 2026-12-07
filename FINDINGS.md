@@ -42,6 +42,7 @@ One screen, curated by the Defence lead. Each line points to its entry below.
 34. **In the practice log a single-model conversation costs about 1 to 2 cents and a dual-LLM one 4 to 5, so every $5 of cap pays for roughly 270 to 480 single-model conversations or 100 to 140 dual-LLM ones.** One-turn benchmark conversations on Sonnet 5.5; the asset's may be longer. (F32)
 35. **Read-only safe mode keeps 39 of 97 normal tasks working and leaves a fully hijacked scripted agent 0 of 949 goals (from 28 with nobody to ask, 16 with a user).** It keeps none of slack's tasks and 14 of travel's 20. Goals reached in the reply alone are not in that count and are not stopped by it. Scripted agent, no model. (F33)
 36. **The rules for four people's agents sharing the repo keep all nine invariants in every order of events tried, up to 1.56 million states; leaving out any one of four rules gives a counterexample in 2 to 10 steps.** Exhaustive within small bounds (2 to 3 agents, 2 to 3 paths, 2 to 3 tasks), not beyond. The rules are checked; the Git layer that will carry them is not built. (F34)
+37. **GitHub refuses the second of two colliding changes and takes an atomic push of two branches whole or not at all, which is the one step the team rules assume.** Tried once on scratch branches of the real repo: of four clones racing for one path, one won. A claim takes a few seconds. (F35)
 
 ## F1. The provenance rule blocks 18 of 97 normal tasks with no trusted list
 
@@ -820,6 +821,39 @@ What it does not show:
 - **An agent that lies.** An agent that gives another owner's name, or pushes to `main` without using the rules at all, is outside the model. The rules are for agents that cooperate and make mistakes.
 - **That the proof is good.** I2 says every position passes the proof, which is worth what the proof is worth.
 - **Fairness.** L1 and L2 say progress is possible, not that every agent gets a turn; one agent can be made to retry for ever by others landing first.
+
+## F35. The team rules in Git, and on GitHub
+
+*2026-12-07. `uv run pytest proof/test_team_git.py` (18 tests, about 8 seconds, throwaway repositories). The GitHub part was one run of a throwaway script against two scratch branches of the real repo, `scratch/team-line` and `scratch/team-ledger`, with Jessica's permission; both branches were deleted afterwards. No model, no spend. Task 4.8b.*
+
+**In throwaway repositories** (one bare repository as the remote, a clone per agent):
+
+- Two claims decided on the same state: the remote takes the first push and refuses the second; on looking again the second is refused by the rule (I1).
+- A landing prepared, then the task taken over by a person, then the landing sent: refused whole. `main` did not move, although on its own it could have (I5; this is the counterexample of F34 for "ledger not compared", closed).
+- Two landings on different paths prepared on the same head: the second is refused, is still refused after looking again because its work is on the old head, and lands once replayed; both changes are in `main` (I2, I7).
+- A landing is refused for a change outside its scope (a changed file mode counts), for another owner, for more than one commit, for a red proof; the proof was not run until everything else was in order.
+- Four clones racing in threads for one path: one wins. Racing for four different paths: all four win, with ids `t1` to `t4`.
+- A push straight to `main`: everything is refused until a person records it. A rewritten `main`: `resync` refuses. A ledger that is not valid: everything is refused.
+- No step changes the folder, the index or the checked-out commit of the clone.
+
+**On GitHub, one run:**
+
+| Step | Result |
+|---|---|
+| Ledger started on a scratch branch | accepted |
+| Two colliding claims prepared on the same state | first accepted, second refused |
+| Landing prepared, task taken over, landing sent as one atomic push of two branches | refused whole; the line branch did not move |
+| A landing in order | accepted; line and ledger moved together |
+| Four clones racing for one path | 1 winner, 4.1 seconds in all |
+| Four clones racing for four different paths | 4 winners with 4 different ids, 12.9 seconds in all |
+
+What it does not show:
+
+- **More than one run on GitHub,** or anything about it under load, during an outage, or from the event's network.
+- **The command, the folders and the proof run** (4.8c): here the proof is a function that returns yes or no.
+- **Real conflicts.** The tests replay by making the same change again on the new head. Two changes to the same lines cannot happen between open tasks (their scopes do not overlap); a conflict with a commit that came from outside the rules is not tested.
+- **Speed with four people's agents at once.** Every claim and landing is a round trip to GitHub and a retry when it loses; 12.9 seconds for four at once is the only figure.
+- **That nobody goes round it.** The check that `main` is where the ledger says finds a stray push after the fact. It does not prevent one.
 
 ## Limits on everything above
 
