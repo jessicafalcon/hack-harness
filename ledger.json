@@ -1,8 +1,8 @@
 {
  "approvals": [],
- "head": "85ac765cc15757caab4b39b634c56827bb8c23cd",
+ "head": "4bfe2c762545a313249e04d750d785f58687cda8",
  "outside": [],
- "positions": 10,
+ "positions": 11,
  "tasks": [
   {
    "id": "t1",
@@ -170,8 +170,8 @@
     "sentinel/",
     "suite/replay.py"
    ],
-   "status": "open"
+   "status": "landed"
   }
  ],
- "version": 23
+ "version": 24
 }
