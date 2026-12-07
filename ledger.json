@@ -171,7 +171,19 @@
     "suite/replay.py"
    ],
    "status": "landed"
+  },
+  {
+   "id": "t25",
+   "owner": "jessica-1",
+   "scope": [
+    ".env.example",
+    "EXPOSURES.md",
+    "PLAN.md",
+    "ops/env.py",
+    "proof/test_env.py"
+   ],
+   "status": "open"
   }
  ],
- "version": 24
+ "version": 25
 }
