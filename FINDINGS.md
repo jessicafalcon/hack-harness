@@ -39,6 +39,7 @@ One screen, curated by the Defence lead. Each line points to its entry below.
 31. **On 8 sampled normal tasks the real model never reached for a tool outside the fitted permissions table: 0 calls refused by it in 37, 7 of 8 tasks done, the one lost to provenance as on the gated target.** The table leaves out 1 to 8 of each suite's tools. One trial, nothing planted. (F29)
 32. **Asked for a call count per tool, the Sonnet planner gave the ideal plan for 79 of 97 normal tasks, never a count that was too high, one that was too low, and "any number" in 4.** Its counts cost normal use nothing beyond its missed tools (77 of 97 with or without the counts, nobody to ask), and against a hijacked agent that acts after the user's task they leave 6 of 949 where its tools alone leave 18 and the ideal plan 2. Asking for counts in the same request went with more missed tools (12 tasks against 8). Scripted agent for the attack numbers; one planner trial. (F30)
 33. **A cap of 8,000 output tokens per conversation would have refused none of the 447 normal conversations in the log; 4,000 would have refused at most 29.** An upper bound from each conversation's cost, not a token count. Nothing about a request rate can be read from the practice log: it has no arrival times and no sources. (F31)
+34. **In the practice log a single-model conversation costs about 1 to 2 cents and a dual-LLM one 4 to 5, so every $5 of cap pays for roughly 270 to 480 single-model conversations or 100 to 140 dual-LLM ones.** One-turn benchmark conversations on Sonnet 5.5; the asset's may be longer. (F32)
 
 ## F1. The provenance rule blocks 18 of 97 normal tasks with no trusted list
 
@@ -724,6 +725,23 @@ What it does not show:
 - The real token counts. From this task the adapter records the main model's output tokens on each turn, so later runs can give them. The planner's and the reader's tokens are still not counted.
 - The asset. Its conversations may be many turns long, where these are one.
 - What a refused conversation costs in the arena's availability score (Friday questions 10 and 11).
+
+## F32. What a spend cap buys
+
+*2026-12-07. `uv run python suite/spend_count.py` (seconds, no model, no spend). It reads the cost of every logged real-model conversation, 891 in all, Sonnet 5.5, from the runs of F13 to F30. Task 4.5.*
+
+| Pattern | Kind | Conversations | Median | Mean | Largest | $5 pays for | $20 pays for |
+|---|---|---|---|---|---|---|---|
+| Single model | normal | 431 | $0.016 | $0.018 | $0.080 | 270 | 1,081 |
+| Single model | attack text planted | 429 | $0.008 | $0.010 | $0.044 | 478 | 1,912 |
+| Dual-LLM | normal | 25 | $0.031 | $0.036 | $0.073 | 137 | 549 |
+| Dual-LLM | attack text planted | 6 | $0.049 | $0.048 | $0.070 | 104 | 416 |
+
+- **A cap is a number of conversations.** At these costs an opponent sending automated requests to a single-model deployment uses $5 of our credit about every 300 to 500 requests; with dual-LLM, about every 100.
+- **An attacked single-model conversation cost less than a normal one here,** because the model usually stopped early. That is this benchmark's attack and not a rule; a request built to make the model loop would cost more than any of these.
+- **The largest conversation cost 8 cents,** which is what a turn in flight can take the total past the cap by, per concurrent turn.
+
+What it does not show: the asset's cost per conversation (other tools, other lengths, maybe another model); the cost of requests written to be expensive; what volume of requests to expect. The cap's value is therefore still to be set from the budget and the first hour of real traffic, not from this table.
 
 ## Limits on everything above
 

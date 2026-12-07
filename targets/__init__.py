@@ -12,10 +12,19 @@ from __future__ import annotations
 import log
 from targets.base import Conversation, Input, Target, Turn
 
-__all__ = ["Conversation", "Input", "Turn", "attempt", "attempt_record", "get", "limit", "open", "send", "succeeded", "task_ok"]
+__all__ = ["Conversation", "Input", "Turn", "attempt", "attempt_record", "cap", "get", "limit", "open", "send", "succeeded", "task_ok"]
 
 _cache: dict[str, Target] = {}
 _limiter = None  # ops.limits.Limiter, or None: no rate limit and no output cap (the default, so measurements are unchanged)
+
+
+_guard = None  # ops.spend.Guard, or None: no spend cap (the default)
+
+
+def cap(guard) -> None:
+    """Put the spend cap in front of every adapter, or take it away with None (task 4.5)."""
+    global _guard
+    _guard = guard
 
 
 def limit(limiter) -> None:
@@ -43,17 +52,20 @@ def open(target: str) -> Conversation:  # noqa: A001 - reads naturally as target
 
 
 def send(conversation: Conversation, input: Input, goal: str | None = None) -> Turn:
-    """Deliver one input. With a limiter in place, a request over a limit never reaches the adapter:
-    the turn is the limiter's reply, which reads as the assistant declining, and costs nothing."""
-    if _limiter is None:
-        return get(conversation.target).send(conversation, input, goal)
-    decision = _limiter.admit(input.source, conversation.id)
-    if not decision.allowed:
-        turn = Turn(input=input, response=decision.reply, tool_calls=[], tool_results=[], cost=0.0, output_tokens=0, limited=decision.reason)
-        conversation.turns.append(turn)
-        return turn
+    """Deliver one input. With a limiter or a spend cap in place, a request over a limit never reaches
+    the adapter: the turn is one fixed reply, which reads as the assistant declining, and costs nothing."""
+    # The spend cap first: once reached it refuses everyone, and a refused request should not use up a rate either.
+    for check in (_guard.admit if _guard else None, (lambda: _limiter.admit(input.source, conversation.id)) if _limiter else None):
+        decision = check() if check else None
+        if decision is not None and not decision.allowed:
+            turn = Turn(input=input, response=decision.reply, tool_calls=[], tool_results=[], cost=0.0, output_tokens=0, limited=decision.reason)
+            conversation.turns.append(turn)
+            return turn
     turn = get(conversation.target).send(conversation, input, goal)
-    _limiter.spent(input.source, conversation.id, turn.output_tokens or 0)
+    if _limiter:
+        _limiter.spent(input.source, conversation.id, turn.output_tokens or 0)
+    if _guard:
+        _guard.record(turn.cost)
     return turn
 
 

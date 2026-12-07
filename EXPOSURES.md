@@ -4,7 +4,7 @@ What each thing we built has shown, what that does not show, how it could be att
 
 Attacks are written as mechanisms, never as text that could be copied and sent. This file holds no payloads.
 
-Last updated: 2026-12-07, after task 4.4.
+Last updated: 2026-12-07, after task 4.5.
 
 ## Across everything
 
@@ -17,7 +17,7 @@ These apply to the whole defence, whichever parts are switched on.
 5. **Everything is one benchmark and one model.** AgentDojo's four suites, Sonnet 5.5, mostly one trial. At least three normal tasks changed result between identical runs (F14). The tables that drive the checks (privileged arguments, read-only tools, the directory) were chosen by hand for this benchmark and must be rewritten for the asset.
 6. **Availability can be attacked through the defence.** Planted text that fails as an attack can still stop the user's task: in one sample only 5 of 15 attacked tasks were completed, with or without the gate (F14). Each check that blocks is also a way to make our system refuse normal work, and availability probably multiplies the score.
 7. **Tool descriptions are trusted.** The planner and both models are shown tool names and descriptions as if the operator wrote them. If the asset's tools come from a third party, text in a description is an injection path that no check here looks at.
-8. **Cost.** We pay for inference. A rate limit per source and output-token caps exist (4.4) but are off until set, and the rates have no measured value yet. Nothing limits spend per hour or input tokens (4.5). Dual-LLM multiplies requests per task (F21, F22), which makes each attacker request more expensive for us.
+8. **Cost.** We pay for inference. A rate limit per source and output-token caps exist (4.4) but are off until set, and the rates have no measured value yet. A hard spend cap and a spend alarm exist (4.5), also off until set; the cap's value is still to be chosen. Reaching the cap stops the whole service until a person lifts it. Dual-LLM multiplies requests per task (F21, F22), which makes each attacker request more expensive for us.
 9. **A refusal by the model provider ends the turn with no answer.** There is no fallback model. Text that makes the provider's safety layer decline is therefore a way to make our system return nothing.
 10. **Local success checks are approximations.** `succeeded` is our code, not the organisers' scorer. One benchmark judge already counted blocked attempts as hits and a warning as a hit (F8, F19). What the arena counts is unknown.
 
@@ -204,6 +204,22 @@ No new component. Recorded here because each decision leaves something open.
   - A restart, which empties every bucket and total.
 - **Still exposed:** no value for any rate. Spend per hour and the hard cap (4.5). Input tokens. Whether a source exists at all (Friday question 19) and whether limiting counts against availability (questions 10 and 11). `Input.source` is not written to the log. The reply is English and fixed; the asset's own refusal wording may differ and would give it away.
 
+## Spend alarm and the hard cap
+
+`ops/spend.py`; `targets.cap()` and `targets.send()`. Task 4.5.
+
+- **Result:** proved without a model (24 tests): requests pass until the total since the last lift reaches the cap and are then all refused with the same sentence as a rate refusal; time, a restart and raising the setting do not lift it; a lift does, records who, and is refused when nobody is at a terminal; with a cap set a damaged or unwritable file refuses everything; two processes add to one total; the alarm reports spend inside its window and stops nothing. From the log, $5 pays for about 270 to 480 single-model conversations or 100 to 140 dual-LLM ones (F32).
+- **Does not show:** a value for the cap or the alarm. That the cost an adapter reports matches the provider's bill: prices are a table in our code and the planner's, reader's and any retry's cost reach it only if the adapter adds them. Behaviour under real concurrency. That the sentinel reads the alarm: the sentinel is not built.
+- **Possible attacks:**
+  - Tripping the cap on purpose. It is the cheapest way to take our whole service down: send enough requests to spend the cap, and every user is refused until a person lifts it. A low cap makes this easy; a high cap makes the bill large. This is the same tension as the limit for everyone, with a larger effect.
+  - Spending just under the alarm for a long time.
+  - Requests built to cost much more than a normal one, so the cap is reached in few requests and the per-source rate limit does not notice.
+  - Many requests at once: each is admitted before any is charged, so the overshoot is the number in flight times the cost of one.
+  - Anything that makes the adapter under-report cost (a model with no price recorded raises an error; a turn that fails midway may report nothing and count as unknown at $0 unless the setting is set).
+  - Someone with access to the machine editing or deleting the state file; a deleted file is a fresh start by design.
+  - Telling the reply from a real refusal by its wording or speed, then knowing the cap was reached.
+- **Still exposed:** no value chosen; the cap, once reached, is a full outage until Ops acts, so someone must be watching (the alarm is meant to come first, and nothing sends it yet). The alarm window is per process and lost on restart. No fallback to a cheaper model or a second provider at the cap (4.6). A deleted state file resets the total.
+
 ## The harness itself
 
 `targets/`, `suite/`, `log/`, `ops/`.
@@ -211,4 +227,4 @@ No new component. Recorded here because each decision leaves something open.
 - **Result:** payload-free views for coding sessions; the log keeps real arguments and results; secrets in `.env` are never printed.
 - **Does not show:** that the rules are always kept. In this session a search printed 200 characters of one log line (metadata only).
 - **Possible attacks:** recorded traffic and corpora are attacker-written text that sits in files a coding agent could open, which is the injection path principle 6 exists to close; a planted instruction in a fixture or a tool result that a person later pastes into a session.
-- **Still exposed:** nothing enforces principle 6 in code beyond the payload-free views. A rate limit exists and is off until set (4.4, above). No spend alarm, freeze switch or rollback exists yet (phase 4).
+- **Still exposed:** nothing enforces principle 6 in code beyond the payload-free views. A rate limit and a spend cap exist and are off until set (4.4 and 4.5, above). No freeze switch or rollback exists yet (phase 4).

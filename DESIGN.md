@@ -170,6 +170,17 @@ Budget: €200–500 API credit over two providers. Featherless balance is $24.3
 - Dry runs measure cost per request so the budget is re-estimated against expected attack volume.
 - Rate limiting may count against availability; that is a Friday question.
 
+*Built 2026-12-07 (task 4.5): `ops/spend.py`, in front of every adapter through `targets.cap()`, checked before the rate limit.* What was settled in the task:
+
+- **The hard cap.** Dollars spent since the last lift, added up from the cost each turn reports. At the cap every request is refused before the model is called, with the same sentence as a rate refusal (`REPLY`), and the turn is marked `limited: "spend"`. A refused request uses none of its source's rate.
+- **Where the total lives.** One JSON file (`state/spend.json`, not committed; `HARNESS_SPEND_FILE`), read and written whole under a file lock, so a restart keeps it and several processes share it.
+- **Only Ops lifts it.** `python -m ops.spend lift --by <name>` starts the count from zero and keeps who, when and at what total. It refuses unless a person is at a terminal, so a session or a script cannot lift it. Raising the setting does not lift a tripped cap; lowering it below what is spent refuses at once.
+- **Fails closed.** With a cap set, a file that is damaged or cannot be written means every request is refused. With no cap set nothing is refused. A setting that is not a number is an error at start.
+- **A turn with no cost reported** is counted and shown, and charged `HARNESS_SPEND_UNKNOWN_TURN_USD` (0 unless set), so an adapter that cannot count cost does not make the cap blind without anyone seeing it.
+- **The alarm.** Dollars inside a sliding window (10 minutes unless set) against `HARNESS_SPEND_ALARM_USD`. It only reports, through `status()`; the sentinel sends the alert. The window is in memory and per process.
+- **Input tokens get no cap of their own.** The dollar cap counts them, since cost includes input. A limit on the size of one input belongs with the cheap input rules, which are not built.
+- **Not exact.** Checked before a turn and charged after, so the total can pass the cap by what the turns in flight cost (8 cents at most in the practice log, `FINDINGS.md` F32).
+
 *Built 2026-12-07 (task 4.4): `ops/limits.py`, asset-agnostic, in front of every adapter through `targets.limit()` and `targets.send()`.* What was settled in the task:
 
 - **What a source is.** Whatever the asset lets us tell callers apart by; the adapter puts it in `Input.source`. With none, all callers are one source, so the per-source limit becomes a limit on everyone. A separate bucket for all sources together is the one that holds when a caller changes name on every request. Only 10,000 names and conversations are remembered; later ones share one bucket, and a conversation's total is never forgotten to make room.

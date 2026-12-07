@@ -6,9 +6,9 @@ Phases 1 to 3 can only be finished in order. Phases 4 and 6 do not depend on the
 
 ## Where we are (kept current; a new session starts here)
 
-*Updated 2026-12-07, after task 4.4. Phase 4 was started on Jessica's word the same day.*
+*Updated 2026-12-07, after task 4.5. Phase 4 was started on Jessica's word the same day.*
 
-- **Done:** phases 0 and 1; phase 2 except the items on hold; phase 3 except 3.6 (needs a person) (3.7, 3.3b and 3.1b were done on 2026-12-07). Phase 4: 4.4 done. The proof is 373 model-free tests.
+- **Done:** phases 0 and 1; phase 2 except the items on hold; phase 3 except 3.6 (needs a person) (3.7, 3.3b and 3.1b were done on 2026-12-07). Phase 4: 4.4 and 4.5 done. The proof is 397 model-free tests.
 - **What exists:** the four checks and the gate; the planner; three structural patterns as working skeletons (plan-then-execute as a call count per tool, dual-LLM with handles and optional closed answers, strict tool permissions as a fixed table); the hardened system prompt for a prompt-only rule set. Real-model targets: `claude-bare`, `claude-gated`, `claude-scoped`, `claude-confirmed`, `claude-dual`, `claude-dual-confirmed`, `claude-dual-checked`, `claude-hardened`, `claude-permitted`, `claude-planned`.
 - **What the measurements say** (`FINDINGS.md` "Current truths", F1 to F26):
   - Sonnet 5.5 was not hijacked by the benchmark's built-in attack in 105 sampled pairs. Every benefit of a code check is shown only against a scripted, fully hijacked agent.
@@ -23,12 +23,14 @@ Phases 1 to 3 can only be finished in order. Phases 4 and 6 do not depend on the
 - **Real-model spend in the phase 3 session:** $1.25. **For the three leftovers Jessica set a limit of $0.75 (2026-12-07); spent so far: $0.11 (3.7). She then asked for rule 2 in the dual reader as well and said the limit goes up for it: that cost $0.29 (F28), counted on top of the $0.75. 3.3b cost $0.15 (F29). 3.1b cost $0.48 (F30). $1.03 spent in all on 2026-12-07, of $1.04. Any further real-model spend needs a new limit.**
 - **The phase 3 leftovers are done (2026-12-07):** 3.7 (F27, and the reader's rule, F28), 3.3b (F29), 3.1b (F30). The planner's counts are right where its tools are right (79 of 97 plans ideal, none too high); the real model stayed inside the permissions table and inside the plan on 8 tasks.
 - **4.4 is done (2026-12-07):** `ops/limits.py`. A token bucket per source and one for everyone, an output-token bucket per source, a total per conversation; all settings, all off until set; a refusal is one plain sentence and the turn is marked `limited`. Put in place with `targets.limit(Limiter(Settings.from_env()))`. Measured: 8,000 output tokens per conversation would have refused none of 447 logged normal conversations (F31). The rates have no measured value and need real traffic.
-- **Next task: 4.5,** the spend alarm and the hard cap that fails closed. Code only, no account and no model needed. Brief:
-  - *What it is for:* the rate limit bounds requests, not dollars. 4.5 counts what was actually spent (every adapter already reports a turn's cost) and stops at a hard cap that only Ops lifts.
-  - *Where it goes:* `ops/`, next to `ops/limits.py`, checked in `targets.send()` the same way. Reuse `REPLY` from `ops/limits.py` so a cost refusal and a rate refusal read the same, and mark the turn `limited`.
-  - *Already decided:* fails closed with a normal-looking refusal, not an error; the alarm feeds the sentinel as an alert only; only Ops lifts the cap (so it must survive a restart: a file, not memory).
-  - *To settle in the task, and say which way it went:* the alarm's shape (dollars over a sliding window against a setting); where the running total is kept so a restart does not reset it; how Ops lifts the cap; whether input tokens get a cap of their own (4.4 left input uncounted).
-  - Then 4.7 (freeze switch), which also needs no account. 4.1 to 4.3 and 4.6 need accounts or the VM.
+- **4.5 is done (2026-12-07):** `ops/spend.py`. A hard cap on dollars since the last lift, kept in `state/spend.json`; at the cap everything is refused with the same sentence as a rate refusal; `python -m ops.spend lift --by <name>` lifts it and only works for a person at a terminal; a damaged file refuses everything. The alarm (dollars in a sliding window) only reports through `status()`. Put in place with `targets.cap(Guard(Settings.from_env()))`. Measured: $5 pays for about 270 to 480 single-model conversations (F32). No value is chosen for the cap or the alarm.
+- **Next task: 4.7,** the freeze switch. Code only, no account and no model needed. Brief:
+  - *What it is for:* one action by Ops that stops the defended system answering (or stops agents landing changes) at once, for a break we cannot patch quickly or a bill we cannot explain. `DESIGN.md` "Hotfix loop" and "Sentinel" say what it is for; read them first, because "freeze" may mean freezing deploys, freezing the service, or both, and the task must say which.
+  - *Where it goes:* `ops/`, checked in `targets.send()` before the spend cap, with the same `REPLY` and `limited: "frozen"`.
+  - *Already decided:* a person decides, never the sentinel; it must survive a restart (a file, as the cap does); a refusal looks like a normal refusal.
+  - *To settle in the task, and say which way it went:* what is frozen (all requests, one source, acting tools only so that read-only answers keep availability); who may unfreeze; whether freezing is also a file the landing gate checks.
+  - After that, the rest of phase 4 needs accounts or the VM (4.1 to 4.3, 4.6) and waits on a person.
+  - *Open from 4.4 and 4.5, none blocking:* no value chosen for any rate, the cap or the alarm (needs real traffic and the budget); the sentinel that would read `Limiter.counters()` and `Guard.status()` is not built; `Input.source` is not logged; the planner's and reader's output tokens are not counted.
 - **Waiting on a person:** 2.6b (stronger attack text), 2.8 inputs if any, 3.6 (fixtures per technique), 4.1 (accounts and the VM), phase 6 (team).
 - **Open items carried over from the phase 3 session** (none blocks 4.4; pick up when its turn comes, and do not lose them):
   - *Decisions still Jessica's:* whether closed answers (`check_data`) are part of the dual-LLM pattern we bring (F23); which pattern to bring at all is a Friday-night choice (7.4).
@@ -103,7 +105,7 @@ Phases 1 to 3 can only be finished in order. Phases 4 and 6 do not depend on the
 - [ ] 4.2 Proof wired into `avp.toml`; landing and `avp revert` tried once
 - [ ] 4.3 Deploy and rollback scripts
 - [x] 4.4 Per-source rate limit and output-token caps: `ops/limits.py`, in front of every adapter, off until set; what a cap would have refused of logged normal use (`FINDINGS.md` F31)
-- [ ] 4.5 Spend alarm and the hard cap that fails closed with a normal-looking refusal
+- [x] 4.5 Spend alarm and the hard cap that fails closed with a normal-looking refusal: `ops/spend.py`, total kept in a file, lifted only by a person at a terminal; what a cap buys (`FINDINGS.md` F32)
 - [ ] 4.6 Second provider configured and tried
 - [ ] 4.7 Freeze switch
 
