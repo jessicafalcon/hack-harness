@@ -45,7 +45,7 @@ One screen, curated by the Defence lead. Each line points to its entry below.
 37. **GitHub refuses the second of two colliding changes and takes an atomic push of two branches whole or not at all, which is the one step the team rules assume.** Tried once on scratch branches of the real repo: of four clones racing for one path, one won. A claim takes a few seconds. (F35)
 38. **The proof took 3 seconds before the team rules and 29 with them; leaving their slow tests out of landings that do not touch the team files brings it back to 3.** The whole proof also passes in a fresh task folder with no `.env` and a new environment, 28 seconds the first time. (F36)
 39. **The first real use of the team command found two defects that no test had: the macOS keychain asked the person for a password on every call, and a failed login crashed the command.** Both are fixed, and the fix was the first change landed through the command itself. One laptop, one person. (F37)
-40. **A hook now refuses an edit outside the task's scope, a push from the repo and a commit in the main checkout, before they happen.** Proved on what the hook answers; that Claude Code obeys the answer is not confirmed until a session started after it tries. (F38)
+40. **A hook now refuses an edit outside the task's scope, a push from the repo and a commit in the main checkout, before they happen.** Proved on what the hook answers, and seen live three times in the session that built it: two edits refused, one inside the scope let through. (F38)
 
 ## F1. The provenance rule blocks 18 of 97 normal tasks with no trusted list
 
@@ -916,7 +916,7 @@ In throwaway repositories the hook refuses: an edit outside the task's scope (na
 
 What it does not show:
 
-- **That Claude Code acts on the answer.** The tests check the JSON the hook prints, not that a session's tool call is in fact stopped. This session started before the hook existed; the first session started after it will show whether edits are refused. Until then the hook is unconfirmed in use.
+- **More than a few live refusals.** After the hook landed and the main checkout was brought up to date, the session that built it tried three edits with the edit tool. One of `PLAN.md` in the main checkout: refused, with the hook's message. One of `CLAUDE.md` in the task folder, outside the scope of the open task: refused, naming the task and its scope. One of this file in the task folder, inside the scope: it went through. So the hook is picked up without restarting the session, and Claude Code acts on its answer. A refused shell command, and a session on another laptop, have not been seen live.
 - **The system's Python on other laptops.** The hook is run as `python3` outside the project's environment. Here that is Python 3.14; it uses nothing newer than 3.9 as far as was checked by reading, and was not run on 3.9.
 - **Commands that hide the push:** a script that pushes, `gh` used to push, an alias, `sh -c` with the words split. The check is on the text of the command.
 - **False refusals.** Any command whose text has `git`, then `push` later in the same part of the line, is refused: writing those words in a message to `echo` is enough.

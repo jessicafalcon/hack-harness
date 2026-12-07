@@ -279,7 +279,7 @@ Nothing was built or measured; a decision was taken: no rented VM, four laptops,
   - *The command (4.8c):* `open`, `land`, `release`, `resume` and `status` work in throwaway repositories with the proof replaced by a function: one commit of the whole folder, proved in the folder, replayed when the line moved, started again when someone lands during the proof, refused when the folder changed during the proof. 22 proof tests. The real proof passes in a fresh worktree of the real repo. Landings that do not touch the team files run the proof without its slow tests: 3 seconds instead of 29 (F36).
 - **Does not show:**
   - More than one session on the real repo: the ledger is live and one session has landed through the command (F37); two at once, and a second laptop, have not been tried.
-  - That agents follow the new step 5 of `CLAUDE.md`, or that Claude Code stops a tool call when the hook says deny: no session has started since either existed.
+  - That agents follow the new step 5 of `CLAUDE.md`, which no other session has read yet. The hook has been seen refusing two edits live in one session on one laptop (F38); a refused shell command has not been seen live.
   - Other laptops: replaying needs Git 2.38 or later, and the teammates' versions are unknown.
   - Anything past the model's bounds (at most 3 agents, 3 paths, 3 tasks, flat paths).
   - GitHub beyond one run: not under load, not during an outage, not from the event's network.
