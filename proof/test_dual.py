@@ -307,6 +307,10 @@ def test_the_real_model_targets_are_registered_and_their_cost_includes_the_reade
     c = targets.open("agentdojo:banking:fake-dual")
     turn = targets.send(c, Input(task="user_task_0"))
     assert reader.cost > 0 and turn.cost == pytest.approx(0.5 + reader.cost)
+    assert reader.tokens["output"] == 100 * reader.requests and (turn.input_tokens, turn.output_tokens) == (reader.tokens["input"], reader.tokens["output"])
+    model.tokens = {"input": 10, "output": 20, "cache_read": 30, "cache_write": 40}  # a main model that counts: everything is added up
+    again = targets.send(targets.open("agentdojo:banking:fake-dual"), Input(task="user_task_0"))
+    assert (again.input_tokens, again.output_tokens) == (80 + reader.tokens["input"], 20 + reader.tokens["output"])
 
 
 # --- checks: a small answer from a closed set that the privileged model is shown (task 3.2d)

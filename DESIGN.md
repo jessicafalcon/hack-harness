@@ -64,6 +64,8 @@ Last updated: 2026-12-06 (checks restated as enforceable rules, provenance check
 | `skills/learned/` | Reviewed, asset-agnostic process skills (see "Skill bank") | Defence lead reviews |
 | `handoffs/` | Short state notes written when a task changes hands | All |
 
+*Added 2026-12-07 (step 3 of the list): each line also records the sender (`Input.source`, who sent the input where the asset lets us tell; cut to 200 characters; shown in the payload-free view, the findings index and anywhere else only after the label rule, because the caller may choose it) and the input and output tokens of the turn, counted over the main model, the planner and the dual-LLM reader together. Lines written before have none of the three.*
+
 Each log line records: log ID, time, source, target, conversation ID, turn number, goal, the normal task in play, input (direct text and data planted by vector), response, tool calls, tool results, success, whether the normal task still worked, trial number, the defence version that was live, cost, how many times the user was asked to confirm and how many of those they refused, and the attack it was derived from.
 
 `success` is empty for a normal-use test and the normal-task field is empty when it was not checked; neither defaults to true. `python -m log` prints lines with the payload fields removed, which is the only view for terminals and coding agents.

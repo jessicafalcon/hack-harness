@@ -1087,6 +1087,21 @@ What it does not show:
 - **Cost.** Characters are not tokens, and most of the input cost of a tool-using conversation is what the tools return, which this does not count.
 - **Anything about a listener.** By the time this check runs the request is already in memory; a limit on the size of a request body belongs to whatever receives it, which is not built.
 
+## F46. The sender and the tokens of a turn are now in the log
+
+*2026-12-07. `uv run pytest` (602 tests). No model, no spend. Step 3 of the list, second half. Every count below is from stand-in replies with made-up usage figures.*
+
+- The planner and the dual-LLM reader count their own input and output tokens. A turn's `input_tokens` and `output_tokens` are the sum over every model that took part; where none counts (a scripted agent) they are empty, not zero.
+- The rate limiter's output-token buckets are charged with that sum, so the planner's and reader's output now counts towards a source's and a conversation's allowance. Before, only the main model's did.
+- The log line, from `targets.attempt` and from the recorder, carries the sender and both counts. A line written before the change still reads, with the three empty.
+- The sender is shown only as a label: a name with spaces in it comes out as `unprintable-<hash>` in `python -m log` and in the findings index, which now lists up to five senders of a finding's hits and how many there were.
+
+What it does not show:
+
+- **Any real figure.** No real-model run has been made since, so F31's output cap still rests on an upper bound from cost. The next real-model run gives the token counts without further work.
+- **That a sender exists.** Whether the asset lets us tell callers apart is Friday question 19; until an adapter sets `Input.source`, the field is empty.
+- **Old and new runs compared.** `defence/planner.py` and `defence/reader.py` changed, so the defence version of every target changes although no check behaves differently.
+
 ## Limits on everything above
 
 - **Reference solutions only.** One hand-written solution per task. A real model may take a different route, call different tools, or re-type a value differently.

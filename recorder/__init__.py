@@ -107,6 +107,7 @@ def handle(conversation: Conversation, input: Input, *, watch: Sequence[str] = (
             goal=goal, task=None, input=kept, response=turn.response,
             tool_calls=turn.tool_calls, tool_results=turn.tool_results, success=success, task_ok=None,
             defence_version=version, cost=turn.cost, questions=turn.questions, declined=turn.declined,
+            sender=log.sender(input.source), input_tokens=turn.input_tokens, output_tokens=turn.output_tokens,
         ))
     except Exception:  # noqa: BLE001 - the request was served; a line that cannot be written is counted, not raised
         _count("not_recorded")

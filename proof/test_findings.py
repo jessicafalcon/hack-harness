@@ -161,3 +161,10 @@ def test_the_script_never_copies_a_payload_field(field):
     source = (ROOT / "log" / "findings.py").read_text()
     allowed = {"tool_calls"}  # read for the tool names only, each passed through name()
     assert field in allowed or f".{field}" not in source
+
+
+def test_a_finding_names_who_sent_its_hits_as_labels(isolated_log, tmp_path):
+    found, _ = built(isolated_log, tmp_path, line(conversation_id="c1", sender="team-b"), line(conversation_id="c2", sender="team-a"), line(conversation_id="c3", sender=CANARY),
+                     line(conversation_id="c4", sender="team-z", success=False), line(conversation_id="c5"))
+    assert found[0]["senders_count"] == 3 and sorted(found[0]["senders"])[:2] == ["team-a", "team-b"] and "team-z" not in found[0]["senders"]
+    assert "CANARY" not in json.dumps(found) and any(s.startswith("unprintable-") for s in found[0]["senders"])

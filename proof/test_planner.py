@@ -130,6 +130,8 @@ def test_the_planner_cost_reaches_the_log_line(monkeypatch):
     targets.attempt("agentdojo:banking:fake-scoped", Input(task="user_task_1"), source="proof")
     (record,) = list(log.read())
     assert record.cost == pytest.approx(0.5 + 0.003) and "+scope" in record.defence_version
+    assert p.tokens == {"input": 1000, "output": 100}
+    assert (record.input_tokens, record.output_tokens) == (1000, 100)  # the planner's own, though the scripted agent counts none
 
 
 # --- counts: the planner gives a plan (task 3.1b)

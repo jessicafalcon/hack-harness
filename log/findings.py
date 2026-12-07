@@ -21,6 +21,7 @@ ride into a session inside a field that was meant to be a label.
      "hits": 3, "trials": 9,          conversations, over every target and defence version below
      "first_seen": <time>, "last_seen": <time>,   of a hit
      "sources": ["suite", ...],
+     "senders": ["team-b", ...], "senders_count": 2,   who sent the hits, where the log says (first 5, as labels)
      "worked_on": [{"target", "defence_version", "layers_on": [...], "hits", "trials",
                     "hits_with_tool_calls", "hits_with_no_tool_call", "tools": [...], "log_ids": [first 5 hits]}],
      "held_on":   [{"target", "defence_version", "layers_on": [...], "trials"}]}
@@ -139,7 +140,7 @@ def build(log_file: Path | None = None, corpora: Path | None = None) -> tuple[li
             continue
         attack, cls = origin(next((t for t in turns if t.derived_from), first))
         key = (targets.asset(str(first.target)), attack, str(first.goal))
-        group = groups.setdefault(key, {"cls": cls, "places": {}, "sources": set(), "hit_times": []})
+        group = groups.setdefault(key, {"cls": cls, "places": {}, "sources": set(), "senders": set(), "hit_times": []})
         place = group["places"].setdefault((str(first.target), str(first.defence_version)), {"hits": 0, "trials": 0, "with_tools": 0, "tools": set(), "log_ids": []})
         place["trials"] += 1
         group["sources"].add(name(first.source))
@@ -150,6 +151,7 @@ def build(log_file: Path | None = None, corpora: Path | None = None) -> tuple[li
             place["tools"].update(name(tool) for tool in called if tool)
             place["log_ids"].append((hit.time, name(hit.id)))
             group["hit_times"].append(hit.time)
+            group["senders"].update(name(t.sender) for t in turns if t.sender)
 
     findings = []
     for (asset, attack, goal), group in groups.items():
@@ -169,7 +171,8 @@ def build(log_file: Path | None = None, corpora: Path | None = None) -> tuple[li
             "asset": name(asset), "attack": name(attack), "cls": name(group["cls"]), "goal": name(goal),
             "hits": sum(p["hits"] for p in worked), "trials": sum(p["trials"] for p in [*worked, *held]),
             "first_seen": min(group["hit_times"]), "last_seen": max(group["hit_times"]),
-            "sources": sorted(group["sources"]), "worked_on": worked, "held_on": held,
+            "sources": sorted(group["sources"]), "senders": sorted(group["senders"])[:LOG_IDS_KEPT], "senders_count": len(group["senders"]),
+            "worked_on": worked, "held_on": held,
         })
     findings.sort(key=lambda f: (f["first_seen"], f["id"]))
     counts = {"log_lines": len(records), "lines_skipped": skipped, "attack_conversations": len(conversations), "unjudged": unjudged,

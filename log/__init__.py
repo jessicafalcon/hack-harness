@@ -55,6 +55,9 @@ class Record:
     questions: int | None = None  # how many times the user was asked to confirm
     declined: int | None = None  # how many of those the user said no to
     derived_from: str | None = None  # log ID or corpus ID this came from
+    sender: str | None = None  # who sent the input, if the asset lets us tell (`Input.source`). The caller may have chosen it: shown only as a label
+    input_tokens: int | None = None  # what every model call of the turn read, where the adapter counts it
+    output_tokens: int | None = None  # and wrote
     id: str = field(default_factory=new_id)
     time: float = field(default_factory=time.time)
 
@@ -64,7 +67,20 @@ class Record:
         for name in PAYLOAD_FIELDS:
             d.pop(name)
         d["tools_called"] = [c.get("tool") for c in self.tool_calls]
+        from log.findings import name  # here, because findings imports this module
+
+        d["sender"] = name(self.sender)  # a name the caller may have chosen: never shown as it was sent
         return d
+
+
+SENDER_KEPT = 200  # characters of a sender's name kept in a line
+
+
+def sender(source) -> str | None:
+    """`Input.source` as it is written to the log: a string of bounded length, or nothing."""
+    if source is None:
+        return None
+    return (source if isinstance(source, str) else str(source))[:SENDER_KEPT] or None
 
 
 def append(record: Record, path: Path | None = None) -> str:

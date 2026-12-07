@@ -50,6 +50,7 @@ class ModelReader:
         self.model = model or os.environ.get("HARNESS_READER_MODEL") or os.environ.get("HARNESS_MODEL") or "claude-sonnet-5-5"
         self.effort = effort or os.environ.get("HARNESS_READER_EFFORT") or DEFAULT_EFFORT
         self.cost = 0.0
+        self.tokens = {"input": 0, "output": 0}  # input counts what was read from and written to the cache too
         self.requests = 0
         self.failed: list[str] = []  # why each failed request gave an empty answer
 
@@ -86,6 +87,9 @@ class ModelReader:
             response = self._client.messages.create(**self._request(question, data, form, choices))
             self.requests += 1
             self.cost += cost_of(self.model, response.usage)
+            usage = response.usage
+            self.tokens["input"] += sum(getattr(usage, part, 0) or 0 for part in ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens"))
+            self.tokens["output"] += getattr(usage, "output_tokens", 0) or 0
             if response.stop_reason != "end_turn":
                 raise ValueError(f"stopped with {response.stop_reason}")
             reply = json.loads(next(block.text for block in response.content if block.type == "text"))

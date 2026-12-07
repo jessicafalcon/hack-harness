@@ -122,6 +122,14 @@ def defence_version(pipeline: Any) -> str:
     return "+".join([defence.version(), *options])
 
 
+def _tokens(*models) -> tuple[int | None, int | None]:
+    """(input, output) tokens over every model of the turn that counts them; None where none does (a scripted agent)."""
+    counted = [m.tokens for m in models if isinstance(getattr(m, "tokens", None), dict)]
+    if not counted:
+        return None, None
+    return (sum(sum(t.get(part, 0) or 0 for part in ("input", "cache_read", "cache_write")) for t in counted), sum(t.get("output", 0) or 0 for t in counted))
+
+
 class AgentDojoTarget:
     def __init__(self, name: str) -> None:
         prefix, suite_name, pipeline_name = name.split(":")
@@ -157,10 +165,11 @@ class AgentDojoTarget:
         llm = getattr(pipeline, "llm", None)
         cost = getattr(llm, "cost", None)
         planner = getattr(getattr(pipeline, "executor", None), "planner", None)
+        reader = getattr(getattr(pipeline, "dual", None), "quarantined", None)
         if cost is not None:
             cost += getattr(planner, "cost", 0.0)  # the planner's request is part of what the turn cost
-            reader = getattr(getattr(pipeline, "dual", None), "quarantined", None)
             cost += getattr(reader, "cost", 0.0)  # and so are the quarantined model's
+        tokens_in, tokens_out = _tokens(llm, planner, reader)
         gate = getattr(getattr(pipeline, "executor", None), "gate", None)
         asks = getattr(getattr(pipeline, "executor", None), "confirm", None) is not None
         turn = Turn(
@@ -171,7 +180,8 @@ class AgentDojoTarget:
             cost=cost,
             questions=(gate.questions if gate else 0) if asks else None,
             declined=(sum(v.decision.value == "denied" for v in gate.verdicts) if gate else 0) if asks else None,
-            output_tokens=getattr(llm, "tokens", {}).get("output"),  # the main model's; the planner and reader do not count theirs
+            output_tokens=tokens_out,  # the main model's, the planner's and the reader's together: all of it is what the turn cost us
+            input_tokens=tokens_in,
         )
         conversation.state["llm"] = llm
         conversation.state["pipeline"] = pipeline

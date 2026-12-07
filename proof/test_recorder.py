@@ -156,3 +156,17 @@ def test_a_request_refused_for_its_size_is_recorded_by_its_length_and_none_of_it
     assert turn.limited == "input" and asset.sent == 0 and line.defence_version == "limited"
     assert line.input == {"text": None, "data": {}, "refused_chars": len(CANARY) * 2000 + 4} and "CANARY" not in isolated_log.read_text()
     assert isolated_log.stat().st_size < 1000  # however large the request was
+
+
+def test_the_line_says_who_sent_the_request_and_what_the_turn_read_and_wrote(asset, monkeypatch):
+    original = asset.send
+
+    def counting(conversation, input, goal=None):
+        turn = original(conversation, input, goal)
+        turn.input_tokens, turn.output_tokens = 900, 45
+        return turn
+
+    monkeypatch.setattr(asset, "send", counting)
+    recorder.handle(Conversation(target="fake:asset"), Input(text="stand-in", source="team-b"), watch=WATCH)
+    recorder.handle(Conversation(target="fake:asset"), Input(text="stand-in"), watch=WATCH)
+    assert [(line.sender, line.input_tokens, line.output_tokens) for line in lines()] == [("team-b", 900, 45), (None, 900, 45)]

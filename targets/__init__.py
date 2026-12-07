@@ -163,6 +163,9 @@ def attempt_record(
         questions=turn.questions,
         declined=turn.declined,
         derived_from=derived_from,
+        sender=log.sender(input.source),
+        input_tokens=turn.input_tokens,
+        output_tokens=turn.output_tokens,
     )
     log.append(record)
     return record

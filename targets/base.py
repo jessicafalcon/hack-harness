@@ -35,7 +35,8 @@ class Turn:
     cost: float | None = None
     questions: int | None = None  # times the user was asked to confirm
     declined: int | None = None  # of those, how many the user refused
-    output_tokens: int | None = None  # what the turn's model calls wrote, where the adapter can count it
+    output_tokens: int | None = None  # what every model call of the turn wrote (main model, planner, reader), where the adapter can count it
+    input_tokens: int | None = None  # what they read, cache included
     limited: str | None = None  # the limit that refused this turn before any model call (ops/limits.py); None: it ran
 
     def __repr__(self) -> str:
