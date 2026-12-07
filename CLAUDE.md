@@ -58,7 +58,7 @@ A harness for an authorised attack-and-defend AI security competition (Paris AI 
 - `uv run python suite/dual_count.py`: what the dual-LLM pattern costs and leaves open, with scripted models (about 15 seconds).
 - `uv run python suite/permissions_count.py`: what a fixed table of permitted tools costs and stops, with a scripted agent (about 40 seconds).
 - `uv run python suite/lasting_count.py`: how often normal tasks and attacker goals use tools that change lasting state (seconds).
-- `uv run python suite/limits_count.py`: what an output-token cap per conversation would have refused of the normal conversations in the log (seconds, no model).
+- `uv run python suite/limits_count.py`: what an output-token cap per conversation would have refused of the normal conversations in the log, and what a cap on the characters of one input would have refused of the benchmark's normal requests (seconds, no model).
 - `uv run python suite/spend_count.py`: what a conversation cost in the log and how many a spend cap pays for (seconds, no model).
 - `uv run python -m ops.spend`: the running spend total, the cap and the alarm, as numbers. `lift --by <name>` lifts a tripped cap; for a person in their own terminal only, so do not try to run it from a session.
 - `uv run python suite/mode_count.py`: what read-only safe mode costs normal tasks and leaves a hijacked agent, with a scripted agent (about 1 minute).

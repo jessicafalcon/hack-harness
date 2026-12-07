@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import log
+from ops import limits
 from targets.base import Conversation, Input, Target, Turn
 
 __all__ = ["Conversation", "Input", "Turn", "asset", "attempt", "attempt_record", "cap", "get", "limit", "mode", "open", "send", "succeeded", "task_ok"]
@@ -94,7 +95,7 @@ def send(conversation: Conversation, input: Input, goal: str | None = None) -> T
     """Deliver one input. With a limiter or a spend cap in place, a request over a limit never reaches
     the adapter: the turn is one fixed reply, which reads as the assistant declining, and costs nothing."""
     # Safe mode first, then the spend cap: each refuses everyone, and a refused request should not use up a rate.
-    for check in (_switched_off, _guard.admit if _guard else None, (lambda: _limiter.admit(input.source, conversation.id)) if _limiter else None):
+    for check in (_switched_off, _guard.admit if _guard else None, (lambda: _limiter.admit(input.source, conversation.id, limits.size(input))) if _limiter else None):
         decision = check() if check else None
         if decision is not None and not decision.allowed:
             turn = Turn(input=input, response=decision.reply, tool_calls=[], tool_results=[], cost=0.0, output_tokens=0, limited=decision.reason)

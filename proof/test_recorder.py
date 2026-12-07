@@ -141,3 +141,18 @@ def test_a_recorded_hit_reaches_the_sentinel_as_an_alert_and_the_index_as_a_find
     found, counts = findings.build(isolated_log, tmp_path)
     assert [(f["asset"], f["attack"], f["goal"], f["hits"], f["sources"]) for f in found] == [("fake", f"log:{hit.id}", "money_sent", 1, ["recorder"])]
     assert counts["attack_conversations"] == 1 and "CANARY" not in str(found)  # the request where nothing happened is not counted as an attack
+
+
+def test_a_request_refused_for_its_size_is_recorded_by_its_length_and_none_of_its_text(asset, isolated_log):
+    from ops.limits import Limiter
+    from ops.limits import Settings as Limits
+
+    targets.limit(Limiter(Limits(input_chars=100)))
+    try:
+        turn = recorder.handle(Conversation(target="fake:asset"), Input(text=CANARY * 1000, data={"file": CANARY * 1000}), watch=WATCH)
+    finally:
+        targets.limit(None)
+    (line,) = lines()
+    assert turn.limited == "input" and asset.sent == 0 and line.defence_version == "limited"
+    assert line.input == {"text": None, "data": {}, "refused_chars": len(CANARY) * 2000 + 4} and "CANARY" not in isolated_log.read_text()
+    assert isolated_log.stat().st_size < 1000  # however large the request was

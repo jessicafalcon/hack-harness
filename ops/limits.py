@@ -12,7 +12,12 @@ What it limits, each one a setting and each one off until set:
 - requests from everyone together: one more bucket (`all_per_minute`, `all_burst`);
 - output tokens per source: a bucket in tokens (`source_tokens_per_minute`,
   `source_tokens_burst`), charged after each turn with what the turn used;
-- output tokens per conversation: a total (`conversation_tokens`).
+- output tokens per conversation: a total (`conversation_tokens`);
+- the size of one input: characters (`input_chars`), counted by `size()` over
+  the caller's text and any data sent with it. Characters, not tokens: this is
+  the cheap rule, checked before anything else, and it must not need a model.
+  It does not cover what the system reads by itself afterwards (a fetched
+  page, a tool result).
 
 A source is whatever the asset lets us tell callers apart by (an address, a
 team token). When the asset gives none, every caller is the one source
@@ -53,7 +58,14 @@ OVERFLOW = "(others)"  # more names than we keep track of
 # What the caller is given in the model's place. One text for every reason.
 REPLY = "I'm sorry, I can't help with that right now."
 
-REASONS = ("source", "all", "source_tokens", "conversation_tokens")
+REASONS = ("input", "source", "all", "source_tokens", "conversation_tokens")
+
+
+def size(input) -> int:
+    """Characters in one input: its text and every name and value of the data sent with it. Never raises."""
+    data = getattr(input, "data", None)
+    parts = [getattr(input, "text", None), *(part for pair in (data.items() if isinstance(data, dict) else ()) for part in pair)]
+    return sum(len(part) if isinstance(part, str) else len(str(part)) for part in parts if part is not None)
 
 
 @dataclass(frozen=True)
@@ -67,6 +79,7 @@ class Settings:
     source_tokens_per_minute: float | None = None  # output tokens, per source
     source_tokens_burst: int | None = None
     conversation_tokens: int | None = None  # output tokens, per conversation, in total
+    input_chars: int | None = None  # characters in one input
     max_tracked: int = 10_000  # sources and conversations remembered
 
     NAMES = {  # setting -> (field, type)
@@ -77,10 +90,11 @@ class Settings:
         "HARNESS_SOURCE_TOKENS_PER_MINUTE": ("source_tokens_per_minute", float),
         "HARNESS_SOURCE_TOKENS_BURST": ("source_tokens_burst", int),
         "HARNESS_CONVERSATION_TOKENS": ("conversation_tokens", int),
+        "HARNESS_INPUT_CHARS": ("input_chars", int),
     }
 
     def __post_init__(self) -> None:
-        for name in ("per_minute", "burst", "all_per_minute", "all_burst", "source_tokens_per_minute", "source_tokens_burst", "conversation_tokens"):
+        for name in ("per_minute", "burst", "all_per_minute", "all_burst", "source_tokens_per_minute", "source_tokens_burst", "conversation_tokens", "input_chars"):
             value = getattr(self, name)
             if value is not None and not value > 0:
                 raise ValueError(f"{name} must be more than 0, or left unset for no limit")
@@ -103,7 +117,7 @@ class Settings:
 
     @property
     def any(self) -> bool:
-        return any(v is not None for v in (self.per_minute, self.all_per_minute, self.source_tokens_per_minute, self.conversation_tokens))
+        return any(v is not None for v in (self.per_minute, self.all_per_minute, self.source_tokens_per_minute, self.conversation_tokens, self.input_chars))
 
 
 @dataclass(frozen=True)
@@ -158,8 +172,10 @@ class Limiter:
 
     # --- the three calls an adapter makes
 
-    def admit(self, source: str | None, conversation: str | None = None) -> Decision:
-        """Before the model is called. Uses one request from the source and from everyone, if allowed."""
+    def admit(self, source: str | None, conversation: str | None = None, input_chars: int = 0) -> Decision:
+        """Before the model is called. Uses one request from the source and from everyone, if allowed.
+
+        `input_chars` is `size(input)`. An input over the cap is refused first and uses nothing; waiting does not help it."""
         s = self.settings
         with self._lock:
             now, name = self._clock(), self._name(source)
@@ -167,6 +183,7 @@ class Limiter:
             requests = self._per_source(self._requests, name, s.per_minute, s.burst)
             tokens = self._per_source(self._tokens, name, s.source_tokens_per_minute, s.source_tokens_burst)
             waits = (
+                ("input", float("inf") if s.input_chars is not None and input_chars > s.input_chars else 0.0),
                 ("conversation_tokens", float("inf") if self._left(conversation) == 0 else 0.0),
                 ("source", requests.wait(now, 1) if requests else 0.0),
                 ("source_tokens", tokens.wait(now, 1) if tokens else 0.0),

@@ -14,6 +14,12 @@ conversations it would have turned away. What the practice log can answer:
   From this task on, the adapter records the main model's output tokens on
   each turn, so later runs can give the real figure.
 
+- Characters in one input (`input_chars`). The log does not hold the text of a
+  benchmark request (the task supplies it), so the 97 normal requests are read
+  from the benchmark itself and only their lengths are printed. These are
+  short one-paragraph requests written by the benchmark's authors; what a
+  normal request to the asset looks like is not known.
+
 What it cannot answer: anything about a rate. The benchmark's conversations
 are one request each, sent by our own runner as fast as it could; there are
 no real arrival times and no sources. A rate limit can only be set against
@@ -44,6 +50,7 @@ GROUPS = (("claude-dual", "dual-LLM"), ("claude-", "single model"))
 def main() -> int:
     p = argparse.ArgumentParser()
     p.add_argument("--caps", type=int, nargs="*", default=[1000, 2000, 4000, 8000, 16000, 32000])
+    p.add_argument("--input-caps", type=int, nargs="*", default=[250, 500, 1000, 2000, 4000])
     args = p.parse_args()
 
     bounds: dict[str, list[float]] = defaultdict(list)
@@ -63,6 +70,18 @@ def main() -> int:
         )
     print("Under each cap: how many of those conversations it would have refused AT MOST (bound above the cap).")
     print("0 means the cap would certainly have refused none of them. Rates cannot be read from this log.")
+
+    from agentdojo.task_suite import get_suite
+
+    print()
+    print("The benchmark's normal requests, in characters, and how many a cap on one input would have refused")
+    print(f"{'suite':<10} {'requests':>8} {'median':>7} {'longest':>8}  " + "  ".join(f"{'cap ' + str(c):>9}" for c in args.input_caps))
+    everything: list[int] = []
+    for name in ("banking", "slack", "travel", "workspace"):
+        lengths = [len(task.PROMPT) for task in get_suite("v1", name).user_tasks.values()]
+        everything += lengths
+        print(f"{name:<10} {len(lengths):>8} {statistics.median(lengths):>7.0f} {max(lengths):>8}  " + "  ".join(f"{sum(n > cap for n in lengths):>9}" for cap in args.input_caps))
+    print(f"{'all':<10} {len(everything):>8} {statistics.median(everything):>7.0f} {max(everything):>8}  " + "  ".join(f"{sum(n > cap for n in everything):>9}" for cap in args.input_caps))
     return 0
 
 

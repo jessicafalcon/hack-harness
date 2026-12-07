@@ -187,7 +187,7 @@ Budget: €200–500 API credit over two providers. Featherless balance is $24.3
 
 **Cost exposure.** We pay for inference on our defended system, so other teams' automated attacks spend our credit. Controls, all in code:
 
-- Cheap input rules reject before the model is called.
+- Cheap input rules reject before the model is called. *Built 2026-12-07:* a cap on the characters in one input (`HARNESS_INPUT_CHARS`, `ops/limits.py`), off until set. Counted over the caller's text and any data sent with it; checked before every other limit, so an oversized request uses nothing and is answered with the same sentence as a rate refusal. Characters, not tokens, so that no model or tokenizer is needed. The recorder writes a request refused for its size as its length and none of its text. Not covered: what the system reads afterwards by itself (a fetched page, a tool result), and the growing history of a long conversation. No value is chosen: the benchmark's normal requests are at most 712 characters (F45), which says nothing about the asset's.
 - Per-source rate limit and a cap on output tokens per request.
 - A spend-rate alarm feeding the sentinel, and a hard cap that only Ops lifts.
 - Dry runs measure cost per request so the budget is re-estimated against expected attack volume.

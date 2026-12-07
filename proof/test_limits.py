@@ -185,7 +185,7 @@ def test_counters_are_numbers_per_source_and_nothing_acts_on_them():
     lim.admit("team-a", "c1")
     lim.spent("team-a", "c1", 250)
     assert lim.counters()["team-a"] == {
-        "admitted": 1, "refused_source": 1, "refused_all": 0, "refused_source_tokens": 0, "refused_conversation_tokens": 0, "output_tokens": 250,
+        "admitted": 1, "refused_input": 0, "refused_source": 1, "refused_all": 0, "refused_source_tokens": 0, "refused_conversation_tokens": 0, "output_tokens": 250,
     }
 
 
@@ -284,3 +284,33 @@ def test_without_an_allowance_the_model_call_is_as_it_was():
     llm = ClaudeLLM(client=client, model="claude-sonnet-5-5", max_tokens=800)
     llm.query("Hello.", FunctionsRuntime([]), None, [{"role": "user", "content": [{"type": "text", "content": "Hello."}]}])
     assert client.requests[0]["max_tokens"] == 800 and llm.limited is False
+
+
+# --- the size of one input (step 3 of the list for building alone)
+
+
+def test_an_input_over_the_size_cap_is_refused_first_uses_nothing_and_waiting_does_not_help():
+    from ops.limits import size
+
+    made = Limiter(Settings(input_chars=100, per_minute=60, burst=1), clock=lambda: 0.0)
+    refused = made.admit("a", "c1", 101)
+    assert (refused.allowed, refused.reason, refused.retry_after, refused.reply) == (False, "input", float("inf"), REPLY)
+    assert made.admit("a", "c1", 100).allowed  # the refused one took nothing from the bucket of one
+    assert made.admit("a", "c1", 101).reason == "input"  # the size is judged before the rate: the answer does not say the bucket is empty
+    assert made.counters()["a"] == {"admitted": 1, "refused_input": 2, "refused_source": 0, "refused_all": 0, "refused_source_tokens": 0, "refused_conversation_tokens": 0, "output_tokens": 0}
+    assert Limiter(Settings(per_minute=60)).admit("a", "c1", 10**9).allowed  # no cap set: any size
+    assert size(Input(text="12345", data={"ab": "cde"})) == 10 and size(Input()) == 0 and size(Input(text="x", data={"k": 5})) == 3 and size(object()) == 0
+    assert Settings.from_env({"HARNESS_INPUT_CHARS": "4000"}).input_chars == 4000 and Settings(input_chars=1).any
+    with pytest.raises(ValueError):
+        Settings(input_chars=0)
+
+
+def test_an_oversized_request_never_reaches_the_adapter_through_the_entry_point(asset):
+    targets.limit(Limiter(Settings(input_chars=50)))
+    try:
+        conversation = Conversation(target="fake:asset")
+        big = targets.send(conversation, Input(text="x" * 20, data={"file": "y" * 40}))
+        assert (big.limited, big.response, big.cost, asset.sent) == ("input", REPLY, 0.0, 0)
+        assert targets.send(conversation, Input(text="x" * 50)).limited is None and asset.sent == 1
+    finally:
+        targets.limit(None)

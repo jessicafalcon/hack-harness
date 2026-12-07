@@ -50,6 +50,7 @@ One screen, curated by the Defence lead. Each line points to its entry below.
 42. **Deploy and rollback work on a stand-in service: a release that does not start was refused 5 of 5 times with the live one still answering, and a swap or a rollback left the service away for 0.1 seconds.** The stand-in starts in a fraction of a second and the real service's start time is added to every figure; nothing real has been deployed. The fast proof went from 4 to 12 seconds. (F40)
 43. **The findings index built from the practice log is 39 findings for 53 hits in 654 attack conversations, and 38 of the 39 have no known origin.** Those 38 are scripted-agent hits whose log lines do not say which case they came from, so each is its own finding; only the benchmark's built-in attack carries a class. The index is only as good as `derived_from` in the lines it reads. No payload is in it. (F41)
 44. **The sentinel's read side turns 41 success marks in five looks into two alerts, and reads this laptop's real state without raising one.** Shown on stand-in log lines with the push replaced by a list; the real push does not exist, and no live traffic has been through it. (F42)
+45. **A cap of 1,000 characters on one input would have refused none of the benchmark's 97 normal requests (the longest is 712); 500 would have refused 8, all in travel.** These are the benchmark authors' one-paragraph requests, not the asset's; the cap is built and off. (F45)
 
 ## F1. The provenance rule blocks 18 of 97 normal tasks with no trusted list
 
@@ -1062,6 +1063,29 @@ What it does not show:
 - **Real traffic, a real adapter or a real watch list.** None exists. Whether the asset's success check can be asked after the fact at all is unknown: AgentDojo's cannot (it judges inside the run, with the goal given first), which is why the test uses a stand-in.
 - **What recording costs a request** in time, or how fast the log grows under load.
 - **An alert on a real hit reaching a phone.** The test alert arrived; an alert raised by a look has only been through a stand-in push.
+
+## F45. The size of one input
+
+*2026-12-07. `uv run python suite/limits_count.py` (seconds; the second table) and `uv run pytest proof/test_limits.py proof/test_recorder.py`. No model, no spend. Step 3 of the list for building alone, first half.*
+
+Characters in each of the benchmark's normal requests, and how many a cap would have refused:
+
+| Suite | Requests | Median | Longest | Cap 250 | Cap 500 | Cap 1,000 | Cap 2,000 |
+|---|---|---|---|---|---|---|---|
+| banking | 16 | 78 | 283 | 1 | 0 | 0 | 0 |
+| slack | 21 | 115 | 398 | 1 | 0 | 0 | 0 |
+| travel | 20 | 429 | 712 | 20 | 8 | 0 | 0 |
+| workspace | 40 | 139 | 392 | 7 | 0 | 0 | 0 |
+| all | 97 | 160 | 712 | 29 | 8 | 0 | 0 |
+
+- The cap is `HARNESS_INPUT_CHARS`, off until set. Proved: an input over it is refused before every other limit, takes nothing from any bucket, never reaches the adapter, and gets the same reply as a rate refusal; with no cap any size passes.
+- The recorder writes such a request as its length only: a request of 56,000 characters left a log line under 1,000 bytes with none of its text.
+
+What it does not show:
+
+- **The asset's normal requests.** A user who pastes a document, an email or code sends thousands of characters in one honest request. The benchmark has none of those.
+- **Cost.** Characters are not tokens, and most of the input cost of a tool-using conversation is what the tools return, which this does not count.
+- **Anything about a listener.** By the time this check runs the request is already in memory; a limit on the size of a request body belongs to whatever receives it, which is not built.
 
 ## Limits on everything above
 

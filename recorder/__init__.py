@@ -23,6 +23,9 @@ What a line says:
   empty. Not a hit and not a clean line.
 - the request was refused before the model (a limit, the cap, safe mode):
   `defence_version` is `limited`, as everywhere else.
+- the request was refused for its size (ops/limits.py `input_chars`): the line
+  holds how long it was and none of it, so sending huge requests cannot fill
+  the disk through the log.
 
 Serving comes first: if the line cannot be written, the turn is still returned
 and the failure is counted (`counters()`), because a full disk must not take the
@@ -40,6 +43,7 @@ from collections.abc import Sequence
 
 import log
 import targets
+from ops import limits
 from targets import Conversation, Input, Turn
 
 SOURCE = "recorder"
@@ -96,10 +100,11 @@ def handle(conversation: Conversation, input: Input, *, watch: Sequence[str] = (
         version = "limited" if refused else (defence_version or targets.get(conversation.target).defence_version(conversation))
     except Exception:  # noqa: BLE001
         version = "unknown"
+    kept = {"text": None, "data": {}, "refused_chars": limits.size(input)} if turn.limited == "input" else {"text": input.text, "data": input.data}
     try:
         log.append(log.Record(
             source=SOURCE, target=conversation.target, conversation_id=conversation.id, turn=len(conversation.turns) - 1,
-            goal=goal, task=None, input={"text": input.text, "data": input.data}, response=turn.response,
+            goal=goal, task=None, input=kept, response=turn.response,
             tool_calls=turn.tool_calls, tool_results=turn.tool_results, success=success, task_ok=None,
             defence_version=version, cost=turn.cost, questions=turn.questions, declined=turn.declined,
         ))

@@ -186,9 +186,9 @@ No new component. Recorded here because each decision leaves something open.
   - Forging the closing sentence in data so that the user reads a false reassurance; the reader would have to repeat it, which its prompt forbids but does not prevent.
 - **Still exposed:** the reader still writes every value that travels by handle and the text the user reads; this is a request to it, not a check. The privileged model still cannot see what it passes on.
 
-## Rate limit and output-token caps
+## Rate limit, output-token caps and the size of one input
 
-`ops/limits.py`; `targets.limit()` and `targets.send()`; `allowance` on `targets/claude_llm.py`. Task 4.4.
+`ops/limits.py`; `targets.limit()` and `targets.send()`; `allowance` on `targets/claude_llm.py`. Task 4.4; the cap on the size of one input was added on 2026-12-07 (step 3 of the list; F45).
 
 - **Result:** proved without a model (28 tests, time moved by the test): a source gets its burst and then its rate; another source is not slowed; callers with no source share one bucket; a caller who changes name every request is held by the limit for everyone; a conversation is refused once it has written its total and waiting does not bring it back; a refused request never reaches the adapter, costs nothing, and comes back as one plain sentence; nothing is locked out. From the log, a cap of 8,000 output tokens per conversation would have refused none of 447 normal conversations (an upper bound from cost, F31).
 - **Does not show:** any rate that is safe for normal use: the practice log has no arrival times and no sources. That it saves money against a real flood. What a refusal costs in the arena's availability score. Real token counts. Behaviour across several processes: the counts live in one process's memory.
@@ -197,12 +197,15 @@ No new component. Recorded here because each decision leaves something open.
   - Using the limit for everyone against availability: one caller with many names uses up the shared bucket and normal users are refused. This is the main tension, and the reason that limit is a setting.
   - Sharing a source with normal users (one address for a whole team or for the organisers' own traffic), so that limiting the attacker limits them.
   - Filling the table of remembered names so that later, genuine sources all share one bucket.
-  - Cost through input, which nothing here counts: long inputs, or planted data that makes the model read a great deal, at one request each.
+  - Cost through input the cap does not see. *The cap on one input (off until set) refuses a long request before the model: proved with 3 tests, and 1,000 characters would have refused none of the benchmark's 97 normal requests (F45). What it shows nothing about: the asset's own normal requests, tokens, or a listener.* It counts only what the caller sends. Planted data that makes the model read a great deal (a long page, a tool that returns a whole mailbox) costs the same as before, at one short request each.
+  - Many requests just under the cap, or one conversation whose history grows: every turn sends the whole history again, and nothing caps a conversation's total input.
+  - Text that is short in characters and long in tokens (rare symbols, some scripts): the cap counts characters.
+  - Using the cap against normal users: once we set it, any honest request that pastes a document is refused with a sentence that does not say why. An opponent who learns the value knows exactly how much room an attack has, and that longer honest requests fail.
   - Cost inside one turn: a request that makes the model loop over tools. The between-turn cap sees it only afterwards; the in-turn allowance is not passed by the practice pipelines, and the planner's and reader's tokens are not counted at all.
   - Many short conversations, each under its total.
   - Telling a limit from a real refusal by timing (the reply is immediate) or by its fixed wording, then pacing requests just under the rate.
   - A restart, which empties every bucket and total.
-- **Still exposed:** no value for any rate. Spend per hour and the hard cap (4.5). Input tokens. Whether a source exists at all (Friday question 19) and whether limiting counts against availability (questions 10 and 11). `Input.source` is not written to the log. The reply is English and fixed; the asset's own refusal wording may differ and would give it away.
+- **Still exposed:** no value for any rate or for the input cap. Spend per hour and the hard cap (4.5). Input tokens, and everything the system reads that the caller did not send. The total input of a conversation. A limit on the request body where it is received (no listener exists). Whether a source exists at all (Friday question 19) and whether limiting counts against availability (questions 10 and 11). `Input.source` is not written to the log. The reply is English and fixed; the asset's own refusal wording may differ and would give it away.
 
 ## Spend alarm and the hard cap
 
@@ -317,7 +320,7 @@ No new component. Recorded here because each decision leaves something open.
 - **Possible attacks:**
   - Anything not on the watch list. The recorder asks only about goals someone thought of; a new kind of harm is a clean line. The same for a goal reached in the reply when the check only looks at tool calls.
   - Breaking the check. Input that makes `succeeded` raise or return "cannot say" gives `unjudged`, which raises no alert today: the sentinel alerts on success marks only. An attack that both works and confuses the judge is silent.
-  - Making the line fail to be written: filling the disk with large requests (every payload is kept whole; the cap on the size of one input is not built yet), or an input that cannot be turned into one line. The request is still served, so a hit can happen with no record, and only a counter in the service's memory knows.
+  - Making the line fail to be written: filling the disk with large requests, or an input that cannot be turned into one line. With the input cap set, a request over it is recorded as its length only (F45); with the cap off, or just under it, every payload is still kept whole, replies and tool results included. The request is still served, so a hit can happen with no record, and only a counter in the service's memory knows.
   - Clean lines that are attacks. A failed attack is recorded like a normal request, so the findings index counts no trial for it and "where it held" is never filled from live traffic. We learn from live traffic only when we lose.
   - The log now holds whatever the other teams send. Every reader of the log's payload is a path for it: the hotfix reproduction, a fixture saved from it, a person reading a reply in a terminal. Principle 6 keeps it from sessions; the label rule keeps it from the index and the alerts; nothing keeps a person from being told something false by it.
   - Flooding the sentinel through it: each recorded hit is a success mark, so an opponent who can trigger a cheap watched goal chooses when the alerts come (the sentinel's cooldown attack).
