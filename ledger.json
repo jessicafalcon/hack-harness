@@ -1,7 +1,7 @@
 {
- "head": "630e251e50e27fca101af937a57e2055d8510cb1",
+ "head": "d6cbc32019d670fdc5d19194228f72b0c3b34cc9",
  "outside": [],
- "positions": 2,
+ "positions": 3,
  "tasks": [
   {
    "id": "t1",
@@ -56,8 +56,8 @@
     "FINDINGS.md",
     "PLAN.md"
    ],
-   "status": "open"
+   "status": "landed"
   }
  ],
- "version": 7
+ "version": 8
 }
