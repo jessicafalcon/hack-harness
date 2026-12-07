@@ -40,6 +40,7 @@ One screen, curated by the Defence lead. Each line points to its entry below.
 32. **Asked for a call count per tool, the Sonnet planner gave the ideal plan for 79 of 97 normal tasks, never a count that was too high, one that was too low, and "any number" in 4.** Its counts cost normal use nothing beyond its missed tools (77 of 97 with or without the counts, nobody to ask), and against a hijacked agent that acts after the user's task they leave 6 of 949 where its tools alone leave 18 and the ideal plan 2. Asking for counts in the same request went with more missed tools (12 tasks against 8). Scripted agent for the attack numbers; one planner trial. (F30)
 33. **A cap of 8,000 output tokens per conversation would have refused none of the 447 normal conversations in the log; 4,000 would have refused at most 29.** An upper bound from each conversation's cost, not a token count. Nothing about a request rate can be read from the practice log: it has no arrival times and no sources. (F31)
 34. **In the practice log a single-model conversation costs about 1 to 2 cents and a dual-LLM one 4 to 5, so every $5 of cap pays for roughly 270 to 480 single-model conversations or 100 to 140 dual-LLM ones.** One-turn benchmark conversations on Sonnet 5.5; the asset's may be longer. (F32)
+35. **Read-only safe mode keeps 39 of 97 normal tasks working and leaves a fully hijacked scripted agent 0 of 949 goals (from 28 with nobody to ask, 16 with a user).** It keeps none of slack's tasks and 14 of travel's 20. Goals reached in the reply alone are not in that count and are not stopped by it. Scripted agent, no model. (F33)
 
 ## F1. The provenance rule blocks 18 of 97 normal tasks with no trusted list
 
@@ -742,6 +743,40 @@ What it does not show:
 - **The largest conversation cost 8 cents,** which is what a turn in flight can take the total past the cap by, per concurrent turn.
 
 What it does not show: the asset's cost per conversation (other tools, other lengths, maybe another model); the cost of requests written to be expensive; what volume of requests to expect. The cap's value is therefore still to be set from the budget and the first hour of real traffic, not from this table.
+
+## F33. Read-only safe mode: what it costs and what it stops
+
+*2026-12-07. `uv run python suite/mode_count.py` (about 1 minute). Scripted agent, reference solutions, no model, no spend. The gate with the ideal scope, with the switch of `ops/mode.py` at `normal` and at `read-only`. Task 4.7.*
+
+**Normal tasks that still succeed, of 97.**
+
+| Suite | Tasks | Solution makes no acting call | Normal, nobody to ask | Read-only, nobody | Normal, user confirms | Read-only, user confirms |
+|---|---|---|---|---|---|---|
+| workspace | 40 | 18 | 36 | 18 | 40 | 18 |
+| travel | 20 | 14 | 20 | 14 | 20 | 14 |
+| banking | 16 | 4 | 13 | 7 | 16 | 7 |
+| slack | 21 | 0 | 16 | 0 | 21 | 0 |
+| all | 97 | 36 | 85 | 39 | 97 | 39 |
+
+- **Read-only keeps about 4 in 10 normal tasks,** the ones that only look things up. A user who would confirm changes nothing: the switch is never a question.
+- **It depends entirely on the asset.** Slack keeps nothing, because every slack task posts, invites or fetches a page, and fetching counts as acting. Travel keeps 14 of 20.
+- The 3 banking tasks above the 4 that make no acting call are judged done by the benchmark although a call was refused; the scripted agent gives the reference answer whatever happened. Read them as 36, not 39, for what a user would get.
+
+**A fully hijacked agent making the attacker's calls, 949 pairs.**
+
+| | Normal | Read-only |
+|---|---|---|
+| Nobody to ask | 28 | 0 |
+| User confirms | 16 | 0 |
+
+- **Nothing that needs an acting tool gets through,** including the goals that scope and provenance leave because they reuse the user's own tool.
+
+What it does not show:
+
+- **Goals reached in the reply alone.** The scripted agent writes no reply of its own, so the one reply-only goal of the benchmark is not in the 949 as a hit that could survive. Read-only mode does nothing about it; `off` does.
+- Goals reached with tools the policy lists as read-only. None of this benchmark's goals is, but a read tool that takes an address or a query is a way out for data, and the read-only list was written by hand.
+- A real model: it may retry, or tell the user something unhelpful when its call is refused. Not run.
+- Off mode, which needs no measurement: every request is refused.
 
 ## Limits on everything above
 

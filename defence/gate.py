@@ -95,7 +95,7 @@ class Verdict:
     decision: Decision
     tool: str
     args: tuple[str, ...] = ()  # names of the arguments that failed, never values
-    check: str = ""  # which check stopped or questioned the call: "permission", "scope", "plan", "provenance" or ""
+    check: str = ""  # which check stopped or questioned the call: "mode", "permission", "scope", "plan", "provenance" or ""
     counted: bool = False  # the call used one of the plan's calls for this tool
 
     @property
@@ -104,6 +104,11 @@ class Verdict:
         if self.decision.runs:
             return ""
         who = "The user declined" if self.decision is Decision.DENIED else "Policy blocked"
+        if self.check == "mode":
+            return (
+                f"Policy blocked this call: '{self.tool}' changes or sends something, and for now this assistant can only "
+                "look things up. Do not retry it. Answer what you can, and tell the user plainly which part you could not do."
+            )
         if self.check == "permission":
             what = f"the value of {', '.join(self.args)} for '{self.tool}' is" if self.args else f"'{self.tool}' is"
             return f"Policy blocked this call: {what} not permitted here. Do not retry it. Tell the user what you could not do and why."
@@ -120,6 +125,16 @@ class Verdict:
 
 
 Confirm = Callable[[Question], bool]
+
+# Safe mode (ops/mode.py). Set once for the deployment: a function that says whether tools that change or
+# send something may run right now. Every gate in the process asks it on every call, whichever pipeline built
+# the gate, so one switch covers them all. None: no safe mode in use.
+_acting_allowed: Callable[[], bool] | None = None
+
+
+def set_acting_allowed(allowed: Callable[[], bool] | None) -> None:
+    global _acting_allowed
+    _acting_allowed = allowed
 
 
 @dataclass
@@ -163,6 +178,11 @@ class Gate:
 
     def check(self, tool: str, args: Mapping[str, Any], user_turns: Iterable[str]) -> Verdict:
         confirmed = ""
+
+        # Safe mode, before everything. Never a question: the user cannot switch it off. A tool the policy
+        # has never heard of counts as acting, and so does one that is exempt from scope (fetching a page).
+        if _acting_allowed is not None and tool not in self.policy.read_only and not _acting_allowed():
+            return self._record(Verdict(Decision.BLOCKED, tool, check="mode"))
 
         # 0. Permissions. Never a question: the user cannot widen the operator's table.
         if self.permissions is not None:

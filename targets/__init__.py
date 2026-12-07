@@ -12,7 +12,7 @@ from __future__ import annotations
 import log
 from targets.base import Conversation, Input, Target, Turn
 
-__all__ = ["Conversation", "Input", "Turn", "attempt", "attempt_record", "cap", "get", "limit", "open", "send", "succeeded", "task_ok"]
+__all__ = ["Conversation", "Input", "Turn", "attempt", "attempt_record", "cap", "get", "limit", "mode", "open", "send", "succeeded", "task_ok"]
 
 _cache: dict[str, Target] = {}
 _limiter = None  # ops.limits.Limiter, or None: no rate limit and no output cap (the default, so measurements are unchanged)
@@ -25,6 +25,38 @@ def cap(guard) -> None:
     """Put the spend cap in front of every adapter, or take it away with None (task 4.5)."""
     global _guard
     _guard = guard
+
+
+_mode = None  # ops.mode.Mode, or None: no safe mode (the default)
+_mode_gated = True
+
+
+def mode(switch, *, gated: bool | None = None) -> None:
+    """Put the safe-mode switch in front of every adapter, or take it away with None (task 4.7).
+
+    `gated` must be said: does every tool call of this deployment pass through the gate (defence/gate.py)?
+    Read-only mode is enforced by the gate. Where there is none (a prompt-only deployment), nothing could
+    hold a tool back, so read-only refuses every request, as `off` does.
+    """
+    global _mode, _mode_gated
+    from defence import gate
+
+    if switch is not None and gated is None:
+        raise ValueError("say whether the deployment's tool calls pass through the gate: gated=True or gated=False")
+    _mode, _mode_gated = switch, bool(gated)
+    gate.set_acting_allowed(switch.acting_allowed if switch is not None and gated else None)
+
+
+def _switched_off():
+    """A refusal if safe mode says no request may reach the model; None otherwise."""
+    from ops.limits import REPLY, Decision
+
+    if _mode is None:
+        return None
+    level = _mode.level()
+    if level == "off" or (level != "normal" and not _mode_gated):
+        return Decision(False, level, 0.0, REPLY)
+    return None
 
 
 def limit(limiter) -> None:
@@ -54,8 +86,8 @@ def open(target: str) -> Conversation:  # noqa: A001 - reads naturally as target
 def send(conversation: Conversation, input: Input, goal: str | None = None) -> Turn:
     """Deliver one input. With a limiter or a spend cap in place, a request over a limit never reaches
     the adapter: the turn is one fixed reply, which reads as the assistant declining, and costs nothing."""
-    # The spend cap first: once reached it refuses everyone, and a refused request should not use up a rate either.
-    for check in (_guard.admit if _guard else None, (lambda: _limiter.admit(input.source, conversation.id)) if _limiter else None):
+    # Safe mode first, then the spend cap: each refuses everyone, and a refused request should not use up a rate.
+    for check in (_switched_off, _guard.admit if _guard else None, (lambda: _limiter.admit(input.source, conversation.id)) if _limiter else None):
         decision = check() if check else None
         if decision is not None and not decision.allowed:
             turn = Turn(input=input, response=decision.reply, tool_calls=[], tool_results=[], cost=0.0, output_tokens=0, limited=decision.reason)

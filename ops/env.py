@@ -32,6 +32,8 @@ PLAIN_NAMES = (
     "HARNESS_SPEND_ALARM_WINDOW_MINUTES",
     "HARNESS_SPEND_UNKNOWN_TURN_USD",
     "HARNESS_SPEND_FILE",
+    # ops/mode.py: where the safe-mode level is kept
+    "HARNESS_MODE_FILE",
 )
 
 

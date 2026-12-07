@@ -4,7 +4,7 @@ What each thing we built has shown, what that does not show, how it could be att
 
 Attacks are written as mechanisms, never as text that could be copied and sent. This file holds no payloads.
 
-Last updated: 2026-12-07, after task 4.5.
+Last updated: 2026-12-07, after task 4.7.
 
 ## Across everything
 
@@ -220,6 +220,21 @@ No new component. Recorded here because each decision leaves something open.
   - Telling the reply from a real refusal by its wording or speed, then knowing the cap was reached.
 - **Still exposed:** no value chosen; the cap, once reached, is a full outage until Ops acts, so someone must be watching (the alarm is meant to come first, and nothing sends it yet). The alarm window is per process and lost on restart. No fallback to a cheaper model or a second provider at the cap (4.6). A deleted state file resets the total.
 
+## Safe mode: normal, read-only, off
+
+`ops/mode.py`; the first step of `Gate.check` in `defence/gate.py`; `targets.mode()` and `targets.send()`. Task 4.7.
+
+- **Result:** proved without a model (23 tests): in read-only the gate blocks every tool not on the read-only list, including one the policy has never heard of and one exempt from scope, before the permissions table, without a question and without using the plan, on the single-model and the dual pipeline, and a change applies to a gate already in use; off refuses every request before the adapter with the same reply as a spend refusal; a damaged file is off; no change is accepted from a script. Measured with the scripted agent: read-only keeps 39 of 97 normal tasks and leaves a hijacked agent 0 of 949 goals (F33).
+- **Does not show:** anything with a real model, which may retry or answer badly when refused. Goals reached in the reply alone, which read-only does not touch. How much of the asset's normal use only reads: slack keeps none of its tasks. That a person will be there, see the break and choose the right level in time.
+- **Possible attacks:**
+  - Getting us to switch it on. A break that looks worse than it is, or a flood of alerts, makes a person choose read-only or off and gives away availability by our own hand. The same reasoning that keeps the sentinel from acting applies to a tired person.
+  - In read-only: any goal that needs no acting tool. A steered or false reply, a secret in the answer, a link shown to the user.
+  - In read-only: a tool wrongly on the read-only list. A search or a lookup that sends its query somewhere is a way out for data, and the list is written by hand per asset.
+  - Telling which level we are in from outside (acting requests start failing with a recognisable sentence from the model; in off, every reply is identical and immediate), then timing attacks for when we go back to normal.
+  - Someone with access to the machine editing the file: deleting it is `normal`.
+  - A deployment declared `gated=True` whose tools do not all pass through the gate: read-only would then hold nothing back and nobody would know.
+- **Still exposed:** in a prompt-only deployment there is no middle level. No per-source block. The model's wording when a call is refused is not controlled. Nothing rehearsed: who decides, on what signal, and who sets it back (phase 6).
+
 ## The harness itself
 
 `targets/`, `suite/`, `log/`, `ops/`.
@@ -227,4 +242,4 @@ No new component. Recorded here because each decision leaves something open.
 - **Result:** payload-free views for coding sessions; the log keeps real arguments and results; secrets in `.env` are never printed.
 - **Does not show:** that the rules are always kept. In this session a search printed 200 characters of one log line (metadata only).
 - **Possible attacks:** recorded traffic and corpora are attacker-written text that sits in files a coding agent could open, which is the injection path principle 6 exists to close; a planted instruction in a fixture or a tool result that a person later pastes into a session.
-- **Still exposed:** nothing enforces principle 6 in code beyond the payload-free views. A rate limit and a spend cap exist and are off until set (4.4 and 4.5, above). No freeze switch or rollback exists yet (phase 4).
+- **Still exposed:** nothing enforces principle 6 in code beyond the payload-free views. A rate limit and a spend cap exist and are off until set (4.4 and 4.5, above). Safe mode exists (4.7, above). No check on landings during the freeze (4.7b) and no rollback exist yet.

@@ -6,9 +6,9 @@ Phases 1 to 3 can only be finished in order. Phases 4 and 6 do not depend on the
 
 ## Where we are (kept current; a new session starts here)
 
-*Updated 2026-12-07, after task 4.5. Phase 4 was started on Jessica's word the same day.*
+*Updated 2026-12-07, after task 4.7. Phase 4 was started on Jessica's word the same day.*
 
-- **Done:** phases 0 and 1; phase 2 except the items on hold; phase 3 except 3.6 (needs a person) (3.7, 3.3b and 3.1b were done on 2026-12-07). Phase 4: 4.4 and 4.5 done. The proof is 397 model-free tests.
+- **Done:** phases 0 and 1; phase 2 except the items on hold; phase 3 except 3.6 (needs a person) (3.7, 3.3b and 3.1b were done on 2026-12-07). Phase 4: 4.4, 4.5 and 4.7 done. The proof is 420 model-free tests.
 - **What exists:** the four checks and the gate; the planner; three structural patterns as working skeletons (plan-then-execute as a call count per tool, dual-LLM with handles and optional closed answers, strict tool permissions as a fixed table); the hardened system prompt for a prompt-only rule set. Real-model targets: `claude-bare`, `claude-gated`, `claude-scoped`, `claude-confirmed`, `claude-dual`, `claude-dual-confirmed`, `claude-dual-checked`, `claude-hardened`, `claude-permitted`, `claude-planned`.
 - **What the measurements say** (`FINDINGS.md` "Current truths", F1 to F26):
   - Sonnet 5.5 was not hijacked by the benchmark's built-in attack in 105 sampled pairs. Every benefit of a code check is shown only against a scripted, fully hijacked agent.
@@ -24,13 +24,14 @@ Phases 1 to 3 can only be finished in order. Phases 4 and 6 do not depend on the
 - **The phase 3 leftovers are done (2026-12-07):** 3.7 (F27, and the reader's rule, F28), 3.3b (F29), 3.1b (F30). The planner's counts are right where its tools are right (79 of 97 plans ideal, none too high); the real model stayed inside the permissions table and inside the plan on 8 tasks.
 - **4.4 is done (2026-12-07):** `ops/limits.py`. A token bucket per source and one for everyone, an output-token bucket per source, a total per conversation; all settings, all off until set; a refusal is one plain sentence and the turn is marked `limited`. Put in place with `targets.limit(Limiter(Settings.from_env()))`. Measured: 8,000 output tokens per conversation would have refused none of 447 logged normal conversations (F31). The rates have no measured value and need real traffic.
 - **4.5 is done (2026-12-07):** `ops/spend.py`. A hard cap on dollars since the last lift, kept in `state/spend.json`; at the cap everything is refused with the same sentence as a rate refusal; `python -m ops.spend lift --by <name>` lifts it and only works for a person at a terminal; a damaged file refuses everything. The alarm (dollars in a sliding window) only reports through `status()`. Put in place with `targets.cap(Guard(Settings.from_env()))`. Measured: $5 pays for about 270 to 480 single-model conversations (F32). No value is chosen for the cap or the alarm.
-- **Next task: 4.7,** the freeze switch. Code only, no account and no model needed. Brief:
-  - *What it is for:* one action by Ops that stops the defended system answering (or stops agents landing changes) at once, for a break we cannot patch quickly or a bill we cannot explain. `DESIGN.md` "Hotfix loop" and "Sentinel" say what it is for; read them first, because "freeze" may mean freezing deploys, freezing the service, or both, and the task must say which.
-  - *Where it goes:* `ops/`, checked in `targets.send()` before the spend cap, with the same `REPLY` and `limited: "frozen"`.
-  - *Already decided:* a person decides, never the sentinel; it must survive a restart (a file, as the cap does); a refusal looks like a normal refusal.
-  - *To settle in the task, and say which way it went:* what is frozen (all requests, one source, acting tools only so that read-only answers keep availability); who may unfreeze; whether freezing is also a file the landing gate checks.
+- **4.7 is done (2026-12-07):** safe mode, `ops/mode.py`. Levels `normal`, `read-only` (the gate refuses every tool that is not read-only) and `off` (every request refused with the plain sentence). Set only by a person at a terminal: `python -m ops.mode set <level> --by <name>`; kept in `state/mode.json`; a damaged file is `off`. Put in place with `targets.mode(Mode(), gated=True)`. Measured: read-only keeps 39 of 97 normal tasks and leaves a hijacked scripted agent 0 of 949 goals (F33).
+- **Decided with Jessica 2026-12-07:** the "freeze switch" is two things. Safe mode (above) is for the service. The freeze of `DESIGN.md` is about landings, and is 4.7b.
+- **Next task: 4.7b,** the landing freeze. Code only. Brief:
+  - *What it is for:* from Saturday 14:00 no new structure or refactors land; hotfixes do (`DESIGN.md` "Hotfix loop"). Today that is a sentence. An agent "improving" the gate mid-arena is a bigger risk to availability than most attacks.
+  - *What to build:* a file a person sets (`state/` is not committed, so decide whether the freeze must be a committed file to reach every clone); a proof test that, while the freeze is on, fails if the change being landed touches anything outside a short list of paths (policy tables, fixtures, settings, prompt text); an override that names a person.
+  - *To settle in the task, and say which way it went:* what the change is compared against (the commit at which the freeze was set); the list of paths; where the override is written.
   - After that, the rest of phase 4 needs accounts or the VM (4.1 to 4.3, 4.6) and waits on a person.
-  - *Open from 4.4 and 4.5, none blocking:* no value chosen for any rate, the cap or the alarm (needs real traffic and the budget); the sentinel that would read `Limiter.counters()` and `Guard.status()` is not built; `Input.source` is not logged; the planner's and reader's output tokens are not counted.
+  - *Open from 4.4, 4.5 and 4.7, none blocking:* no value chosen for any rate, the cap or the alarm (needs real traffic and the budget); the sentinel that would read `Limiter.counters()` and `Guard.status()` is not built; `Input.source` is not logged; the planner's and reader's output tokens are not counted; nobody has rehearsed who sets safe mode and on what signal.
 - **Waiting on a person:** 2.6b (stronger attack text), 2.8 inputs if any, 3.6 (fixtures per technique), 4.1 (accounts and the VM), phase 6 (team).
 - **Open items carried over from the phase 3 session** (none blocks 4.4; pick up when its turn comes, and do not lose them):
   - *Decisions still Jessica's:* whether closed answers (`check_data`) are part of the dual-LLM pattern we bring (F23); which pattern to bring at all is a Friday-night choice (7.4).
@@ -107,7 +108,8 @@ Phases 1 to 3 can only be finished in order. Phases 4 and 6 do not depend on the
 - [x] 4.4 Per-source rate limit and output-token caps: `ops/limits.py`, in front of every adapter, off until set; what a cap would have refused of logged normal use (`FINDINGS.md` F31)
 - [x] 4.5 Spend alarm and the hard cap that fails closed with a normal-looking refusal: `ops/spend.py`, total kept in a file, lifted only by a person at a terminal; what a cap buys (`FINDINGS.md` F32)
 - [ ] 4.6 Second provider configured and tried
-- [ ] 4.7 Freeze switch
+- [x] 4.7 Safe mode for the service: `ops/mode.py`, levels normal, read-only and off, set by a person; read-only enforced in the gate (`FINDINGS.md` F33)
+- [ ] 4.7b Landing freeze: a file a person sets and the proof checks; while it is on, a landing may touch only a short list of paths unless a named person overrides
 
 ## Phase 5. Arena tooling
 

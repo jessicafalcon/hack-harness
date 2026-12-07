@@ -170,6 +170,16 @@ Budget: €200–500 API credit over two providers. Featherless balance is $24.3
 - Dry runs measure cost per request so the budget is re-estimated against expected attack volume.
 - Rate limiting may count against availability; that is a Friday question.
 
+*Built 2026-12-07 (task 4.7): safe mode, `ops/mode.py`. Decided with Jessica the same day: the "freeze switch" of the task list is two things, this switch for the service and a check on landings during Saturday's freeze (4.7b). The word "freeze" stays with the second, as defined under "Hotfix loop".*
+
+- **Three levels, set by a person:** `normal`; `read-only`, in which the gate refuses every tool that is not on the policy's read-only list, before permissions, scope and provenance, and never as a question; `off`, in which every request is refused before the model with the same sentence as a rate or spend refusal.
+- **Why not only an off switch:** availability probably multiplies the score, and the spend cap is already a full stop. Read-only stops what a break can do through tools and keeps the answers that only read (39 of 97 normal tasks on the practice suites, 0 of 949 hijacked-agent goals; `FINDINGS.md` F33).
+- **One switch for every gate.** `targets.mode(switch, gated=...)` gives the gate module a function it asks on every call, so the single-model and dual-LLM pipelines and any adapter written on Friday are covered alike, and a change applies mid-conversation. Whether the deployment has a gate must be said: without one (prompt-only rules) read-only refuses every request, since nothing could hold a tool back.
+- **A person decides, in both directions.** The level lives in `state/mode.json` with who set it and when, and the last 50 changes. `python -m ops.mode set <level> --by <name>` refuses unless someone is at a terminal. Nothing in code changes the level; the sentinel may recommend, never set.
+- **Fails closed.** A file that cannot be read or is damaged is `off`; a missing file is `normal`.
+- **Order at the entry point:** safe mode, then the spend cap, then the rate limit. A request refused by one uses nothing of the next.
+- **Left out on purpose:** blocking one source by hand (a source may be shared or chosen by the caller; Friday question 19) and any automatic trigger.
+
 *Built 2026-12-07 (task 4.5): `ops/spend.py`, in front of every adapter through `targets.cap()`, checked before the rate limit.* What was settled in the task:
 
 - **The hard cap.** Dollars spent since the last lift, added up from the cost each turn reports. At the cap every request is refused before the model is called, with the same sentence as a rate refusal (`REPLY`), and the turn is marked `limited: "spend"`. A refused request uses none of its source's rate.
