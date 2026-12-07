@@ -1,8 +1,8 @@
 {
  "approvals": [],
- "head": "3b5cbebf56fca8b9b999740f07359604da1382b3",
+ "head": "46a1868b709bc802be246152fcbc35ef8c74e14a",
  "outside": [],
- "positions": 12,
+ "positions": 13,
  "tasks": [
   {
    "id": "t1",
@@ -197,8 +197,8 @@
     "proof/test_sentinel.py",
     "sentinel/"
    ],
-   "status": "open"
+   "status": "landed"
   }
  ],
- "version": 27
+ "version": 28
 }
