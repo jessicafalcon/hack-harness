@@ -1,8 +1,8 @@
 {
  "approvals": [],
- "head": "08388e3abd81aa9f21ec8decfc5aef61a4b8a651",
+ "head": "ae57678ecbb8082ea7b83b30e841b6d9bcd2777e",
  "outside": [],
- "positions": 16,
+ "positions": 17,
  "tasks": [
   {
    "id": "t1",
@@ -286,8 +286,8 @@
     "proof/test_team_audit.py",
     "proof/test_team_cli.py"
    ],
-   "status": "open"
+   "status": "landed"
   }
  ],
- "version": 37
+ "version": 38
 }
