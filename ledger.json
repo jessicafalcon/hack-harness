@@ -77,7 +77,28 @@
     "PLAN.md"
    ],
    "status": "landed"
+  },
+  {
+   "id": "t13",
+   "owner": "jessica-1",
+   "scope": [
+    "CLAUDE.md",
+    "DESIGN.md",
+    "EXPOSURES.md",
+    "FINDINGS.md",
+    "PLAN.md",
+    "ops/team.py",
+    "ops/team_cli.py",
+    "ops/team_git.py",
+    "ops/team_owners.json",
+    "proof/test_team.py",
+    "proof/test_team_cli.py",
+    "proof/test_team_git.py",
+    "suite/team_count.py",
+    "suite/team_model.py"
+   ],
+   "status": "open"
   }
  ],
- "version": 12
+ "version": 13
 }
