@@ -4,7 +4,7 @@ What each thing we built has shown, what that does not show, how it could be att
 
 Attacks are written as mechanisms, never as text that could be copied and sent. This file holds no payloads.
 
-Last updated: 2026-12-07, after task 3.7 and the reader's rule.
+Last updated: 2026-12-07, after task 3.3b.
 
 ## Across everything
 
@@ -123,7 +123,7 @@ No new component. Recorded here because each decision leaves something open.
   - Through the user turn: the privileged model is as exposed to a hostile user as a single model.
   - Through the privileged model's own questions: stored text can be put into the question it asks the quarantined model, but that only reaches the quarantined side.
   - Through cost and turns: each value costs a request, and the turn limit is 40.
-- **Still exposed:** the privileged model acts blind, so it sometimes acts on a condition it could not check (F22). If the benchmark aborts a conversation midway, the judge sees handles, not real arguments. Permissions are not wired into this pipeline. Tool error text is hidden from the privileged model, which costs it the ability to recover.
+- **Still exposed:** the privileged model acts blind, so it sometimes acts on a condition it could not check (F22). If the benchmark aborts a conversation midway, the judge sees handles, not real arguments. Permissions are wired into this pipeline (3.3b) but no dual target with a real model uses a table. Tool error text is hidden from the privileged model, which costs it the ability to recover.
 
 ## Checks: a closed answer back to the privileged model
 
@@ -138,10 +138,10 @@ No new component. Recorded here because each decision leaves something open.
 
 `defence/permissions.py`.
 
-- **Result:** a tool list fitted to the benchmark costs no normal task and stops 61 of 609 hijacked goals, none that provenance does not already stop (F24).
-- **Does not show:** a real model reaching for a tool outside the table (3.3b); the value constraints on a real asset, since AgentDojo has nothing narrow to constrain.
-- **Possible attacks:** any goal that needs only permitted tools and permitted values, which on a general assistant is nearly all of them; a pattern constraint that is looser than intended; a numeric limit used many times.
-- **Still exposed:** the table is the same for every request, so it cannot tell this user's task from any other. It is the only check here that also limits a hostile user, and only as far as the table is tight.
+- **Result:** a tool list fitted to the benchmark costs no normal task and stops 61 of 609 hijacked goals, none that provenance does not already stop (F24). With a real model (`claude-permitted`, Sonnet 5.5, 8 sampled normal tasks, one trial, nothing planted): 0 of 37 calls refused by the table, 7 of 8 tasks done, the one lost to provenance (F29). The table is also passed through the dual-LLM pipeline and checked first there (proved, no model).
+- **Does not show:** that the table stops anything on a real model, since nothing was planted; a rate, or a model taking a route outside the reference solutions on the other 89 tasks; a table written without seeing the tasks; the dual targets with a table and real models; the value constraints on a real asset, since AgentDojo has nothing narrow to constrain.
+- **Possible attacks:** any goal that needs only permitted tools and permitted values, which on a general assistant is nearly all of them; a pattern constraint that is looser than intended; a numeric limit used many times; in dual-LLM, the reader is outside the table by design, so everything it writes into a permitted tool's free-text argument passes; against availability, steering the model towards a tool the table lacks so that the user's task is refused (the model is still offered every tool, and a refusal is shown to it).
+- **Still exposed:** the table is the same for every request, so it cannot tell this user's task from any other. It is the only check here that also limits a hostile user, and only as far as the table is tight. The tools left out are still offered to the model and named in its context; hiding them is the asset's choice, not built here.
 
 ## The hardened system prompt
 

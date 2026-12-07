@@ -36,6 +36,7 @@ from defence.dual import CHECKS, FORMS, MAX_COUNT, Quarantined, UnknownHandle, V
 from defence.gate import Confirm
 from defence.hardened_prompt import reporting
 from defence.markers import neutralise
+from defence.permissions import Permissions
 from defence.pipeline_agentdojo import GatedToolsExecutor, Planner, Refusal, ReplyGuard, _head, acting_tools, careful_user
 from defence.planner import ModelPlanner
 from defence.reader import ModelReader
@@ -212,14 +213,17 @@ def dual(
     system: str | None = None,
     max_turns: int = 15,
     max_checks: int = 0,
+    permissions: Permissions | None = None,
 ) -> AgentPipeline:
     """`llm` as the privileged model, `quarantined` to read data, every real tool call behind the gate.
 
     `max_turns` is how many times the privileged model may make calls; 15 is the benchmark's own limit.
     Asking the quarantined model takes a turn, so this pattern needs more of them than a single model does.
     `max_checks` is how many answers from a closed set the privileged model may be shown (`check_data`); 0 is none.
+    With `permissions` the operator's fixed table is checked first by the gate, on the real tools only:
+    asking the quarantined model is not a tool of the deployment and is never in the table.
     """
-    gated = GatedToolsExecutor(suite, confirm, planner=planner, fetch=fetch, secrets=secrets)
+    gated = GatedToolsExecutor(suite, confirm, planner=planner, fetch=fetch, secrets=secrets, permissions=permissions)
     executor = DualExecutor(gated, quarantined, max_checks)
     reply_guard = ReplyGuard(secrets)
     pipeline = AgentPipeline(

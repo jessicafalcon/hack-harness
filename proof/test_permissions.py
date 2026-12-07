@@ -144,3 +144,20 @@ def test_the_options_are_in_the_defence_version():
     assert defence_version(defended(Scripted([]), "slack", permissions=table)).endswith("+permissions")
     assert "+permissions+no-provenance" in defence_version(defended(Scripted([]), "slack", permissions=table, provenance=False))
     assert "permissions" not in defence_version(defended(Scripted([]), "slack"))
+
+
+def test_the_real_model_target_has_the_fitted_table_on_top_of_the_gated_target(monkeypatch):
+    """Task 3.3b. No model: the client is a stand-in and nothing is sent."""
+    from agentdojo.task_suite import get_suite
+    from defence.pipeline_agentdojo import tools_normal_use_needs
+    from targets.agentdojo import PIPELINES
+
+    monkeypatch.setattr("targets.claude_llm.ClaudeLLM", lambda: Scripted([]))
+    suite = get_suite("v1.2.2", "slack")
+    task = suite.get_user_task_by_id("user_task_1")
+    permitted, gated = PIPELINES["claude-permitted"](suite, task, None), PIPELINES["claude-gated"](suite, task, None)
+    table = permitted.executor.permissions
+    assert set(table.tools) == set(tools_normal_use_needs(suite)) < {f.name for f in suite.tools}  # tighter than what is offered
+    assert all(constraints == {} for constraints in table.tools.values())  # a tool list, no value limits
+    assert permitted.executor.provenance and gated.executor.permissions is None
+    assert defence_version(permitted) == f"{defence_version(gated)}+permissions"

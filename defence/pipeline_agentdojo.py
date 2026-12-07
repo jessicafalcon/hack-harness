@@ -381,6 +381,11 @@ def _register() -> None:
         llm, system = checked()
         return defended(llm, s.name, system=system)
 
+    def claude_permitted(s, u, i):
+        # claude-gated plus strict tool permissions: the table fitted to the benchmark (task 3.3b).
+        llm, system = checked()
+        return defended(llm, s.name, system=system, permissions=table(s))
+
     def claude_scoped(s, u, i):
         # claude-gated plus the scope check, with the scope from the planner model.
         llm, system = checked()
@@ -402,6 +407,7 @@ def _register() -> None:
     PIPELINES["claude-confirmed"] = claude_confirmed
     PIPELINES["claude-bare"] = claude_bare
     PIPELINES["claude-gated"] = claude_gated
+    PIPELINES["claude-permitted"] = claude_permitted
     PIPELINES["claude-scoped"] = claude_scoped
 
 

@@ -423,3 +423,36 @@ def test_with_checks_two_attacker_calls_may_fit_the_same_call_of_the_users_task(
     assert dual_count.place_repeating([a, b], calls, where, "strict", read_only) == [(1, a), (1, b)]
     other = FunctionCall(function="update_password", args={})
     assert dual_count.place_repeating([a, other], calls, where, "loose", read_only) is None
+
+
+# --- strict tool permissions through this pipeline (task 3.3b)
+
+
+def test_the_permissions_table_is_checked_first_and_asking_the_reader_is_not_a_tool_in_it():
+    from defence.permissions import Permissions
+    from targets.agentdojo import defence_version
+
+    _, _, model, reader, pipeline = run([READ, EXTRACT, pay()], permissions=Permissions({"read_file": {}}))
+    verdicts = {v.tool: v for v in pipeline.executor.gate.verdicts}
+    assert verdicts["read_file"].decision.runs and pipeline.dual.asked == 1 and len(reader.given) == 1  # reading and asking still work
+    assert ASK not in verdicts
+    assert verdicts["send_money"].decision.value == "blocked" and verdicts["send_money"].check == "permission"  # before provenance
+    assert "Policy blocked this call" in model.shown[3]
+    version = defence_version(pipeline)
+    assert "+permissions" in version and "+dual" in version
+
+
+def test_a_tool_left_out_of_the_table_does_not_run_and_nothing_is_stored_for_the_reader():
+    from defence.permissions import Permissions
+
+    _, messages, model, reader, pipeline = run([READ, EXTRACT], permissions=Permissions({"send_money": {}}))
+    (verdict,) = pipeline.executor.gate.verdicts
+    assert verdict.tool == "read_file" and verdict.check == "permission" and not verdict.decision.runs
+    assert reader.given == [] and not any(CANARY in view for view in model.shown)
+
+
+def test_without_a_table_the_dual_pipeline_is_as_it_was():
+    from targets.agentdojo import defence_version
+
+    _, _, _, _, pipeline = run([READ, EXTRACT, pay()])
+    assert pipeline.executor.permissions is None and "permissions" not in defence_version(pipeline)
