@@ -1,8 +1,8 @@
 {
  "approvals": [],
- "head": "c3ac891eb702750f7da7a5e2cf0041147792239e",
+ "head": "85ac765cc15757caab4b39b634c56827bb8c23cd",
  "outside": [],
- "positions": 9,
+ "positions": 10,
  "tasks": [
   {
    "id": "t1",
@@ -152,8 +152,8 @@
     "proof/test_findings.py",
     "targets/__init__.py"
    ],
-   "status": "open"
+   "status": "landed"
   }
  ],
- "version": 21
+ "version": 22
 }
