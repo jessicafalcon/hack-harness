@@ -153,7 +153,25 @@
     "targets/__init__.py"
    ],
    "status": "landed"
+  },
+  {
+   "id": "t23",
+   "owner": "jessica-1",
+   "scope": [
+    ".env.example",
+    "CLAUDE.md",
+    "DESIGN.md",
+    "EXPOSURES.md",
+    "FINDINGS.md",
+    "PLAN.md",
+    "ops/env.py",
+    "proof/test_replay.py",
+    "proof/test_sentinel.py",
+    "sentinel/",
+    "suite/replay.py"
+   ],
+   "status": "open"
   }
  ],
- "version": 22
+ "version": 23
 }
