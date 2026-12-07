@@ -51,6 +51,7 @@ One screen, curated by the Defence lead. Each line points to its entry below.
 43. **The findings index built from the practice log is 39 findings for 53 hits in 654 attack conversations, and 38 of the 39 have no known origin.** Those 38 are scripted-agent hits whose log lines do not say which case they came from, so each is its own finding; only the benchmark's built-in attack carries a class. The index is only as good as `derived_from` in the lines it reads. No payload is in it. (F41)
 44. **The sentinel's read side turns 41 success marks in five looks into two alerts, and reads this laptop's real state without raising one.** Shown on stand-in log lines with the push replaced by a list; the real push does not exist, and no live traffic has been through it. (F42)
 45. **A cap of 1,000 characters on one input would have refused none of the benchmark's 97 normal requests (the longest is 712); 500 would have refused 8, all in travel.** These are the benchmark authors' one-paragraph requests, not the asset's; the cap is built and off. (F45)
+46. **Replayed through the rules, all 36 steps of the real ledger followed them: 18 claims, 16 landings and one release, no take-over, no resync, nothing unrecorded on `main`.** Eleven kinds of hand-written ledger commit are each reported in throwaway repositories. The audit cannot see whether a proof passed or who typed a name. (F47)
 
 ## F1. The provenance rule blocks 18 of 97 normal tasks with no trusted list
 
@@ -1101,6 +1102,40 @@ What it does not show:
 - **Any real figure.** No real-model run has been made since, so F31's output cap still rests on an upper bound from cost. The next real-model run gives the token counts without further work.
 - **That a sender exists.** Whether the asset lets us tell callers apart is Friday question 19; until an adapter sets `Input.source`, the field is empty.
 - **Old and new runs compared.** `defence/planner.py` and `defence/reader.py` changed, so the defence version of every target changes although no check behaves differently.
+
+## F47. The ledger audit, and the real ledger's history
+
+*2026-12-07. `uv run python -m ops.team_audit` (a few seconds, one fetch) and `uv run pytest proof/test_team_audit.py` (18 tests, about 12 seconds, marked `team`). No model, no spend. Step 4 of the list.*
+
+**The real repo:** 36 ledger commits since the ledger was started by jessica: 18 claims, 16 landings, 1 release, 0 take-overs, 0 approvals, 0 resyncs, 0 steps that are none of these. Every landing was one commit on the head before it, inside its task's scope, by the session that claimed it. `main` is where the ledger says. (One of the 18 claims is the task that built the audit, open when it ran.)
+
+**In throwaway repositories,** a history made through the rules passes, with the take-over and the resync listed as notes, and an approved landing in another person's folder passes. Each of these, written by hand and pushed, is reported:
+
+| Written by hand | Reported as |
+|---|---|
+| A task's scope widened, or its owner changed | a task's owner or scope was changed after it was claimed |
+| The version skipped, or raised with nothing else | the version jump; none of the rules' changes |
+| A claim over an open task's paths | the rules refuse it |
+| A claim in another session's name, or with the wrong number | not by the session it names; not the task the rules would have opened |
+| A task marked landed with no new head | none of the rules' changes |
+| An approval of one's own task, or in another's name | the rules refuse it; not by the approver it names |
+| Two changes in one commit | none of the rules' changes |
+| A landing outside its scope | the rules refuse it (outside the scope) |
+| Two commits passed off as one landing | the new head is not one commit on the old head |
+| Someone else's task landed | the rules refuse it (belongs to) |
+| A landing in an owned folder with no approval | the rules refuse it (must approve) |
+| The head moved to a stray commit with no note | none of the rules' changes |
+| A commit on `main` the ledger does not record | the line is not where the ledger says |
+| The ledger branch pushed back to an older state | the ledger branch was rewritten, on a laptop that had audited the newer one |
+| A ledger file that cannot be read | reported, and the next step is not checked against it |
+
+What it does not show:
+
+- **That any proof passed.** The audit replays the rules with a proof assumed. Whether `uv run pytest` was green on a landed commit is known only to the laptop that landed it.
+- **Who did anything.** The author of a ledger commit is a name the writer chose. A hand-written step under the right name, that the rules would have allowed, is indistinguishable from a real one: a release of someone's task in their name, a claim.
+- **That an approver owned the path.** The audit sees that an approval was recorded by its approver for an open task that was not their own; the commit they looked at is gone.
+- **A rewrite, on a laptop that never audited before,** or one whose note was removed.
+- **A history with approvals, take-overs or resyncs on the real repo.** There are none yet.
 
 ## Limits on everything above
 

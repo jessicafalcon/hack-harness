@@ -349,6 +349,18 @@ No server of ours, nothing listening on a laptop.
 
 **Not decided:** whether `proof/` should be owned after all, at the cost above; whether a session should be started inside its task folder, which lies outside the main checkout.
 
+### The ledger audit (step 4 of the list, built 2026-12-07)
+
+`uv run python -m ops.team_audit`. The Git layer checks that the ledger is well formed and names the commit `main` is on, not how it got there. The audit reads the whole history of the ledger branch and asks `ops/team.py` about each step again. Chosen in the task, for Jessica to confirm or change:
+
+- **Each ledger commit must be exactly one step** (a claim, a landing, a release, a take-over, an approval or a resync), on a single parent, with the version up by one. For a landing the real change is replayed: one commit on the old head, inside the task's scope, by the task's own session, with the approvals the owners file of the old head asks for.
+- **Who did a step is the author of the ledger commit,** which the Git layer sets from the session's or person's name. A claim, landing or release must be written by the session it names; an approval by the approver it names.
+- **A take-over and a resync are notes, not faults:** they are a person's steps and the audit cannot tell a person from a session. They are the lines to read.
+- **After the walk:** `main` must be where the last ledger commit says.
+- **A rewritten ledger.** The audit keeps the ledger tip it last saw in `state/team_audit.json` in the main checkout. If that commit is no longer in the ledger's history, the branch was pushed back or replaced, which every other check passes. The note is not updated while that is so, so it stays reported until a person removes the file.
+- **It changes nothing shared** and may be run by a session. It exits 1 if any step broke a rule. Names from the ledger are printed as labels only.
+- **It is not part of landing.** It is run by hand: before a rehearsal, after a resync, and when something looks odd. Making `land` refuse on a broken history would let one bad ledger commit stop the team, which a stray push already can.
+
 ## People
 
 **Assigned 2026-12-07 (task 6.1).** Jessica asked for the most intensive role and left the other three to be assigned arbitrarily.
