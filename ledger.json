@@ -1,7 +1,7 @@
 {
- "head": "d6cbc32019d670fdc5d19194228f72b0c3b34cc9",
+ "head": "6c2f27a0fb17ddb32e1a31f0af9d9b5a15927696",
  "outside": [],
- "positions": 3,
+ "positions": 4,
  "tasks": [
   {
    "id": "t1",
@@ -66,8 +66,8 @@
     "EXPOSURES.md",
     "PLAN.md"
    ],
-   "status": "open"
+   "status": "landed"
   }
  ],
- "version": 9
+ "version": 10
 }
