@@ -47,6 +47,7 @@ One screen, curated by the Defence lead. Each line points to its entry below.
 39. **The first real use of the team command found two defects that no test had: the macOS keychain asked the person for a password on every call, and a failed login crashed the command.** Both are fixed, and the fix was the first change landed through the command itself. One laptop, one person. (F37)
 40. **A hook now refuses an edit outside the task's scope, a push from the repo and a commit in the main checkout, before they happen.** Proved on what the hook answers, and seen live three times in the session that built it: two edits refused, one inside the scope let through. (F38)
 41. **A change to a path someone else owns now lands only with that person's approval of exactly that change; in every order of events tried (357,116 states) none landed without it.** With owners, an agent can no longer always land alone: it waits for a person, by design. Not yet used on the real repo by two people. (F39)
+42. **Deploy and rollback work on a stand-in service: a release that does not start was refused 5 of 5 times with the live one still answering, and a swap or a rollback left the service away for 0.1 seconds.** The stand-in starts in a fraction of a second and the real service's start time is added to every figure; nothing real has been deployed. The fast proof went from 4 to 12 seconds. (F40)
 
 ## F1. The provenance rule blocks 18 of 97 normal tasks with no trusted list
 
@@ -947,6 +948,32 @@ What it does not show:
 - **That the approver reads the change.** The command shows a summary and how to see the rest, and takes the word `yes`.
 - **More than one approval in a history, or three people.** Two approvals at these bounds went past two million states and was stopped.
 - **That the owners table is right.** It was chosen in this task; nobody has worked under it.
+
+## F40. Deploy and rollback against a local process
+
+*2026-12-07. `uv run python -m ops.deploy drill` (about 3 seconds) and `uv run pytest proof/test_deploy.py` (24 tests, about 9 seconds). No model, no spend. Task 4.3.*
+
+The drill makes a throwaway repository, commits a stand-in service (a few lines that answer every request with their version), and runs the real code of `ops/deploy.py` on it, five rounds: deploy a good release, try to deploy one that exits at start, roll back.
+
+| Step | Service away | Whole step |
+|---|---|---|
+| Deploy over a live release (5) | 0.09 to 0.10 s | 0.19 to 0.21 s |
+| Rollback (5) | 0.09 to 0.10 s | 0.10 to 0.11 s |
+| Deploy of a release that exits at start (5) | none: refused in the trial, the live one kept answering | |
+
+One run on one laptop (Apple M-series), two runs gave the same figures to 0.01 s.
+
+**What the tests show beyond the drill:** the uncommitted content of the working folder is never what runs; a commit that is not on the line is refused; a release that starts and never answers is refused in the trial like one that exits; a release that passes the trial and fails on the real port leaves the old one running again; a port held by a process the command did not start refuses the deploy; a second rollback goes further back, not to the release just left; a withdrawn release needs `--again`; a rollback whose target no longer starts says that nothing is running and records it; a release folder altered after it was made is rebuilt from the commit; the spend file, mode file and log given to the service are the main checkout's; a damaged record refuses every step and leaves the service alone; a process number reused by another process is neither trusted nor signalled; the three changing commands refuse a script.
+
+**The proof now:** 552 tests in about 48 seconds; without the tests marked `team`, 479 in about 12 (it was 455 in under 4). The deploy tests start real processes and are the 8 seconds added to every landing.
+
+What it does not show:
+
+- **The real service.** There is none yet. The stand-in starts in under 0.1 s; a Python process that imports the model client and the benchmark takes seconds, and the gap of a swap is that start time. Whether the asset can be started by one command on one port with a health address is not known.
+- **A real deploy by a person.** The commands that change anything refuse a session, so `deploy` and `rollback` have only run inside tests and the drill, called as functions.
+- **Conversations in flight.** The stand-in holds no state. What a restart does to a conversation that is halfway is not measured.
+- **Another host.** Everything is processes on one laptop.
+- **A release with its own dependencies.** The stand-in needs none. With `uv run` as the command, the first start of a release builds its environment inside the trial; that time is not measured.
 
 ## Limits on everything above
 

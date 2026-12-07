@@ -34,6 +34,13 @@ PLAIN_NAMES = (
     "HARNESS_SPEND_FILE",
     # ops/mode.py: where the safe-mode level is kept
     "HARNESS_MODE_FILE",
+    # ops/deploy.py: the service to start and where releases are kept
+    "HARNESS_SERVICE_CMD",
+    "HARNESS_SERVICE_PORT",
+    "HARNESS_SERVICE_TRIAL_PORT",
+    "HARNESS_SERVICE_HEALTH",
+    "HARNESS_SERVICE_WAIT",
+    "HARNESS_DEPLOY_DIR",
 )
 
 

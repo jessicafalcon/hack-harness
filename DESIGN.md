@@ -212,6 +212,20 @@ Budget: €200–500 API credit over two providers. Featherless balance is $24.3
 
 Wherever this file says AVP below (the Saturday schedule, the hotfix loop, the fallbacks), read "the landing rules of 'Working together'"; `avp revert` becomes a task that puts the old content back, proven and landed like any other.
 
+### Deploy and rollback (task 4.3, built 2026-12-07 against a process on a laptop)
+
+`ops/deploy.py`, run as `python -m ops.deploy`. Chosen in the task, for Jessica to confirm or change:
+
+- **Only what has landed is deployed.** A deploy takes a commit that is on `origin/main`, so it came through the proof. Its files are copied out of Git into a release folder (`state/deploy/releases/<commit>`); the working folder is never what runs. Before a kept folder is started again, every file of the commit is compared with Git, and the folder is made again if one differs.
+- **A trial before the swap.** The new release is first started on a spare port and must answer there. Only then is the live one stopped and the new one started on the real port. A release that does not start is refused with the live one untouched. If it fails on the real port after passing the trial, the old one is started again.
+- **A rollback goes to the release that was live before,** with no trial, because the live one is presumed bad and seconds count. The release left is marked withdrawn: a second rollback goes further back and never returns to it, and deploying it again needs `--again`, which is the Defence lead's call ("People": she decides what goes forward again). `rollback --to <commit>` only accepts a release that has been live here.
+- **A person does it.** `deploy`, `rollback` and `stop` refuse without a terminal and take `--by <name>`; the status is for anyone. The sentinel and the sessions never deploy (principle 4). Ops calls the rollback.
+- **State outlives a release.** The service is started with the spend file, the mode file and the log pointing at the main checkout's, so a rollback neither resets the spend cap nor returns safe mode to normal. Keys reach it through the environment.
+- **The service is a setting** (`HARNESS_SERVICE_CMD`, a port, a health address), because the asset is unknown. It is ready when its health address answers 200 while the process the command started is still running, on a port that nothing else held. The command does not run the full suite: that stays a person's step before a deploy ("Landing gate").
+- **One port, so a swap is a restart:** the service is away for as long as the new release takes to start. No proxy in front, to keep one moving part fewer; on a stand-in that starts at once the gap is 0.1 seconds (F40). If the asset starts slowly this is the thing to revisit.
+- **Another host on Friday:** the five process functions (start, stop, alive, port free, healthy) are the part to replace; the rules above them stay.
+- **The drill** (`python -m ops.deploy drill`) runs deploy, a failed deploy and a rollback on a stand-in service in a throwaway repository and prints the times. It touches no real service, so a session may run it.
+
 ## Working together (decided 2026-12-07; rules built in task 4.8a, the Git layer in 4.8b, the command in 4.8c)
 
 Four people, each with agents, change one repo from four laptops. The aim: nobody's agent overwrites or breaks another's work, `main` always passes the proof, and a crash anywhere leaves nothing shared half-done.
