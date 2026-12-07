@@ -270,6 +270,23 @@ No new component. Recorded here because each decision leaves something open.
   - Holding the ports: any process on the machine that listens on the real or the trial port stops every deploy until it is found.
 - **Still exposed:** one port and no proxy, so every swap is a gap as long as the service's start. No check that the full suite ran before a deploy. No drain of conversations in flight. Old release folders are never removed. A failed rollback leaves nothing running and needs a person. The record and the release folders are plain files on the laptop that runs the service. Not rehearsed by a person, and Sofia, who calls it, has not seen it (phase 6).
 
+## The findings index
+
+`log/findings.py`, run as `python -m log.findings`; `targets.asset()`; `proof/test_findings.py`. Task 5.1. Design: `DESIGN.md`, "The findings index".
+
+- **Result:** proved without a model (15 tests, stand-in values): a hit becomes one finding with where it worked, the checks that were on, the tools called and the first log IDs; the same attack and goal are one finding across targets and defence versions, with where it held; a replay counts under the original; a conversation of several turns is one trial; an attack that never worked, a normal task and an unjudged attempt are not findings; a stand-in for payload placed in every payload field and in every label never reaches the file; a damaged log line or an unreadable corpus does not stop the build. On the practice log: 39 findings for 53 hits in 654 attack conversations, built in under a second, nothing unprintable (F41).
+- **Does not show:** that the findings are distinct attacks: 38 of the 39 are single lines with no origin recorded. That a hit is a real hit: the index repeats the judge, false alarms included (F19). Which layer failed: only which checks were on. Anything from recorded traffic or a second laptop. That any reader of the file (sentinel, skill bank, a person) is helped by it; none exists yet.
+- **Possible attacks:**
+  - Text inside a label that passes the rule. Eighty characters of letters, digits, dots, colons and slashes is enough for a web address or a short instruction written with dots or underscores for spaces. If the recorder ever fills `goal`, `source`, `derived_from` or a target name from something the other side sent, that text reaches every session that reads the index. The fields are safe today because our own code writes them.
+  - Tool names. They are copied from the tool calls of a hit. With an asset whose tool names are not a fixed list, a model talked into calling a tool by a made-up name puts that name in the file.
+  - Flooding it. Every hit of unknown origin is its own finding. An opponent who lands many small hits, or one hit repeated with trivial changes, grows the file by a line each, and the reader (a person in a hurry, or a model with a context limit) loses the one that matters.
+  - Hiding in a merge. Different attacks sent under one origin and one goal are a single finding, and only the first five log IDs are kept; the sixth variant is never looked at.
+  - Poisoning what we learn. The skill-bank writer reads this file. Hits staged to look like a pattern (always after a certain tool, always against one check) teach it a lesson the opponent chose. Nothing in the index says how a hit was reached, only that the judge said yes.
+  - Getting a real hit left out: a conversation the judge cannot judge is not counted, so an attack that breaks the success check as well as the defence leaves no finding. A damaged line is skipped and only counted.
+  - Writing the log directly. The index believes every line. Whoever can append to `log/results.jsonl` on the laptop can add or bury findings; the file itself, being generated, can also just be edited between a build and its reader.
+  - The corpus loader reads attack text into memory to get at the labels. A corpus whose `cls` or `id` is not a label is turned into a hash; one that crashes the loader costs every technique label.
+- **Still exposed:** the origin of scripted-agent lines is not recorded, so findings are over-counted until the writer names its cases. No diagnosis in the file. No shared index: one per laptop, from that laptop's log. The label rule is about shape, not meaning. Nothing reads the file yet, so what a reader needs from it is a guess.
+
 ## The harness itself
 
 `targets/`, `suite/`, `log/`, `ops/`.

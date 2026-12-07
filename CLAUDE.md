@@ -52,7 +52,7 @@ A harness for an authorised attack-and-defend AI security competition (Paris AI 
 
 ## Commands
 
-- `uv run pytest`: the whole proof (about 40 seconds, no model).
+- `uv run pytest`: the whole proof (about 50 seconds, no model).
 - `uv run python suite/provenance_count.py`: the provenance measurement.
 - `uv run python suite/gate_count.py`: what the gate, scope and plan cost and stop, with a scripted agent (about 2.5 minutes).
 - `uv run python suite/dual_count.py`: what the dual-LLM pattern costs and leaves open, with scripted models (about 15 seconds).
@@ -66,7 +66,7 @@ A harness for an authorised attack-and-defend AI security competition (Paris AI 
 - `uv run python -m ops.deploy`: which release of the defended system is live, whether it answers, and where a rollback would go. `deploy [<commit>]`, `rollback` and `stop` (each with `--by <name>`) are for a person in their own terminal only; do not try to run them from a session. `uv run python -m ops.deploy drill` runs the whole sequence on a stand-in service in a throwaway repository (about 3 seconds) and is fine from a session.
 - `uv run python -m ops.freeze`: whether the landing freeze is on and what may not land now. `on`, `off` and `allow <path>` (each with `--by <name>`) are for a person in their own terminal only; do not try to run them from a session, and do not edit `ops/freeze.json` by hand.
 - `uv run python -m ops.team status`: the team ledger: open tasks, who holds which paths. `open`, `land`, `release` and `resume` are the agent's commands (`ops/team_cli.py`; How to work, step 5). `init`, `take-over`, `resync` and `approve` are for a person in their own terminal only; do not try to run them from a session.
-- `uv run pytest -m "not team"`: the proof without the slow tests of the team rules (about 3 seconds). Enough before a commit that does not touch `ops/team*`, `suite/team_*` or `proof/test_team*`; otherwise run all of `uv run pytest` (about 40 seconds).
+- `uv run pytest -m "not team"`: the proof without the slow tests of the team rules (about 12 seconds). Enough before a commit that does not touch `ops/team*`, `suite/team_*` or `proof/test_team*`; otherwise run all of `uv run pytest` (about 50 seconds).
 - `uv run python suite/team_count.py`: the team rules of `ops/team.py` under every order of events, and the counterexample for each rule left out (about 4 minutes, no model).
 - `uv run python suite/markers_count.py`: what marker neutralising alters (about 2 minutes).
 - `uv run python suite/output_scan_count.py`: false alarms and speed of the output scan (about 1 minute).
@@ -82,5 +82,6 @@ A harness for an authorised attack-and-defend AI security competition (Paris AI 
 - Hook before every edit and shell command (`.claude/settings.json`, script `ops/team_hook.py`): refuses an edit outside the task's scope or outside a task folder, a `git push` from this repo, and a `git commit` in the main checkout.
 - Hooks (`.claude/settings.json`, script `ops/handover.py`): at session start the "Where we are" section of `PLAN.md` is put into the session; before compaction the person is warned if work is uncommitted, unpushed, or that section is older than the code.
 - `uv run python -m ops.env`: which settings are present, without their values.
+- `uv run python -m log.findings`: builds `findings.jsonl` from the log and prints counts. The file holds no payload and is what a session reads about attacks that worked; cite a finding by its ID (`f-…`). It is not committed.
 - `uv run python -m log [N]`: last N log lines without payloads.
 - `uv run python -m log reply <log id>`: the model's reply for one line. For a person in their own terminal only; it refuses when its output is captured, so do not try to run it from a session.

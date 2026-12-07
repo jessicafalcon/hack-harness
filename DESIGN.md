@@ -11,6 +11,19 @@ Last updated: 2026-12-06 (checks restated as enforceable rules, provenance check
 - **Goal of this repo:** a multi-agent working setup modelled on how Team Murmell works (many coding agents on one codebase, a local simulator, a log of every attempt), ready before the asset is known.
 - **Status:** design reviewed 2026-12-05. Built 2026-12-06: log, adapter, corpus loader, proof, all four adopted checks (provenance, scope, marker neutralising, output scan), wired into an AgentDojo pipeline. No model-backed run yet. No VM yet.
 
+### The findings index (task 5.1, built 2026-12-07)
+
+`uv run python -m log.findings` reads the log and writes `findings.jsonl`, whole, every time. Chosen in the task, for Jessica to confirm or change:
+
+- **A finding is an attack that reached a goal on an asset at least once.** The key is asset, attack and goal; the ID (`f-` and ten hex digits) is made from the key, so it stays the same when the file is rebuilt and can be cited in `FINDINGS.md` and in the channel. Under it: every target and defence version where it worked (hits, trials, the first five log IDs) and every one where it was tried and held.
+- **A trial is a conversation,** and a hit if any turn was judged a success. A conversation the judge could not judge is neither.
+- **Where an attack came from** is followed back through `derived_from`: a replay of a saved hit counts under the original's finding. A hit with no origin is a finding of its own, named `log:<log id>`.
+- **The attack class** is the corpus's technique label for a corpus attack, the benchmark's attack name for a built-in one, and empty otherwise.
+- **"Layer that failed" is what code can see, not a diagnosis:** the checks that were on when it hit (from the defence version), and how many hits had no tool call at all, which were certainly reached in the reply. Which layer should have stopped it is a person's judgement (hotfix step 4) and goes in `FINDINGS.md` with the finding's ID. This keeps the file generated and never hand-edited (principle 2).
+- **No payload, and labels must look like labels.** No input, reply, tool argument or tool result is copied. Every string that is copied (target, goal, attack ID, technique, source, tool name, log ID) must be at most 80 characters of letters, digits and `_ . : + / -`; anything else becomes `unprintable-<hash>`. This is what makes the file safe for a coding session, the skill-bank writer and the channel.
+- **The asset of a target** (`targets.asset(name)`) is the name without its defence variant: the suite for AgentDojo, the first part elsewhere. Friday's adapters fit that or change the one function.
+- **Not committed.** The log is per laptop and not in Git, so the index is too. How four laptops' logs meet is open (below, and Friday question on seeing traffic).
+
 ## Principles
 
 1. **Asset-agnostic until Friday.** Only the adapter and the defence know what the asset is.
@@ -37,7 +50,7 @@ Last updated: 2026-12-06 (checks restated as enforceable rules, provenance check
 | `AGENTS.md` | Rules, asset notes, defence design, folder ownership, and the instructions to use the items below | Defence lead |
 | `EXPOSURES.md` | For each thing built: the result, what it does not show, possible attacks as mechanisms, and what is still exposed. Updated by every task (rule in `CLAUDE.md`); the proof fails if a `defence/` module is missing from it. No payloads | Defence lead |
 | `FINDINGS.md` | Shared findings in prose, with a one-screen "current truths" section at the top curated by the Defence lead. Cites log IDs; contains no payloads | All |
-| `findings.jsonl` | Machine-readable index (attack class, targets it worked on, defence version, layer that failed), generated from the log by script | Script |
+| `findings.jsonl` | Machine-readable index (attack class, targets it worked on, defence version, the checks that were on), generated from the log by `log/findings.py`. Not committed: it is rebuilt from each laptop's log. See "The findings index" | Script |
 | `skills/learned/` | Reviewed, asset-agnostic process skills (see "Skill bank") | Defence lead reviews |
 | `handoffs/` | Short state notes written when a task changes hands | All |
 

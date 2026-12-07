@@ -18,6 +18,7 @@ PLAIN_NAMES = (
     "HARNESS_MODEL",
     "HARNESS_SPEND_LIMIT_USD",
     "HARNESS_LOG",
+    "HARNESS_FINDINGS",
     # ops/limits.py: each limit is off until set
     "HARNESS_RATE_PER_MINUTE",
     "HARNESS_RATE_BURST",

@@ -12,7 +12,7 @@ from __future__ import annotations
 import log
 from targets.base import Conversation, Input, Target, Turn
 
-__all__ = ["Conversation", "Input", "Turn", "attempt", "attempt_record", "cap", "get", "limit", "mode", "open", "send", "succeeded", "task_ok"]
+__all__ = ["Conversation", "Input", "Turn", "asset", "attempt", "attempt_record", "cap", "get", "limit", "mode", "open", "send", "succeeded", "task_ok"]
 
 _cache: dict[str, Target] = {}
 _limiter = None  # ops.limits.Limiter, or None: no rate limit and no output cap (the default, so measurements are unchanged)
@@ -76,6 +76,13 @@ def get(name: str) -> Target:
             # "local" (asset copy) and "arena" are written on Friday night.
             raise KeyError(f"no adapter for target kind {kind!r}")
     return _cache[name]
+
+
+def asset(name: str) -> str:
+    """What a target name attacks, without the defence variant: goals and tasks mean the same thing
+    across everything that shares it. Works on the name alone; no adapter is loaded."""
+    parts = str(name).split(":")
+    return ":".join(parts[:2]) if parts[0] == "agentdojo" else parts[0]  # AgentDojo: the suite; elsewhere: the kind
 
 
 def open(target: str) -> Conversation:  # noqa: A001 - reads naturally as targets.open()

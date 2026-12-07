@@ -7,6 +7,8 @@ __pycache__/
 .pytest_cache/
 # Payload-bearing data stays out of Git and out of agent sessions (principle 6).
 log/*.jsonl
+# Generated from this laptop's log (log/findings.py); holds no payload, and differs per laptop.
+findings.jsonl
 # Running totals of the live system (ops/spend.py).
 state/
 attacks/corpora/
