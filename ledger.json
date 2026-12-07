@@ -135,7 +135,25 @@
     "proof/test_deploy.py"
    ],
    "status": "landed"
+  },
+  {
+   "id": "t21",
+   "owner": "jessica-1",
+   "scope": [
+    ".env.example",
+    ".gitignore",
+    "CLAUDE.md",
+    "DESIGN.md",
+    "EXPOSURES.md",
+    "FINDINGS.md",
+    "PLAN.md",
+    "log/findings.py",
+    "ops/env.py",
+    "proof/test_findings.py",
+    "targets/__init__.py"
+   ],
+   "status": "open"
   }
  ],
- "version": 20
+ "version": 21
 }
