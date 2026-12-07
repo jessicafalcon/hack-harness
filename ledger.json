@@ -1,8 +1,8 @@
 {
  "approvals": [],
- "head": "4bfe2c762545a313249e04d750d785f58687cda8",
+ "head": "3b5cbebf56fca8b9b999740f07359604da1382b3",
  "outside": [],
- "positions": 11,
+ "positions": 12,
  "tasks": [
   {
    "id": "t1",
@@ -182,8 +182,8 @@
     "ops/env.py",
     "proof/test_env.py"
    ],
-   "status": "open"
+   "status": "landed"
   }
  ],
- "version": 25
+ "version": 26
 }
