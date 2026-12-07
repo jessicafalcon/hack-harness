@@ -35,9 +35,10 @@ from pathlib import Path
 from typing import Callable
 
 from ops import team
-from ops.team import Position, Proof, Refused, Shared, Task
+from ops.team import Approval, Position, Proof, Refused, Shared, Task
 
 FILE = "ledger.json"
+OWNERS = "ops/team_owners.json"  # who owns which paths; read from the head of the line, never from the work being landed
 TRIES = 8  # how often a claim or release looks again when someone else got in first
 
 
@@ -57,6 +58,7 @@ class Read:
     line_commit: str
     ledger_commit: str
     outside: tuple[dict, ...]  # commits that reached the line without the rules, each recorded by a person
+    guards: team.Guards = ()  # (path, owner), from OWNERS at the head of the line
 
 
 @dataclass(frozen=True)
@@ -147,6 +149,8 @@ def _ledger(repo: Repo, commit: str) -> dict:
             assert t["status"] in (team.OPEN, team.LANDED, team.RELEASED)
             assert isinstance(t["id"], str) and isinstance(t["owner"], str) and all(isinstance(e, str) for e in t["scope"])
         assert isinstance(data.get("outside", []), list)
+        for a in data.get("approvals", []):
+            assert all(isinstance(a[key], str) and a[key] for key in ("task", "by", "change"))
     except (RuntimeError, ValueError, KeyError, TypeError, AssertionError) as error:
         raise Refused(f"the ledger cannot be read ({type(error).__name__}): a person must look before anything lands") from None
     return data
@@ -171,8 +175,23 @@ def read(repo: Repo) -> Read:
         )
     tasks = tuple(Task(t["id"], t["owner"], frozenset(t["scope"]), t["status"]) for t in data["tasks"])
     line = (Position(tree=()),) * data["positions"] + (Position(tree=tree_of(repo, line_commit)),)
-    shared = Shared(line=line, tasks=tasks, version=data["version"])
-    return Read(shared, line_commit, ledger_commit, tuple(data.get("outside", [])))
+    approvals = tuple(Approval(a["task"], a["by"], a["change"]) for a in data.get("approvals", []))
+    shared = Shared(line=line, tasks=tasks, version=data["version"], approvals=approvals)
+    return Read(shared, line_commit, ledger_commit, tuple(data.get("outside", [])), guards_at(repo, line_commit))
+
+
+def guards_at(repo: Repo, commit: str) -> team.Guards:
+    """Who owns what, as the given commit says. No file means nobody owns anything; a file that
+    cannot be read refuses everything, so that damaging it does not switch approvals off."""
+    out = _git(repo, "show", f"{commit}:{OWNERS}", check=False)
+    if out.returncode != 0:
+        return ()
+    try:
+        owners = json.loads(out.stdout)["owners"]
+        assert all(team.entry_ok(entry) and isinstance(person, str) and person for entry, person in owners.items())
+    except (ValueError, KeyError, TypeError, AttributeError, AssertionError):
+        raise Refused(f"{OWNERS} cannot be read: a person must look before anything lands") from None
+    return tuple(sorted(owners.items()))
 
 
 def _commit_ledger(repo: Repo, data: dict, parent: str | None, who: str, message: str) -> str:
@@ -193,6 +212,7 @@ def _plan(repo: Repo, seen: Read, after: Shared, who: str, message: str, line_co
         "positions": after.head,
         "tasks": [{"id": t.id, "owner": t.owner, "scope": sorted(t.scope), "status": t.status} for t in after.tasks],
         "outside": list(seen.outside if outside is None else outside),
+        "approvals": [{"task": a.task, "by": a.by, "change": a.change} for a in after.approvals],
     }
     commit = _commit_ledger(repo, data, seen.ledger_commit, who, message)
     return Plan(after=after, ledger_commit=commit, line_commit=line_commit)
@@ -262,7 +282,7 @@ def prepare_land(repo: Repo, task_id: str, owner: str, commit: str, proved: Call
     if parents != [seen.line_commit]:
         raise Refused("the work is not one commit on the head of the line: replay it on the head, prove again")
     new = tree_of(repo, commit)
-    after = team.land(seen.shared, seen.shared.version, task_id, owner, new, Proof(new, seen.shared.head))
+    after = team.land(seen.shared, seen.shared.version, task_id, owner, new, Proof(new, seen.shared.head), seen.guards)
     if not proved(commit):
         raise Refused("the proof is red on this tree")
     return _plan(repo, seen, after, owner, f"{task_id} landed by {owner}", line_commit=commit)
@@ -294,6 +314,56 @@ def take_over(repo: Repo, task_id: str, by: str) -> None:
     _retry(lambda: prepare_take_over(repo, task_id, by), repo)
 
 
+# --- approval by the owner of a path
+
+
+def review_ref(repo: Repo, task_id: str) -> str:
+    return f"refs/heads/review/{task_id}"
+
+
+def publish(repo: Repo, task_id: str, commit: str) -> None:
+    """Put the work where its approver can fetch it: the branch review/<task>. Only ever this one branch is
+    overwritten, and only by a newer version of the same task's work."""
+    _git(repo, "push", "--quiet", "--force", repo.remote, f"{commit}:{review_ref(repo, task_id)}")
+
+
+def unpublish(repo: Repo, task_id: str) -> None:
+    _git(repo, "push", "--quiet", repo.remote, f":{review_ref(repo, task_id)}", check=False)
+
+
+def published(repo: Repo, task_id: str) -> str:
+    """The commit a task published for review, fetched into this clone."""
+    out = _git(repo, "ls-remote", repo.remote, review_ref(repo, task_id)).stdout.split()
+    if not out:
+        raise Refused(f"{task_id} has published nothing for review: its session runs land first")
+    _git(repo, "fetch", "--quiet", "--no-tags", repo.remote, review_ref(repo, task_id))
+    return out[0]
+
+
+def change_in(repo: Repo, commit: str) -> tuple[str, frozenset[str]]:
+    """The fingerprint of what one commit changes against its parent, and the paths it touches."""
+    before, after = tree_of(repo, f"{commit}~1"), tree_of(repo, commit)
+    return team.change_of(before, after), team.changed(before, after)
+
+
+def prepare_approve(repo: Repo, task_id: str, by: str, commit: str) -> Plan:
+    seen = read(repo)
+    task = seen.shared.task(task_id)
+    if task is None:
+        raise Refused(f"{task_id} is not open")
+    change, touched = change_in(repo, commit)
+    needed = team.approvers_needed(seen.guards, touched, task.owner)
+    if by not in needed:
+        raise Refused(f"{by} owns none of what {task_id} changes" + (f"; it needs {' and '.join(sorted(needed))}" if needed else "; it needs no approval"))
+    after = team.approve(seen.shared, seen.shared.version, task_id, by, change)
+    return _plan(repo, seen, after, by, f"{task_id} approved by {by}")
+
+
+def approve(repo: Repo, task_id: str, by: str, commit: str) -> None:
+    """A person, having looked at `commit`, says yes to exactly that change of that task."""
+    _retry(lambda: prepare_approve(repo, task_id, by, commit), repo)
+
+
 def resync(repo: Repo, by: str) -> None:
     """A person, after looking at a commit that reached the line without the rules: record it as a
     position nobody proved, so work can go on. Refused if the line was rewritten, which nothing here mends."""
@@ -306,6 +376,6 @@ def resync(repo: Repo, by: str) -> None:
         raise Refused("the line no longer contains the commit the ledger knows: it was rewritten, and a person must restore it")
     count = int(_git(repo, "rev-list", "--count", "--first-parent", f"{data['head']}..{line_commit}").stdout)
     noted = {"commit": line_commit, "by": by, "version": data["version"] + 1, "commits": count}
-    new = {**data, "version": data["version"] + 1, "head": line_commit, "positions": data["positions"] + 1, "outside": data.get("outside", []) + [noted]}
+    new = {**data, "version": data["version"] + 1, "head": line_commit, "positions": data["positions"] + 1, "outside": data.get("outside", []) + [noted]}  # tasks and approvals carried over as they are
     commit = _commit_ledger(repo, new, ledger_commit, by, f"{line_commit[:10]} reached the line outside the rules; recorded by {by}")
     send(repo, Plan(after=team.start(()), ledger_commit=commit))

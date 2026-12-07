@@ -9,6 +9,7 @@
     uv run python -m ops.team init --by <name>                      # a person, in their own terminal only, once
     uv run python -m ops.team take-over <task> --by <name>          # likewise: free a task whose agent is gone
     uv run python -m ops.team resync --by <name>                    # likewise: after a push that went round the rules
+    uv run python -m ops.team approve <task> --by <name>            # likewise: yes to a change to paths you own
 
 A session is one agent at work, with a name of its own (`jessica-1`, `jessica-2`): one name per
 session, not per person (decided by Jessica 2026-12-07). A session holds one task at a time and
@@ -39,7 +40,7 @@ from ops import team, team_git
 from ops.team import OPEN, Refused
 from ops.team_git import Repo, Stale
 
-PERSON_ONLY = ("init", "take-over", "resync")
+PERSON_ONLY = ("init", "take-over", "resync", "approve")
 NAME = re.compile(r"[a-z0-9][a-z0-9-]{1,30}")
 TRIES = 3
 
@@ -218,7 +219,18 @@ def land(cwd: Path, message: str, proof: Callable[[Path, list[str]], bool] = run
             team_git.land(repo, marker["task"], marker["owner"], commit, proved)
         except Stale:
             continue
+        except team.NeedsApproval as wait:
+            # Everything else is in order. Prove it now, so that an owner is only asked to look at work that passes.
+            if not proved(commit):
+                raise Refused("the proof is red on this tree") from None
+            team_git.publish(repo, marker["task"], commit)
+            asks = " ".join(f"`uv run python -m ops.team approve {marker['task']} --by {person}`" for person in wait.people)
+            raise Refused(
+                f"waiting for approval. {wait}. The work passes the proof and is published as the branch review/{marker['task']}. "
+                f"Each owner runs, in their own terminal: {asks}. Then run land again; changing the work after that needs a new approval"
+            ) from None
         _marker(folder).unlink(missing_ok=True)
+        team_git.unpublish(repo, marker["task"])
         return f"{marker['task']} landed as position {seen.shared.head + 1} ({commit[:10]}): {len(changed)} file(s)"
     raise Refused(f"others landed first {TRIES} times while this was being proved: run land again")
 
@@ -239,12 +251,28 @@ def release(cwd: Path, owner: str = "") -> str:
     return f"{task_id} released. Whatever was written in {folder} is still there and belongs to no task"
 
 
+def approve(cwd: Path, task_id: str, by: str, yes: Callable[[str], bool]) -> str:
+    """Show an owner what a task wants to change and record their yes to exactly that."""
+    repo = Repo(_top(cwd))
+    if not task_id or not by:
+        raise Refused("say which task and who: approve <task> --by <name>")
+    commit = team_git.published(repo, task_id)
+    summary = _git(repo.path, "diff", "--stat", f"{commit}~1", commit).stdout.rstrip()
+    look = f"git diff {commit[:12]}~1 {commit[:12]}"
+    if not yes(f"{task_id} wants to land this change:\n\n{summary}\n\nTo read all of it: {look}"):
+        raise Refused("not approved; nothing was recorded")
+    team_git.approve(repo, task_id, by, commit)
+    return f"{by} approved {task_id} as published ({commit[:10]}). Its session runs land again."
+
+
 def status(cwd: Path) -> str:
     seen = team_git.read(Repo(_top(cwd)))
     rows = [f"version {seen.shared.version}, {seen.shared.head} position(s) landed, head {seen.line_commit[:10]}"]
     tasks = seen.shared.open_tasks()
     rows.append("open tasks:" if tasks else "no open task")
-    rows += [f"  {t.id}  {t.owner}  {' '.join(sorted(t.scope))}" for t in tasks]
+    for t in tasks:
+        approved = sorted({a.by for a in seen.shared.approvals if a.task == t.id})
+        rows.append(f"  {t.id}  {t.owner}  {' '.join(sorted(t.scope))}" + (f"  (approved by {', '.join(approved)})" if approved else ""))
     if seen.outside:
         rows.append(f"{len(seen.outside)} commit(s) reached the line outside the rules and were recorded by a person")
     return "\n".join(rows)
@@ -276,6 +304,12 @@ def main(argv: list[str], cwd: Path | None = None, proof: Callable[[Path, list[s
             if what == "init":
                 team_git.init(repo, option("--by"))
                 print("The ledger is started. From now on changes land with: python -m ops.team open, then land.")
+            elif what == "approve":
+                def asked(text: str) -> bool:
+                    print(text)
+                    return input("Type yes to approve exactly this: ").strip() == "yes"
+
+                print(approve(cwd, argv[1] if len(argv) > 1 and not argv[1].startswith("-") else "", option("--by"), asked))
             elif what == "take-over":
                 team_git.take_over(repo, argv[1] if len(argv) > 1 else "", option("--by"))
                 print(f"{argv[1]} is released. Its paths can be claimed again.")

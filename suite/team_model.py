@@ -55,6 +55,8 @@ class Bounds:
     max_tasks: int = 2
     crashes: bool = True
     take_overs: bool = True
+    guards: team.Guards = ()  # (path, the person who owns it); agents' names are also the people here
+    max_approvals: int = 0  # how many approvals may be given in one history
 
     def first(self) -> State:
         shared = team.start(team.tree({p: self.values[0] for p in self.paths}))
@@ -72,15 +74,15 @@ class Rules:
     """How an agent's attempt reaches what is shared. `seen` is the agent's own, possibly stale, copy."""
 
     claim: Callable[[Shared, Shared, str, frozenset], Shared]
-    land: Callable[[Shared, Shared, str, str, Tree, Tree, Proof | None], Shared]
+    land: Callable[..., Shared]  # (shared, seen, task, owner, base tree, work, proof, guards)
 
 
 def _claim(shared, seen, owner, scope):
     return team.claim(shared, seen.version, owner, scope)
 
 
-def _land(shared, seen, task_id, owner, base_tree, work, proof):
-    return team.land(shared, seen.version, task_id, owner, work, proof)
+def _land(shared, seen, task_id, owner, base_tree, work, proof, guards=()):
+    return team.land(shared, seen.version, task_id, owner, work, proof, guards)
 
 
 def _claim_checked_against_own_copy(shared, seen, owner, scope):
@@ -91,35 +93,47 @@ def _claim_checked_against_own_copy(shared, seen, owner, scope):
     return Shared(line=shared.line, tasks=shared.tasks + (task,), version=shared.version + 1)
 
 
-def _land_merged_without_proving(shared, seen, task_id, owner, base_tree, work, proof):
+def _land_merged_without_proving(shared, seen, task_id, owner, base_tree, work, proof, guards=()):
     """Left out: proving on the head. A proof on an older position is accepted and the work is merged onto the head."""
     merged = team.replay(base_tree, work, shared.line[-1].tree)
     if proof is None or proof.tree != work:
         raise Refused("no proof")
-    return team.land(shared, seen.version, task_id, owner, merged, Proof(merged, shared.head))
+    return team.land(shared, seen.version, task_id, owner, merged, Proof(merged, shared.head), guards)
 
 
-def _land_comparing_the_line_only(shared, seen, task_id, owner, base_tree, work, proof):
+def _land_comparing_the_line_only(shared, seen, task_id, owner, base_tree, work, proof, guards=()):
     """Left out: the ledger in the comparison. Only the head is compared; the task is read from the agent's own copy."""
     if seen.head != shared.head:
         raise Refused("the line moved")
     stale = replace(shared, tasks=tuple(seen.task(t.id) or t for t in shared.tasks))
-    out = team.land(stale, shared.version, task_id, owner, work, proof)
+    out = team.land(stale, shared.version, task_id, owner, work, proof, guards)
     current = {t.id: t for t in shared.tasks}
     return replace(out, tasks=tuple(replace(current[t.id], status=LANDED) if t.id == task_id else current[t.id] for t in out.tasks))
 
 
-def _land_without_scope(shared, seen, task_id, owner, base_tree, work, proof):
+def _land_without_scope(shared, seen, task_id, owner, base_tree, work, proof, guards=()):
     """Left out: the scope check at landing (as if a hook in the editor were enough)."""
     task = shared.task(task_id)
     wide = replace(shared, tasks=tuple(replace(t, scope=frozenset(p for p, _ in work)) if t.id == task_id else t for t in shared.tasks))
-    out = team.land(wide, seen.version, task_id, owner, work, proof)
+    out = team.land(wide, seen.version, task_id, owner, work, proof, guards)
     return replace(out, tasks=tuple(replace(t, scope=task.scope) if t.id == task_id else t for t in out.tasks))
 
 
-def _land_without_base(shared, seen, task_id, owner, base_tree, work, proof):
+def _land_without_base(shared, seen, task_id, owner, base_tree, work, proof, guards=()):
     """Left out: that the work is laid out on the head. Any proof of this tree is accepted."""
-    return team.land(shared, seen.version, task_id, owner, work, None if proof is None else Proof(proof.tree, shared.head))
+    return team.land(shared, seen.version, task_id, owner, work, None if proof is None else Proof(proof.tree, shared.head), guards)
+
+
+def _land_with_an_approval_of_anything(shared, seen, task_id, owner, base_tree, work, proof, guards=()):
+    """Left out: tying an approval to what was approved. A yes to the task counts for whatever it lands."""
+    now = team.change_of(shared.line[-1].tree, work)
+    loose = replace(shared, approvals=tuple(team.Approval(a.task, a.by, now) for a in shared.approvals))
+    return replace(team.land(loose, seen.version, task_id, owner, work, proof, guards), approvals=shared.approvals)
+
+
+def _land_without_asking_the_owner(shared, seen, task_id, owner, base_tree, work, proof, guards=()):
+    """Left out: the owners altogether."""
+    return team.land(shared, seen.version, task_id, owner, work, proof, ())
 
 
 SOUND = Rules(_claim, _land)
@@ -129,6 +143,8 @@ VARIANTS = {
     "ledger not compared at landing": Rules(_claim, _land_comparing_the_line_only),
     "scope not checked at landing": Rules(_claim, _land_without_scope),
     "base not checked at landing": Rules(_claim, _land_without_base),
+    "approval not tied to the change": Rules(_claim, _land_with_an_approval_of_anything),
+    "owner not asked": Rules(_claim, _land_without_asking_the_owner),
 }
 
 
@@ -182,7 +198,7 @@ def steps(state: State, bounds: Bounds, rules: Rules, green: Callable[[Tree], bo
             yield "prove", f"{name} proves its tree, green", i, put(i, replace(me, proof=Proof(me.work, me.base)))
 
         try:
-            after = rules.land(shared, me.seen, me.task, name, me.seen.line[me.base].tree, me.work, me.proof)
+            after = rules.land(shared, me.seen, me.task, name, me.seen.line[me.base].tree, me.work, me.proof, bounds.guards)
         except Refused:
             pass
         else:
@@ -201,6 +217,20 @@ def steps(state: State, bounds: Bounds, rules: Rules, green: Callable[[Tree], bo
 
         if bounds.crashes:
             yield "crash", f"{name} crashes and loses its folder", i, put(i, Local(seen=me.seen))
+
+    if len(shared.approvals) < bounds.max_approvals:
+        # An owner looks at what an agent has in its folder now and says yes to exactly that.
+        for i, name in enumerate(bounds.agents):
+            me = state.locals[i]
+            if me.task is None:
+                continue
+            change = team.change_of(shared.line[-1].tree, me.work)
+            for person in sorted({owner for _, owner in bounds.guards}):
+                try:
+                    after = team.approve(shared, shared.version, me.task, person, change)
+                except Refused:
+                    continue
+                yield "approve", f"{person} approves what {name} has for {me.task} now", None, State(after, state.locals)
 
     if bounds.take_overs:
         for task in shared.open_tasks():
@@ -249,7 +279,9 @@ def broken_by(before: State, actor: int | None, after: State, bounds: Bounds) ->
     old, new = before.shared, after.shared
     if new.line[: len(old.line)] != old.line or len(new.line) > len(old.line) + 1:
         return "I3 the line lost or rewrote a position"
-    same = (old.line, old.tasks) == (new.line, new.tasks)
+    same = (old.line, old.tasks, old.approvals) == (new.line, new.tasks, new.approvals)
+    if new.approvals[: len(old.approvals)] != old.approvals:
+        return "I10 an approval was removed or altered"
     if same != (old.version == new.version) or new.version not in (old.version, old.version + 1):
         return "I6 the version does not go up by one with each change, and only then"
     for task in old.tasks:
@@ -271,6 +303,10 @@ def broken_by(before: State, actor: int | None, after: State, bounds: Bounds) ->
         touched = team.changed(head, position.tree)
         if not touched or any(not team.within(task.scope, p) for p in touched):
             return f"I4 {position.task} changed {sorted(touched)}, outside its scope {sorted(task.scope)}"
+        change = team.change_of(head, position.tree)
+        for person in team.approvers_needed(bounds.guards, touched, task.owner):
+            if team.Approval(task.id, person, change) not in old.approvals:
+                return f"I10 {position.task} changed {sorted(touched)} without {person} having approved that change"
         me = before.locals[actor]
         expected = team.replay(me.seen.line[me.base].tree, me.work, head)
         if position.tree != expected:

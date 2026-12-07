@@ -47,6 +47,8 @@ def main() -> None:
     run("2 agents, 2 paths, 3 tasks, no crash, no take-over", model.Bounds(max_tasks=3, crashes=False, take_overs=False))
     run("2 agents, 2 paths, 3 tasks", model.Bounds(max_tasks=3))
 
+    run("2 agents, 2 paths, 2 tasks, path a owned by B, one approval", model.Bounds(guards=(("a", "B"),), max_approvals=1), keep=True)
+
     verdicts = model.predicates(small)
     began, states, broke = time.time(), 0, []
     for name, green in verdicts:
@@ -57,7 +59,15 @@ def main() -> None:
     print(f"| 2 agents, 2 paths, 2 tasks, each of the {len(verdicts)} ways a proof could judge the trees | {states:,} | | {broke or 'none broken'} | {time.time() - began:.0f} s |")
 
     print("\nOne rule left out each time.\n")
+    guarded = model.Bounds(guards=(("a", "B"),), max_approvals=1)
     for name, rules in model.VARIANTS.items():
+        if "approval" in name or "owner" in name:
+            found = model.explore(guarded, rules)
+            print(f"**{name}** (path a owned by B; {found.states:,} states visited): {found.broken}")
+            for n, step in enumerate(found.trace, 1):
+                print(f"  {n}. {step}")
+            print()
+            continue
         for label, green in (("every tree green", lambda tree: True), ("green alone, red together", both_changed_is_red)):
             found = model.explore(small, rules, green)
             if found.broken:

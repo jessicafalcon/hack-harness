@@ -342,3 +342,92 @@ def test_calls_to_the_remote_ask_the_github_cli_for_the_login_before_the_keychai
     calls.clear()
     team_git._git(repo, "push", "origin")
     assert not any("credential" in word for word in calls[-1])  # without the CLI, Git's own settings stand
+
+
+# --- owners and approvals
+
+
+@pytest.fixture
+def owned(world):
+    """As `pair`, with an owners file on main: defence/ is jessica's, ops/ is sofia's, the owners file jessica's."""
+    origin, clone = world
+    seed = clone("owners-seed")
+    (seed.path / "defence").mkdir()
+    (seed.path / "defence/g.py").write_text("0\n")
+    owners = {"owners": {"defence/": "jessica", "ops/": "sofia", team_git.OWNERS: "jessica"}}
+    (seed.path / team_git.OWNERS).write_text(json.dumps(owners))
+    git(seed.path, "add", "-A")
+    git(seed.path, "commit", "--quiet", "-m", "owners")
+    git(seed.path, "push", "--quiet", "origin", "HEAD:main")
+    sofia, jessica = clone("sofia"), clone("jessica")
+    team_git.init(sofia, "jessica")
+    return origin, sofia, jessica
+
+
+def test_a_change_to_another_persons_folder_waits_for_them_and_lands_once_they_approve_it(owned):
+    origin, sofia, jessica = owned
+    task = team_git.claim(sofia, "sofia-1", {"defence/", "ops/"})
+    own = work(sofia, {"ops/a.py": "1\n"})
+    theirs = work(sofia, {"defence/g.py": "1\n"})
+    asked = []
+    with pytest.raises(team.NeedsApproval) as waiting:
+        team_git.land(sofia, task.id, "sofia-1", theirs, lambda c: asked.append(c) or True)
+    assert waiting.value.people == ("jessica",) and asked == []
+    with pytest.raises(Refused, match="published nothing"):
+        team_git.published(jessica, task.id)
+    team_git.publish(sofia, task.id, theirs)
+    seen = team_git.published(jessica, task.id)
+    assert seen == theirs
+    with pytest.raises(Refused, match="owns none of what"):
+        team_git.approve(jessica, task.id, "carlos", seen)
+    with pytest.raises(Refused, match="own"):
+        team_git.approve(jessica, task.id, "sofia", seen)
+    team_git.approve(jessica, task.id, "jessica", seen)
+    assert ledger(origin)["approvals"] == [{"task": task.id, "by": "jessica", "change": team_git.change_in(jessica, seen)[0]}]
+    team_git.land(sofia, task.id, "sofia-1", theirs, green)
+    assert remote_main(origin) == theirs and ledger(origin)["approvals"]  # the record of the yes stays
+    assert own  # her own folder would have needed nobody: covered in proof/test_team.py
+
+
+def test_work_changed_after_the_approval_needs_a_new_one_and_a_replay_does_not(owned):
+    origin, sofia, jessica = owned
+    task = team_git.claim(sofia, "sofia-1", {"defence/"})
+    first = work(sofia, {"defence/g.py": "1\n"})
+    team_git.publish(sofia, task.id, first)
+    team_git.approve(jessica, task.id, "jessica", team_git.published(jessica, task.id))
+    altered = work(sofia, {"defence/g.py": "something else\n"})
+    with pytest.raises(team.NeedsApproval):
+        team_git.land(sofia, task.id, "sofia-1", altered, green)
+    other = team_git.claim(jessica, "jessica-1", {"proof/"})  # meanwhile the line moves, elsewhere
+    team_git.land(jessica, other.id, "jessica-1", work(jessica, {"proof/b.py": "1\n"}), green)
+    replayed = work(sofia, {"defence/g.py": "1\n"})  # the approved change again, on the new head
+    team_git.land(sofia, task.id, "sofia-1", replayed, green)
+    assert git(origin, "show", "main:defence/g.py") == "1"
+
+
+def test_the_owners_are_read_from_the_head_so_a_task_cannot_remove_its_own_approver(owned):
+    origin, sofia, jessica = owned
+    task = team_git.claim(sofia, "sofia-1", {"defence/", team_git.OWNERS})
+    commit = work(sofia, {"defence/g.py": "1\n", team_git.OWNERS: json.dumps({"owners": {}})})
+    with pytest.raises(team.NeedsApproval) as waiting:
+        team_git.land(sofia, task.id, "sofia-1", commit, green)
+    assert waiting.value.people == ("jessica",)
+
+
+def test_an_owners_file_that_cannot_be_read_refuses_everything(owned):
+    origin, sofia, jessica = owned
+    stray = work(jessica, {team_git.OWNERS: '{"owners": {"../x": "jessica"}}'})
+    git(jessica.path, "push", "--quiet", "origin", f"{stray}:main")
+    team_git.resync(jessica, "jessica")
+    with pytest.raises(Refused, match="team_owners.json cannot be read"):
+        team_git.claim(sofia, "sofia-1", {"ops/"})
+
+
+def test_the_real_owners_file_names_the_four_people_and_puts_the_team_files_with_one_of_them():
+    owners = json.loads((Path(__file__).resolve().parent.parent / team_git.OWNERS).read_text())["owners"]
+    assert all(team.entry_ok(entry) for entry in owners) and set(owners.values()) <= {"jessica", "sofia", "carlos", "gabe"}
+    guards = tuple(owners.items())
+    for path in ("ops/team.py", "ops/team_git.py", "ops/team_cli.py", "ops/team_hook.py", "ops/team_owners.json", ".claude/settings.json", "pyproject.toml", "CLAUDE.md"):
+        assert team.owner_of(guards, path) == "jessica", path
+    assert team.owner_of(guards, "ops/limits.py") == "sofia" and team.owner_of(guards, "defence/gate.py") == "jessica"
+    assert team.owner_of(guards, "attacks/x.py") == "carlos" and team.owner_of(guards, "PLAN.md") is None

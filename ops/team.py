@@ -27,6 +27,7 @@ made by whoever ran `uv run pytest` and saw it pass on that exact tree.
 
 from __future__ import annotations
 
+import hashlib
 from dataclasses import dataclass, replace
 
 OPEN, LANDED, RELEASED = "open", "landed", "released"
@@ -36,6 +37,14 @@ Tree = tuple[tuple[str, str], ...]  # (path, content id), sorted by path; a miss
 
 class Refused(Exception):
     """A claim, landing or release that the rules do not accept. The message says why."""
+
+
+class NeedsApproval(Refused):
+    """The landing is in order except that it changes paths owned by other people, who have not approved this change."""
+
+    def __init__(self, task_id: str, people: list[str]):
+        self.task, self.people = task_id, tuple(people)
+        super().__init__(f"{task_id} changes paths owned by {' and '.join(people)}, who must approve this exact change first")
 
 
 @dataclass(frozen=True)
@@ -54,12 +63,23 @@ class Position:
 
 
 @dataclass(frozen=True)
+class Approval:
+    """A person's yes to one task's change. `change` is `change_of` what they looked at: a yes to
+    one change is not a yes to another, so work altered after the approval needs a new one."""
+
+    task: str
+    by: str
+    change: str
+
+
+@dataclass(frozen=True)
 class Shared:
     """What everyone shares: the line and the ledger, and the version of the pair."""
 
     line: tuple[Position, ...]
     tasks: tuple[Task, ...] = ()
     version: int = 0
+    approvals: tuple[Approval, ...] = ()
 
     @property
     def head(self) -> int:
@@ -126,6 +146,40 @@ def changed(before: Tree, after: Tree) -> frozenset[str]:
     return frozenset(p for p in old.keys() | new.keys() if old.get(p) != new.get(p))
 
 
+def change_of(before: Tree, after: Tree) -> str:
+    """A fingerprint of a change: which paths, and what each holds afterwards. It does not depend on the
+    rest of the tree, so the same work replayed on a newer head has the same fingerprint."""
+    new = dict(after)
+    rows = sorted((path, new.get(path)) for path in changed(before, after))
+    return hashlib.sha256(repr(rows).encode()).hexdigest()
+
+
+# --- who owns what
+
+Guards = tuple[tuple[str, str], ...]  # (scope entry, the person who owns it)
+
+
+def person_of(session: str) -> str:
+    """`jessica-2` is a session of `jessica`."""
+    head, _, tail = session.rpartition("-")
+    return head if head and tail.isdigit() else session
+
+
+def owner_of(guards: Guards, path: str) -> str | None:
+    """The owner named by the most specific entry that covers the path, if any."""
+    best = None
+    for entry, person in guards:
+        if covers(entry, path) and (best is None or len(entry) > len(best[0])):
+            best = (entry, person)
+    return best[1] if best else None
+
+
+def approvers_needed(guards: Guards, touched: frozenset[str], session: str) -> frozenset[str]:
+    """The owners of the touched paths, other than the person whose session is landing."""
+    me = person_of(session)
+    return frozenset(owner for path in touched if (owner := owner_of(guards, path)) and owner != me)
+
+
 # --- the three changes an agent can make to what is shared, and the one a person can
 
 
@@ -150,11 +204,12 @@ def claim(shared: Shared, seen_version: int, owner: str, scope: frozenset[str]) 
     return replace(shared, tasks=shared.tasks + (task,), version=shared.version + 1)
 
 
-def land(shared: Shared, seen_version: int, task_id: str, owner: str, new: Tree, proof: Proof | None) -> Shared:
+def land(shared: Shared, seen_version: int, task_id: str, owner: str, new: Tree, proof: Proof | None, guards: Guards = ()) -> Shared:
     """Make `new` the next position. Refused unless all of these hold:
     the caller saw the current version; the task is open and theirs; the proof
-    passed on exactly this tree, laid out on the current head; and the tree
-    differs from the head only inside the task's scope, and does differ."""
+    passed on exactly this tree, laid out on the current head; the tree
+    differs from the head only inside the task's scope, and does differ; and
+    every other person who owns a path it changes has approved this exact change."""
     _fresh(shared, seen_version)
     task = shared.task(task_id)
     if task is None or task.status != OPEN:
@@ -171,11 +226,31 @@ def land(shared: Shared, seen_version: int, task_id: str, owner: str, new: Tree,
     outside = sorted(p for p in touched if not within(task.scope, p))
     if outside:
         raise Refused(f"outside the scope of {task_id}: {outside}")
+    change = change_of(shared.line[-1].tree, new)
+    missing = sorted(p for p in approvers_needed(guards, touched, owner) if Approval(task_id, p, change) not in shared.approvals)
+    if missing:
+        raise NeedsApproval(task_id, missing)
     return Shared(
         line=shared.line + (Position(tree=new, task=task_id, owner=owner),),
         tasks=_set_status(shared.tasks, task_id, LANDED),
         version=shared.version + 1,
+        approvals=shared.approvals,
     )
+
+
+def approve(shared: Shared, seen_version: int, task_id: str, by: str, change: str) -> Shared:
+    """A person says yes to one change of one open task. Their own sessions' work needs no approval from them."""
+    _fresh(shared, seen_version)
+    task = shared.task(task_id)
+    if task is None or task.status != OPEN:
+        raise Refused(f"{task_id} is not open")
+    if not by or not change:
+        raise Refused("say who approves, and what")
+    if person_of(task.owner) == by:
+        raise Refused(f"{task_id} is {by}'s own: an approval comes from someone else")
+    if Approval(task_id, by, change) in shared.approvals:
+        raise Refused(f"{by} has already approved this change of {task_id}")
+    return replace(shared, approvals=shared.approvals + (Approval(task_id, by, change),), version=shared.version + 1)
 
 
 def release(shared: Shared, seen_version: int, task_id: str, owner: str) -> Shared:

@@ -162,3 +162,74 @@ def test_replay_keeps_what_the_task_changed_and_takes_the_rest_from_the_head():
     head = team.tree({"a": "0", "b": "2", "gone": "0", "theirs": "2"})
     assert team.replay(base, work, head) == team.tree({"a": "1", "b": "2", "new": "1", "theirs": "2"})
     assert team.changed(base, work) == {"a", "new", "gone"}
+
+
+# --- owners and approvals
+
+GUARDS = (("ops/", "sofia"), ("ops/team.py", "jessica"), ("defence/", "jessica"))
+
+
+def test_a_session_belongs_to_a_person_and_the_most_specific_entry_names_the_owner():
+    assert [team.person_of(s) for s in ("jessica-2", "sofia-10", "gabe", "ana-maria-1", "x-")] == ["jessica", "sofia", "gabe", "ana-maria", "x-"]
+    assert team.owner_of(GUARDS, "ops/limits.py") == "sofia" and team.owner_of(GUARDS, "ops/team.py") == "jessica"
+    assert team.owner_of(GUARDS, "proof/test_x.py") is None
+    touched = frozenset({"ops/limits.py", "ops/team.py", "PLAN.md"})
+    assert team.approvers_needed(GUARDS, touched, "jessica-1") == {"sofia"}
+    assert team.approvers_needed(GUARDS, touched, "sofia-1") == {"jessica"}
+    assert team.approvers_needed(GUARDS, touched, "carlos-1") == {"jessica", "sofia"}
+    assert team.approvers_needed(GUARDS, frozenset({"PLAN.md"}), "carlos-1") == set()
+
+
+def test_a_change_to_someone_elses_path_lands_only_with_their_yes_to_exactly_that_change():
+    shared = team.claim(team.start(team.tree({"ops/a.py": "0", "defence/g.py": "0"})), 0, "sofia-1", frozenset({"ops/", "defence/"}))
+    head = shared.line[-1].tree
+    own = team.tree({"ops/a.py": "1", "defence/g.py": "0"})
+    assert team.land(shared, 1, "t1", "sofia-1", own, Proof(own, 0), GUARDS).head == 1  # her own folder: nobody to ask
+    theirs = team.tree({"ops/a.py": "0", "defence/g.py": "1"})
+    with pytest.raises(team.NeedsApproval) as waiting:
+        team.land(shared, 1, "t1", "sofia-1", theirs, Proof(theirs, 0), GUARDS)
+    assert waiting.value.people == ("jessica",)
+    for by, why in (("sofia", "own"), ("", "who")):
+        with pytest.raises(Refused, match=why):
+            team.approve(shared, 1, "t1", by, team.change_of(head, theirs))
+    approved = team.approve(shared, 1, "t1", "jessica", team.change_of(head, theirs))
+    assert approved.version == 2
+    with pytest.raises(Refused, match="already approved"):
+        team.approve(approved, 2, "t1", "jessica", team.change_of(head, theirs))
+    other = team.tree({"ops/a.py": "0", "defence/g.py": "2"})  # the work changed after the yes
+    with pytest.raises(team.NeedsApproval):
+        team.land(approved, 2, "t1", "sofia-1", other, Proof(other, 0), GUARDS)
+    after = team.land(approved, 2, "t1", "sofia-1", theirs, Proof(theirs, 0), GUARDS)
+    assert after.head == 1 and after.approvals == approved.approvals
+    with pytest.raises(Refused, match="not open"):
+        team.approve(after, after.version, "t1", "jessica", "x")
+
+
+def test_the_fingerprint_of_a_change_survives_a_replay_and_differs_for_any_other_change():
+    base = team.tree({"a": "0", "b": "0", "c": "0"})
+    work = team.tree({"a": "1", "b": "0"})  # changed a, removed c
+    newer = team.tree({"a": "0", "b": "5", "c": "0", "d": "5"})  # others landed b and d meanwhile
+    replayed = team.replay(base, work, newer)
+    assert team.change_of(base, work) == team.change_of(newer, replayed)
+    assert len({team.change_of(base, work), team.change_of(base, team.tree({"a": "2", "b": "0"})), team.change_of(base, team.tree({"a": "1", "b": "0", "c": "0"})), team.change_of(base, base)}) == 4
+
+
+GUARDED = model.Bounds(guards=(("a", "B"),), max_approvals=1)
+
+
+@pytest.mark.team
+def test_with_an_owner_in_the_model_no_order_of_events_lands_an_unapproved_change():
+    """The same search with path a owned by B and one approval allowed, crashes and take-overs off to keep it
+    to seconds; the full version is in suite/team_count.py."""
+    found = model.explore(model.Bounds(guards=GUARDED.guards, max_approvals=1, crashes=False, take_overs=False), keep=True)
+    assert found.broken is None, (found.broken, found.trace)
+    assert "approve" in {kind for out in found.edges for kind, _, _ in out}
+    reached = any(p.owner == "A" and dict(p.tree)["a"] == "1" for s in found.order for p in s.shared.line[1:])
+    assert reached  # an approved change by A to B's path does land: the rule is not passing by never letting it happen
+
+
+@pytest.mark.team
+@pytest.mark.parametrize("left_out", ["approval not tied to the change", "owner not asked"])
+def test_the_approval_rule_is_needed_leaving_part_of_it_out_has_a_counterexample(left_out):
+    found = model.explore(GUARDED, model.VARIANTS[left_out])
+    assert found.broken is not None and found.broken.startswith("I10"), found.broken

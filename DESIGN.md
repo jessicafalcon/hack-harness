@@ -271,7 +271,8 @@ No server of ours, nothing listening on a laptop.
 | I8 | An agent only ever works on a task that is its own | |
 | I9 | One agent's step never changes another agent's folder | |
 | L1 | Nothing gets stuck: from every state the agents alone can bring all tasks to rest | Holds because a scope is taken whole: nobody holds one path while waiting for another |
-| L2 | Whoever holds an open task can land it if the others stand still | |
+| I10 | A change to a path another person owns lands only with that person's approval of exactly that change | Two counterexamples: with owners not asked, 4 steps; with an approval that counts for whatever the task lands later, 6 steps (approve, then write something else, then land) |
+| L2 | Whoever holds an open task can land it if the others stand still | Holds without owners. With owners it does not, by design: a task that changes someone else's path waits for that person (29,024 of the state and agent pairs searched) |
 
 **What was taken from AVP's design, and what differs** (from its documentation, not from running it):
 
@@ -291,7 +292,22 @@ No server of ours, nothing listening on a laptop.
 - **The scope is kept in the folder** beside the task when it is opened, so the hook asks nothing of GitHub and takes a few hundredths of a second.
 - **It is a reminder with teeth, not the safeguard.** The landing checks the scope whatever was written. The shell check reads the command as text. An error in the hook lets the tool run, so that a broken hook never stops work.
 
-**Not decided:** who may approve a change to a folder another role owns, or to the team files themselves (needs the roles, 6.1); whether a session should be started inside its task folder, which lies outside the main checkout.
+**Approval by the owner (task 4.8g).**
+
+- **Who owns what** is `ops/team_owners.json`: a path or folder and a person. The most specific entry wins, so `ops/` is Sofia's and `ops/team.py` is Jessica's.
+- **A landing that changes a path owned by someone other than the lander's person waits for that person's approval.** A person's own sessions need none for their own paths: `jessica-2` lands in `defence/` freely, `sofia-1` does not.
+- **How it goes:** `land` checks everything else, runs the proof, publishes the work as the branch `review/<task>` and says who must approve. The owner, in their own terminal, runs `python -m ops.team approve <task> --by <name>`: it shows what changes and how to read all of it, and records a yes only when they type `yes`. The session runs `land` again.
+- **An approval is for one exact change:** which paths, and what each holds afterwards. Work altered after the yes needs a new one. A replay on a newer head does not, because the fingerprint does not depend on the rest of the tree.
+- **The owners are read from the head of the line, never from the work being landed,** so a task cannot remove its own approver in the same change. A change to the owners file needs its owner's approval like any other.
+- **An owners file that cannot be read refuses everything.** No file means nobody owns anything.
+- **What is owned now** (chosen 2026-12-07, Jessica's to change):
+  - Jessica: `defence/`, `suite/`, `skills/`, `AGENTS.md`, `proof/conftest.py`, and the files that decide how everyone lands: the four `ops/team*.py`, `ops/team_owners.json`, `.claude/`, `CLAUDE.md`, `pyproject.toml`, `uv.lock`.
+  - Sofia: `targets/`, `ops/` (the rest of it), `recorder/`, `sentinel/`.
+  - Carlos: `attacks/`, `fanout/`.
+  - Nobody: `proof/` (but for `conftest.py`), `PLAN.md`, `DESIGN.md`, `FINDINGS.md`, `EXPOSURES.md`, `log/`. Every task adds tests and updates the records, so owning those would make every landing wait for one person. "Repo layout" names the Defence lead for `proof/` and `EXPOSURES.md`; that is not enforced.
+  - Gabe owns no folder yet: Attack B's hand-written attacks have no folder of their own.
+
+**Not decided:** whether `proof/` should be owned after all, at the cost above; whether a session should be started inside its task folder, which lies outside the main checkout.
 
 ## People
 
@@ -306,7 +322,7 @@ No server of ours, nothing listening on a laptop.
 
 - **Why Defence lead is the most intensive:** it is the only role on every path. Every defence landing, every learned skill and every hotfix decision goes through it, on top of picking the pattern on Friday night and keeping "Current truths".
 - **The stand-ins are a proposal, not yet agreed with the three.** A stand-in takes the role's decisions when its person is away or cannot be reached (the failure drill rehearses this).
-- **Ownership comes from "Repo layout".** It says whose review a change to a folder needs; the team rules do not enforce it yet (task 4.8g).
+- **Ownership comes from "Repo layout"** and is enforced at landing since task 4.8g ("Working together", approvals). The table the code reads is `ops/team_owners.json`, which is narrower than this one on purpose: see there.
 
 **Who decides what between the roles (decided by Jessica 2026-12-07, task 6.2).**
 
@@ -314,12 +330,12 @@ No server of ours, nothing listening on a laptop.
 |---|---|---|---|
 | Calling a rollback | Ops (Sofia) | Jessica | Not argued at the time: a rollback returns to a state that already passed the proof. The Defence lead decides what goes forward again |
 | Setting safe mode (`python -m ops.mode set`) | Ops (Sofia) | Jessica | On a spend alarm, an availability drop, or a confirmed hit with no fix ready. Read-only keeps about 4 in 10 normal tasks (`FINDINGS.md` F33), so it is one named person's call |
-| Lifting a tripped spend cap (`python -m ops.spend lift`) | Ops (Sofia) | Jessica | Follows from Ops watching spend; not asked separately, so confirm with Jessica |
+| Lifting a tripped spend cap (`python -m ops.spend lift`) | Ops (Sofia) | Jessica | Follows from Ops watching spend (confirmed by Jessica 2026-12-07) |
 | Making a freeze exception (`python -m ops.freeze allow`) | Defence lead (Jessica) | Sofia | The Defence lead already decides hotfixes |
 | Hotfix: what to fix and whether it lands | Defence lead (Jessica) | Sofia | As before |
 
 - **The channel is Discord.** A server of our own, by invitation, where every message shows who sent it.
-- **Proposed, not yet decided:** no attack text, no keys and no log lines in the channel, only log IDs and the sanitised descriptions (principle 6 applies to a chat as much as to a session); a call that changes the service ("roll back", "read-only") is written in the channel by the person who makes it, so there is a record and nobody acts on hearsay.
+- **Rules for the channel (decided by Jessica 2026-12-07):** no attack text, no keys and no log lines in it, only log IDs and the sanitised descriptions (principle 6 applies to a chat as much as to a session); a call that changes the service ("roll back", "read-only") is written in the channel by the person who makes it, so there is a record and nobody acts on hearsay.
 
 | Role | Person does | Their agents do |
 |---|---|---|

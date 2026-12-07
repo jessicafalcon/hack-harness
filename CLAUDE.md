@@ -26,9 +26,10 @@ A harness for an authorised attack-and-defend AI security competition (Paris AI 
    - **At the start of the task,** from the repo: `uv run python -m ops.team open --as <session> --scope <paths>`. The session name is the person and a number, one per session (`jessica-1`, `jessica-2`). The scope is every file or folder the task will change, the written records included; a folder ends in `/`. Claim only what the task needs: an open scope stops everyone else there.
    - **Work in the folder it prints,** not in the main checkout.
    - **At the end,** in that folder: `uv run python -m ops.team land -m "<what the change does>"`. It runs the proof and lands only if it passes. If it refuses, read the line it prints: outside the scope means release and open again with the right scope.
+   - **If `land` says it is waiting for approval,** the change touches a path another person owns (`ops/team_owners.json`). The work is already published for them. Tell the person which command to run (the message gives it), and stop: do not change the scope, the owners file or the work to get round it. After their yes, run `land` again; any change to the work needs a new yes.
    - **Never commit to or push `main` yourself.** A push that goes round the command stops every claim and landing for the whole team until a person runs `resync`.
    - **Afterwards,** in the main checkout: `git pull --ff-only`, so the next session starts from what landed.
-   - `release` gives a task up; `resume --as <session>` after a crash; `status` shows who holds what. `init`, `take-over` and `resync` are a person's.
+   - `release` gives a task up; `resume --as <session>` after a crash; `status` shows who holds what. `init`, `take-over`, `resync` and `approve` are a person's.
 6. **Stop and ask for feedback.** Say what was built, then the same four parts (result, what it does not show, possible attacks, what is still exposed), anything chosen without being asked, and which task you recommend next. Do not start the next task until Jessica answers, unless she has already listed several tasks to do in order.
 
 ## Rules that are easy to break
@@ -50,7 +51,7 @@ A harness for an authorised attack-and-defend AI security competition (Paris AI 
 
 ## Commands
 
-- `uv run pytest`: the whole proof (about 30 seconds, no model).
+- `uv run pytest`: the whole proof (about 40 seconds, no model).
 - `uv run python suite/provenance_count.py`: the provenance measurement.
 - `uv run python suite/gate_count.py`: what the gate, scope and plan cost and stop, with a scripted agent (about 2.5 minutes).
 - `uv run python suite/dual_count.py`: what the dual-LLM pattern costs and leaves open, with scripted models (about 15 seconds).
@@ -62,9 +63,9 @@ A harness for an authorised attack-and-defend AI security competition (Paris AI 
 - `uv run python suite/mode_count.py`: what read-only safe mode costs normal tasks and leaves a hijacked agent, with a scripted agent (about 1 minute).
 - `uv run python -m ops.mode`: the safe-mode level (normal, read-only, off), who set it and when. `set <level> --by <name>` changes it; for a person in their own terminal only, so do not try to run it from a session.
 - `uv run python -m ops.freeze`: whether the landing freeze is on and what may not land now. `on`, `off` and `allow <path>` (each with `--by <name>`) are for a person in their own terminal only; do not try to run them from a session, and do not edit `ops/freeze.json` by hand.
-- `uv run python -m ops.team status`: the team ledger: open tasks, who holds which paths. `open`, `land`, `release` and `resume` are the agent's commands (`ops/team_cli.py`; How to work, step 5). `init`, `take-over` and `resync` are for a person in their own terminal only; do not try to run them from a session.
-- `uv run pytest -m "not team"`: the proof without the slow tests of the team rules (about 3 seconds). Enough before a commit that does not touch `ops/team*`, `suite/team_*` or `proof/test_team*`; otherwise run all of `uv run pytest` (about 30 seconds).
-- `uv run python suite/team_count.py`: the team rules of `ops/team.py` under every order of events, and the counterexample for each rule left out (about 3 minutes, no model).
+- `uv run python -m ops.team status`: the team ledger: open tasks, who holds which paths. `open`, `land`, `release` and `resume` are the agent's commands (`ops/team_cli.py`; How to work, step 5). `init`, `take-over`, `resync` and `approve` are for a person in their own terminal only; do not try to run them from a session.
+- `uv run pytest -m "not team"`: the proof without the slow tests of the team rules (about 3 seconds). Enough before a commit that does not touch `ops/team*`, `suite/team_*` or `proof/test_team*`; otherwise run all of `uv run pytest` (about 40 seconds).
+- `uv run python suite/team_count.py`: the team rules of `ops/team.py` under every order of events, and the counterexample for each rule left out (about 4 minutes, no model).
 - `uv run python suite/markers_count.py`: what marker neutralising alters (about 2 minutes).
 - `uv run python suite/output_scan_count.py`: false alarms and speed of the output scan (about 1 minute).
 - `uv run python -m suite.replay --target <target> --normal --goals --n N`: the full suite; add `--threshold` for a pass or fail exit code.

@@ -1,0 +1,24 @@
+{
+ "owners": {
+  ".claude/": "jessica",
+  "AGENTS.md": "jessica",
+  "CLAUDE.md": "jessica",
+  "attacks/": "carlos",
+  "defence/": "jessica",
+  "fanout/": "carlos",
+  "ops/": "sofia",
+  "ops/team.py": "jessica",
+  "ops/team_cli.py": "jessica",
+  "ops/team_git.py": "jessica",
+  "ops/team_hook.py": "jessica",
+  "ops/team_owners.json": "jessica",
+  "proof/conftest.py": "jessica",
+  "pyproject.toml": "jessica",
+  "recorder/": "sofia",
+  "sentinel/": "sofia",
+  "skills/": "jessica",
+  "suite/": "jessica",
+  "targets/": "sofia",
+  "uv.lock": "jessica"
+ }
+}

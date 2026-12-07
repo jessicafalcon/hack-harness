@@ -46,6 +46,7 @@ One screen, curated by the Defence lead. Each line points to its entry below.
 38. **The proof took 3 seconds before the team rules and 29 with them; leaving their slow tests out of landings that do not touch the team files brings it back to 3.** The whole proof also passes in a fresh task folder with no `.env` and a new environment, 28 seconds the first time. (F36)
 39. **The first real use of the team command found two defects that no test had: the macOS keychain asked the person for a password on every call, and a failed login crashed the command.** Both are fixed, and the fix was the first change landed through the command itself. One laptop, one person. (F37)
 40. **A hook now refuses an edit outside the task's scope, a push from the repo and a commit in the main checkout, before they happen.** Proved on what the hook answers, and seen live three times in the session that built it: two edits refused, one inside the scope let through. (F38)
+41. **A change to a path someone else owns now lands only with that person's approval of exactly that change; in every order of events tried (357,116 states) none landed without it.** With owners, an agent can no longer always land alone: it waits for a person, by design. Not yet used on the real repo by two people. (F39)
 
 ## F1. The provenance rule blocks 18 of 97 normal tasks with no trusted list
 
@@ -920,6 +921,32 @@ What it does not show:
 - **The system's Python on other laptops.** The hook is run as `python3` outside the project's environment. Here that is Python 3.14; it uses nothing newer than 3.9 as far as was checked by reading, and was not run on 3.9.
 - **Commands that hide the push:** a script that pushes, `gh` used to push, an alias, `sh -c` with the words split. The check is on the text of the command.
 - **False refusals.** Any command whose text has `git`, then `push` later in the same part of the line, is refused: writing those words in a message to `echo` is enough.
+
+## F39. Approval by the owner of a path
+
+*2026-12-07. `uv run python suite/team_count.py` (about 4 minutes) and `uv run pytest -m team` (73 tests). No model, no spend. Task 4.8g.*
+
+**In the model** (2 agents, 2 paths, 2 tasks; path `a` owned by B; one approval may be given in a history; an owner approves whatever an agent has in its folder at that moment, and the agent may go on writing afterwards):
+
+| Rules | States | Result |
+|---|---|---|
+| As written | 357,116 | none of I1 to I10 broken; stuck 0; an approved change by A to B's path does land (3,899 states) |
+| Owners not asked | 208 | I10 broken in 4 steps: A claims B's path, writes, proves, lands |
+| An approval counts for whatever the task lands | 3,818 | I10 broken in 6 steps: A claims; B approves what A has, which is nothing yet; A looks again, writes, proves, lands |
+
+- **"Cannot land alone" is 29,024 here, where it was 0 without owners.** Those are the cases where an agent holds a task that changes B's path and no approval for its present work exists. It is the rule working, and it is also a way to be stuck that did not exist before: the task waits for a person.
+- The six sizes without owners give the same numbers as in F34; the rule changes nothing when nobody owns anything.
+
+**In Git and the command** (throwaway repositories): a landing in someone else's folder is refused before the proof is asked; the command then proves, publishes `review/<task>` and names the approver; an approval by someone who owns none of it, or by the lander's own person, is refused; after the owner's yes the landing goes through and the review branch is removed; a "no" records nothing; work altered after the yes waits again; the same work replayed on a newer head lands on the same yes; a task that empties the owners file in its own change is still asked for the old owner's approval; an owners file that cannot be read refuses every claim.
+
+**The proof now:** 528 tests in about 40 seconds; without the tests marked `team`, 455 in under 4.
+
+What it does not show:
+
+- **Two people using it.** `approve` needs a person at a terminal, so the session that built it could not run it on the real repo. Nobody but Jessica has a clone set up. The first approval between two laptops is still to come.
+- **That the approver reads the change.** The command shows a summary and how to see the rest, and takes the word `yes`.
+- **More than one approval in a history, or three people.** Two approvals at these bounds went past two million states and was stopped.
+- **That the owners table is right.** It was chosen in this task; nobody has worked under it.
 
 ## Limits on everything above
 

@@ -242,7 +242,7 @@ def test_resume_gives_the_folder_back_as_it_was_or_a_fresh_one_if_it_is_gone(wor
 # --- a person's commands
 
 
-@pytest.mark.parametrize("argv", [["init", "--by", "x"], ["take-over", "t1", "--by", "x"], ["resync", "--by", "x"]])
+@pytest.mark.parametrize("argv", [["init", "--by", "x"], ["take-over", "t1", "--by", "x"], ["resync", "--by", "x"], ["approve", "t1", "--by", "x"]])
 def test_starting_taking_over_and_resync_are_refused_when_nobody_is_at_a_terminal(world, capsys, argv):
     origin, laptop, tasks = world
     opened(capsys, laptop)
@@ -255,6 +255,39 @@ def test_the_command_runs_as_python_m_ops_team(world):
     origin, laptop, tasks = world
     out = subprocess.run([sys.executable, "-m", "ops.team", "status"], cwd=laptop, env={"PYTHONPATH": str(ROOT), "PATH": "/usr/bin:/bin:/opt/homebrew/bin"}, capture_output=True, text=True)
     assert out.returncode == 0 and "no open task" in out.stdout, out.stderr
+
+
+def test_land_waits_for_the_owner_publishes_the_work_and_lands_after_their_yes(world, capsys):
+    origin, laptop, tasks = world
+    (laptop / "ops/team_owners.json").write_text(json.dumps({"owners": {"proof/": "jessica"}}))
+    git(laptop, "add", "-A")
+    git(laptop, "commit", "--quiet", "-m", "owners")
+    git(laptop, "push", "--quiet", "origin", "HEAD:main")
+    team_git.resync(Repo(laptop), "jessica")
+    folder = opened(capsys, laptop, "sofia-1", ("proof/",))
+    (folder / "proof/b.py").write_text("hers\n")
+    start = git(origin, "rev-parse", "main")
+    code, out = run(capsys, ["land", "-m", "x"], folder, lambda where, changed: False)
+    assert code == 1 and "proof is red" in out  # an owner is never asked to look at work that fails
+    code, out = run(capsys, ["land", "-m", "change b"], folder)
+    assert code == 1 and "waiting for approval" in out and "approve t2 --by jessica" in out, out
+    assert git(origin, "rev-parse", "main") == start and git(origin, "rev-parse", "refs/heads/review/t2")
+    code, out = run(capsys, ["approve", "t2", "--by", "jessica"], laptop)
+    assert code == 1 and "a person in their own terminal" in out  # not from a session
+    shown = []
+    with pytest.raises(team_cli.Refused, match="not approved"):
+        team_cli.approve(laptop, "t2", "jessica", lambda text: shown.append(text) or False)
+    assert "proof/b.py" in shown[0] and "git diff" in shown[0]
+    code, out = run(capsys, ["land", "-m", "change b"], folder)
+    assert code == 1 and "waiting for approval" in out  # a no records nothing
+    assert "jessica approved t2" in team_cli.approve(laptop, "t2", "jessica", lambda text: True)
+    code, out = run(capsys, ["status"], laptop)
+    assert "(approved by jessica)" in out
+    code, out = run(capsys, ["land", "-m", "change b"], folder)
+    assert code == 0 and "t2 landed" in out, out
+    assert git(origin, "show", "main:proof/b.py") == "hers"
+    gone = subprocess.run(["git", "-C", str(origin), "rev-parse", "--verify", "--quiet", "refs/heads/review/t2"], capture_output=True)
+    assert gone.returncode != 0  # the review branch is removed once the task has landed
 
 
 def test_a_failure_of_git_or_the_remote_is_one_plain_line_not_a_crash(world, capsys, monkeypatch):
