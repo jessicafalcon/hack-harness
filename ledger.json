@@ -1,7 +1,7 @@
 {
- "head": "f6a2d92f6c972cadea31214efd095ccd448811e3",
+ "head": "630e251e50e27fca101af937a57e2055d8510cb1",
  "outside": [],
- "positions": 1,
+ "positions": 2,
  "tasks": [
   {
    "id": "t1",
@@ -46,8 +46,8 @@
     "proof/test_team_cli.py",
     "proof/test_team_hook.py"
    ],
-   "status": "open"
+   "status": "landed"
   }
  ],
- "version": 5
+ "version": 6
 }
