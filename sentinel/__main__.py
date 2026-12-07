@@ -4,19 +4,21 @@ import sys
 import time
 
 from ops import env
-from sentinel import Sentinel
+from sentinel import DiscordPush, Settings, Sentinel, push_from_env
 
 
 def main(argv: list[str]) -> int:
     env.load()
     try:
-        sentinel = Sentinel()
+        settings = Settings.from_env()
+        sentinel = Sentinel(settings, push_from_env(settings.dir))
     except ValueError as error:
         print(error)
         return 2
     if argv == ["--test-alert"]:
         delivered = sentinel.test_alert()
-        print(f"test alert {'written to ' + str(sentinel.push.path) if delivered else 'NOT delivered'} (the push is a stub: a file, not a phone)")
+        where = "Discord" if isinstance(sentinel.push, DiscordPush) else "the file only (no webhook is set)"
+        print(f"test alert {'sent to' if delivered else 'NOT delivered to'} {where}; a line was written to {sentinel.push.path}")
         return 0 if delivered else 1
     every = None
     if argv[:1] == ["--watch"] and len(argv) == 2 and argv[1].isdigit() and int(argv[1]) >= 5:

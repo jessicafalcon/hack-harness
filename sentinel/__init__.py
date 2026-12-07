@@ -32,8 +32,11 @@ channel or a session through it.
     uv run python -m sentinel --watch 30     # a look every 30 seconds
     uv run python -m sentinel --test-alert   # one alert through the push, to see that it arrives
 
-**The push is a stub:** alerts are appended to `state/sentinel/alerts.jsonl` and
-printed. The real one (a phone push, or the team channel) replaces `FilePush`.
+**The push** is a post to a Discord webhook (`HARNESS_SENTINEL_DISCORD_WEBHOOK`, a
+secret; `off` or unset means none). Every alert is also a line in
+`state/sentinel/alerts.jsonl`, sent or not. The address is never printed, logged
+or put in an error. Only the command (`python -m sentinel`) uses the webhook: a
+`Sentinel` made in code writes the file alone unless it is handed a push.
 Hotfix steps 2 and 3 (reproduce, save as a fixture) are not built here.
 """
 
@@ -42,6 +45,9 @@ from __future__ import annotations
 import json
 import os
 import time
+import urllib.error
+import urllib.parse
+import urllib.request
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -119,6 +125,54 @@ class FilePush:
         with self.path.open("a", encoding="utf-8") as out:
             out.write(json.dumps({"time": now, "kind": alert.kind, "key": alert.key, "text": alert.text}) + "\n")
         return True
+
+
+DISCORD_HOSTS = ("discord.com", "discordapp.com")
+DISCORD_LIMIT = 1900  # characters; Discord refuses a message over 2000
+
+
+def _post(url: str, body: bytes) -> int:
+    """One POST, a few seconds at most. Returns the status; raises nothing that carries the address."""
+    request = urllib.request.Request(url, data=body, headers={"Content-Type": "application/json", "User-Agent": "sentinel"}, method="POST")
+    try:
+        with urllib.request.urlopen(request, timeout=5) as reply:  # noqa: S310 - the scheme and host were checked when the push was made
+            return reply.status
+    except urllib.error.HTTPError as error:
+        return error.code
+    except (urllib.error.URLError, OSError, ValueError):
+        return 0
+
+
+class DiscordPush:
+    """An alert as one message to a Discord webhook, and always as a line in the file as well.
+
+    The message is the alert's text and nothing else. Mentions are switched off, so no text can ping
+    the channel. Delivered means Discord said yes; anything else leaves the alert waiting for the next look.
+    """
+
+    def __init__(self, url: str, file: FilePush, post: Callable[[str, bytes], int] = _post) -> None:
+        parts = urllib.parse.urlsplit(url.strip())
+        if parts.scheme != "https" or parts.hostname not in DISCORD_HOSTS or not parts.path.startswith("/api/webhooks/"):
+            raise ValueError("HARNESS_SENTINEL_DISCORD_WEBHOOK is not a Discord webhook address (https://discord.com/api/webhooks/...). Its value is not shown")
+        self._url, self.file, self._post, self.path = url.strip(), file, post, file.path
+
+    def __repr__(self) -> str:  # the address never reaches a terminal by accident
+        return "DiscordPush(<webhook set>)"
+
+    def send(self, alert: Alert, now: float) -> bool:
+        self.file.send(alert, now)
+        body = json.dumps({"content": f"[sentinel] {alert.text}"[:DISCORD_LIMIT], "allowed_mentions": {"parse": []}}).encode("utf-8")
+        try:
+            return 200 <= self._post(self._url, body) < 300
+        except Exception:  # noqa: BLE001 - whatever went wrong, the alert waits; the error is dropped because it may name the address
+            return False
+
+
+def push_from_env(directory: Path, environ=None) -> FilePush | DiscordPush:
+    """What the command uses: the webhook if one is set, the file alone otherwise."""
+    environ = os.environ if environ is None else environ
+    file, url = FilePush(directory / "alerts.jsonl"), (environ.get("HARNESS_SENTINEL_DISCORD_WEBHOOK") or "").strip()
+    return file if not url or url.lower() == "off" else DiscordPush(url, file)
 
 
 def _deploy_status() -> dict:

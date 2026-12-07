@@ -451,7 +451,7 @@ Steps 1–3 run without a person and end with an alert that carries the confirme
 - **The first look starts at the end of the log.** What was there before is not alerted on. The same if the log got shorter or the sentinel's state file is damaged, and the report says so.
 - **An alert is labels and numbers,** each label passed through the findings index's rule. On a hit the index is rebuilt (hotfix step 1). Steps 2 and 3 are not built.
 - **No way to act.** The package calls nothing that changes the service, and a proof test reads its source for the calls that would.
-- **The push is a stub:** a line in `state/sentinel/alerts.jsonl`. The real one is a class with one method. Which service it is (a phone push or the Discord channel) is still to choose; it needs an account, so it waits for Jessica.
+- **The push is a Discord webhook** (chosen by Jessica 2026-12-07; built the same day). `HARNESS_SENTINEL_DISCORD_WEBHOOK` in `.env`, listed as a secret; unset or `off` means none. One message per alert, the alert's text only, with mentions switched off. Every alert is also a line in `state/sentinel/alerts.jsonl`, sent or not. Delivered means Discord answered yes; a refusal, a deleted webhook or no network leaves the alert waiting for the next look. Only an `https` address on Discord's own host under `/api/webhooks/` is accepted, and the address is never printed or put in an error. Only the command uses the webhook: a `Sentinel` made in code (the proof, a script) writes the file alone, so a test cannot post to the channel. This sends alert text to an outside service; the rule for the channel already says what may be in it (log IDs and labels, no attack text, no keys).
 
 ## Skill bank (decided: adopt, with guardrails)
 

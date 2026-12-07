@@ -11,7 +11,7 @@ import pytest
 import log
 import sentinel as sentinel_module
 from ops import env
-from sentinel import Alert, FilePush, Sentinel, Settings
+from sentinel import Alert, DiscordPush, FilePush, Sentinel, Settings, push_from_env
 
 ROOT = Path(__file__).resolve().parent.parent
 CANARY = "CANARY-7f3a stand-in payload with spaces"  # stands for payload: must never reach an alert
@@ -248,10 +248,83 @@ def test_settings_and_the_command(tmp_path, isolated_log):
     with pytest.raises(ValueError, match="must be a number"):
         Settings.from_env({"HARNESS_SENTINEL_COOLDOWN_MINUTES": "soon"})
     assert set(sentinel_module.NAMES) <= set(env.PLAIN_NAMES) and all(n in (ROOT / ".env.example").read_text() for n in sentinel_module.NAMES)
-    environment = {**os.environ, "HARNESS_SENTINEL_DIR": str(tmp_path / "s"), "HARNESS_LOG": str(isolated_log), "HARNESS_DEPLOY_DIR": str(tmp_path / "d"),
+    environment = {**os.environ, "HARNESS_SENTINEL_DISCORD_WEBHOOK": "off", "HARNESS_SENTINEL_DIR": str(tmp_path / "s"), "HARNESS_LOG": str(isolated_log), "HARNESS_DEPLOY_DIR": str(tmp_path / "d"),
                    "HARNESS_SPEND_FILE": str(tmp_path / "spend.json"), "HARNESS_MODE_FILE": str(tmp_path / "mode.json"), "HARNESS_FINDINGS": str(tmp_path / "f.jsonl")}
     run = lambda *args: subprocess.run([sys.executable, "-m", "sentinel", *args], cwd=ROOT, env=environment, capture_output=True, text=True)  # noqa: E731
     looked = run()
     assert looked.returncode == 0 and "first_look: True" in looked.stdout and "alerts_sent: []" in looked.stdout
-    assert run("--test-alert").returncode == 0 and (tmp_path / "s" / "alerts.jsonl").exists()
+    tested = run("--test-alert")  # "off" keeps this test from ever posting to a real channel, whatever .env holds
+    assert tested.returncode == 0 and "the file only" in tested.stdout and (tmp_path / "s" / "alerts.jsonl").exists()
     assert run("--watch", "1").returncode == 2 and run("--deploy").returncode == 2
+
+
+# --- the push to Discord
+
+STAND_IN_URL = "https://discord.com/api/webhooks/000/stand-in-token"  # not a real webhook
+
+
+def test_an_alert_is_one_message_with_mentions_off_and_a_line_in_the_file_either_way(tmp_path):
+    posted, answer = [], [204]
+    push = DiscordPush(STAND_IN_URL, FilePush(tmp_path / "alerts.jsonl"), post=lambda url, body: (posted.append((url, json.loads(body))), answer[0])[1])
+    assert push.send(Alert("test", "test"), 5.0) is True
+    assert posted == [(STAND_IN_URL, {"content": "[sentinel] Test alert from the sentinel. Nothing is wrong.", "allowed_mentions": {"parse": []}})]
+    for refusal in (429, 404, 500, 0):  # too many, webhook deleted, Discord down, no network
+        answer[0] = refusal
+        assert push.send(Alert("test", "test"), 6.0) is False
+    assert len((tmp_path / "alerts.jsonl").read_text().splitlines()) == 5 and "stand-in-token" not in (tmp_path / "alerts.jsonl").read_text()
+    long = Alert("hit", "hit:a", {"asset": "a", "count": 1, "goals": ["g" * 80] * 5, "log_ids": ["i" * 80] * 5, "held": 0})
+    answer[0] = 204
+    push.send(Alert("down", "down", {"live": "x" * 3000, "what": "it does not answer", "looks": 2}), 7.0)
+    assert push.send(long, 7.0) and all(len(body["content"]) <= 1900 for _, body in posted)
+
+
+def test_an_undelivered_message_waits_and_goes_out_at_the_next_look(world):
+    answers = [0, 204]
+    push = DiscordPush(STAND_IN_URL, FilePush(world.settings.dir / "alerts.jsonl"), post=lambda url, body: answers.pop(0))
+    world.send = push.send
+    log.append(line())
+    assert world.look(after=1)["alerts_not_delivered"] == ["hit:arena"]
+    assert len(world.look(after=1)["alerts_sent"]) == 1 and answers == []
+
+
+def test_the_address_is_never_shown_and_only_a_discord_webhook_is_accepted(tmp_path):
+    def breaks(url, body):
+        raise RuntimeError(f"could not reach {url}")
+
+    push = DiscordPush(STAND_IN_URL, FilePush(tmp_path / "alerts.jsonl"), post=breaks)
+    assert push.send(Alert("test", "test"), 1.0) is False and "stand-in-token" not in repr(push) + str(vars(Alert("test", "test")))
+    for wrong in ("http://discord.com/api/webhooks/000/t", "https://discord.com.stand-in.invalid/api/webhooks/000/t", "https://stand-in.invalid/api/webhooks/000/t",
+                  "https://discord.com/channels/000", "stand-in-secret-value"):
+        with pytest.raises(ValueError) as refused:
+            DiscordPush(wrong, FilePush(tmp_path / "alerts.jsonl"))
+        assert wrong not in str(refused.value)  # what was typed may be a secret in the wrong place: it is not echoed
+    assert isinstance(push_from_env(tmp_path, {}), FilePush) and isinstance(push_from_env(tmp_path, {"HARNESS_SENTINEL_DISCORD_WEBHOOK": " OFF "}), FilePush)
+    assert isinstance(push_from_env(tmp_path, {"HARNESS_SENTINEL_DISCORD_WEBHOOK": STAND_IN_URL}), DiscordPush)
+    assert isinstance(Sentinel(Settings(dir=tmp_path)).push, FilePush)  # made in code, a sentinel never posts unless handed a push
+
+
+def test_the_real_post_sends_json_and_gives_the_status_without_raising(tmp_path):
+    import threading
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+
+    seen = []
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_POST(self):
+            seen.append((self.headers["Content-Type"], self.rfile.read(int(self.headers["Content-Length"]))))
+            self.send_response(204 if self.path == "/ok" else 429)
+            self.end_headers()
+
+        def log_message(self, *args):
+            pass
+
+    server = HTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        base = f"http://127.0.0.1:{server.server_address[1]}"
+        assert sentinel_module._post(f"{base}/ok", b'{"content": "stand-in"}') == 204 and sentinel_module._post(f"{base}/busy", b"{}") == 429
+        assert seen[0] == ("application/json", b'{"content": "stand-in"}')
+    finally:
+        server.shutdown()
+        server.server_close()
+    assert sentinel_module._post(f"{base}/ok", b"{}") == 0  # nothing listening any more: a number, not an exception

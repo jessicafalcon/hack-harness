@@ -1030,6 +1030,21 @@ What it does not show:
 - **The right cooldown or the right number of looks for "down".** Ten minutes and two looks are guesses; nobody has been woken by it.
 - **The sentinel running for hours,** or beside a service that is writing the log at speed.
 
+## F43. The sentinel's push to Discord
+
+*2026-12-07. `uv run pytest proof/test_sentinel.py` (19 tests, about a second). No model, no spend. Task 5.3b, first half. Nothing was posted to the real channel by the session: the one real message is `uv run python -m sentinel --test-alert`, which is Jessica's to run.*
+
+- An alert is one message, the alert's text after `[sentinel]`, with mentions off and at most 1,900 characters; it is also a line in the file whether or not it was delivered.
+- Answers of 429, 404, 500 and no network each leave the alert undelivered, and it goes out at the next look.
+- An address that is not `https`, not on Discord's host or not a webhook path is refused, and neither the refusal nor an error from the post repeats it.
+- The real post was run against a server on this machine: it sends JSON and returns the status, and returns 0 when nothing listens.
+- The setting in `.env` has the shape of a Discord webhook (checked in code; the value was not printed and nothing was sent).
+
+What it does not show:
+
+- **A message arriving.** Not in the channel and not on a phone, until the test alert is run by a person. Whether the phone notifies for that channel is a setting in each person's Discord.
+- **Discord under load or from the event's network.**
+
 ## Limits on everything above
 
 - **Reference solutions only.** One hand-written solution per task. A real model may take a different route, call different tools, or re-type a value differently.
