@@ -232,7 +232,33 @@
     "targets/__init__.py"
    ],
    "status": "landed"
+  },
+  {
+   "id": "t33",
+   "owner": "jessica-1",
+   "scope": [
+    "CLAUDE.md",
+    "DESIGN.md",
+    "EXPOSURES.md",
+    "FINDINGS.md",
+    "PLAN.md",
+    "defence/planner.py",
+    "defence/reader.py",
+    "log/__init__.py",
+    "log/findings.py",
+    "proof/test_adapter.py",
+    "proof/test_dual.py",
+    "proof/test_findings.py",
+    "proof/test_log.py",
+    "proof/test_planner.py",
+    "proof/test_recorder.py",
+    "recorder/",
+    "targets/__init__.py",
+    "targets/agentdojo.py",
+    "targets/base.py"
+   ],
+   "status": "open"
   }
  ],
- "version": 32
+ "version": 33
 }
