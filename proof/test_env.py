@@ -26,3 +26,12 @@ def test_status_never_shows_a_secret(monkeypatch):
     report = env.status()
     assert report["ANTHROPIC_API_KEY"] == "set"
     assert "sk-stand-in-value" not in str(report)
+
+
+def test_the_alert_webhook_is_a_secret_and_the_template_holds_only_its_name(monkeypatch):
+    from pathlib import Path
+
+    monkeypatch.setenv("HARNESS_SENTINEL_DISCORD_WEBHOOK", "https://stand-in.invalid/webhook/stand-in-token")
+    assert env.status()["HARNESS_SENTINEL_DISCORD_WEBHOOK"] == "set"  # set or missing, never the address
+    template = (Path(env.ROOT) / ".env.example").read_text().splitlines()
+    assert "HARNESS_SENTINEL_DISCORD_WEBHOOK=" in template  # the name with nothing after it

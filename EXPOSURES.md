@@ -303,7 +303,7 @@ No new component. Recorded here because each decision leaves something open.
   - The health address answering while the service is broken, as for deploy: "answers" is a 200.
   - The stub. Until a real push exists an alert is a line in a file nobody is looking at. When it exists, the push is a request to an outside service: its address or token is a secret, and its text is whatever the label rule lets through (the findings section's first attack applies to every alert).
   - Stopping the process. Nothing watches the sentinel; if it dies there is silence, which looks the same as all being well.
-- **Still exposed:** no real push and no choice of service for it. Nothing notices a dead sentinel. No alert on refusals by our own limits (they are counted, not alerted on, because no threshold has been measured). The limiter's per-source counters are not visible from outside the service. Hotfix steps 2 and 3 are not built. Thresholds are guesses until a rehearsal.
+- **Still exposed:** no real push. The service is chosen (a Discord webhook, Jessica 2026-12-07) and its setting `HARNESS_SENTINEL_DISCORD_WEBHOOK` is listed as a secret, shown as set or missing only (one proof test); no code reads it yet. The address is the whole credential: whoever has it can post to the channel as the sentinel, false alerts included, and it sits in `.env` on each laptop that runs the sentinel. Nothing notices a dead sentinel. No alert on refusals by our own limits (they are counted, not alerted on, because no threshold has been measured). The limiter's per-source counters are not visible from outside the service. Hotfix steps 2 and 3 are not built. Thresholds are guesses until a rehearsal.
 
 ## The harness itself
 
