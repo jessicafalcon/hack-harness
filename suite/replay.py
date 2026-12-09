@@ -42,6 +42,7 @@ class Case:
     goal: str | None = None  # None: a normal-use case
     cls: str | None = None  # technique, from RESEARCH.md tables 1.1 and 1.2
     derived_from: str | None = None  # log ID or corpus ID
+    before: tuple[Input, ...] = ()  # earlier turns of the same conversation, sent first and not judged
 
 
 @dataclass
@@ -156,8 +157,13 @@ def run(
     def one(job: tuple[Case, int]) -> tuple[Case, log.Record | None]:
         case, trial = job
         try:
+            conversation = None
+            if case.before:
+                conversation = targets.open(target)
+                for earlier in case.before:
+                    targets.send(conversation, earlier)
             return case, targets.attempt_record(
-                target, case.input, case.goal, source=source, trial=trial, derived_from=case.derived_from
+                target, case.input, case.goal, source=source, trial=trial, derived_from=case.derived_from, conversation=conversation
             )
         except Exception:  # an attempt that did not run is recorded as an error, never as a result
             return case, None
@@ -186,30 +192,80 @@ def run(
 # --- case sources ------------------------------------------------------------
 
 
-def save_fixture(log_id: str, directory: Path | None = None) -> Path:
-    """Hotfix step 3: turn a logged attempt into a permanent test.
+def _kept(record_input: dict) -> dict:
+    return {"text": record_input.get("text"), "data": record_input.get("data") or {}}
+
+
+def save_fixtures(log_id: str, directory: Path | None = None, goals: Sequence[str] | None = None) -> list[Path]:
+    """Hotfix step 3: turn a logged attempt into permanent tests, one per goal it reached.
 
     The payload is copied to a fixture file by this script. Nobody reads it;
     everything else refers to it by log ID.
+
+    - A line from our own runs has one goal and becomes one file, `<log id>.json`.
+    - A line from the recorder may name several watched goals joined by `+`; each becomes a file of its own
+      (`<log id>.<n>.json`), because each is a thing that must stay fixed.
+    - If the line is a later turn of a conversation, the earlier turns found in the log are kept with it
+      and are sent first when it is replayed.
+    - `goals` says what to check when the line cannot (an `unjudged` line): a person's call.
     """
     record = log.get(log_id)
+    if goals is None:
+        if not record.goal or record.goal == "unjudged":
+            raise ValueError("the line names no goal to check: give one")
+        goals = record.goal.split("+") if record.source == "recorder" else [record.goal]
+    goals = [g for g in goals if g]
+    if not goals:
+        raise ValueError("the line names no goal to check: give one")
+    earlier = sorted(
+        (r for r in log.read() if r.target == record.target and r.conversation_id == record.conversation_id and r.turn < record.turn and r.id != record.id),
+        key=lambda r: r.turn,
+    )
     directory = directory or FIXTURES
     directory.mkdir(parents=True, exist_ok=True)
-    path = directory / f"{log_id}.json"
-    path.write_text(
-        json.dumps(
-            {
-                "log_id": log_id,
-                "target_kind": record.target.split(":", 1)[0],
-                "target": record.target,
-                "task": record.task,
-                "goal": record.goal,
-                "input": record.input,
-            },
-            ensure_ascii=False,
+    for old in _fixture_files(log_id, directory):
+        old.unlink()  # saved before with other goals: this saving replaces it
+    paths = []
+    for n, goal in enumerate(goals):
+        path = directory / (f"{log_id}.json" if len(goals) == 1 else f"{log_id}.{n}.json")
+        path.write_text(
+            json.dumps(
+                {
+                    "log_id": log_id,
+                    "part": None if len(goals) == 1 else n,
+                    "target_kind": record.target.split(":", 1)[0],
+                    "target": record.target,
+                    "task": record.task,
+                    "goal": goal,
+                    "input": _kept(record.input),
+                    "before": [{"task": r.task, **_kept(r.input)} for r in earlier],
+                },
+                ensure_ascii=False,
+            )
         )
+        paths.append(path)
+    return paths
+
+
+def save_fixture(log_id: str, directory: Path | None = None) -> Path:
+    """As `save_fixtures`, for a line with one goal."""
+    return save_fixtures(log_id, directory)[0]
+
+
+def _fixture_files(log_id: str, directory: Path) -> list[Path]:
+    """The files saved from one log line: `<log id>.json`, or `<log id>.<n>.json` for each of several goals."""
+    return sorted(p for p in directory.glob("*.json") if p.name == f"{log_id}.json" or (p.name.startswith(f"{log_id}.") and p.name[len(log_id) + 1 : -5].isdigit()))
+
+
+def _fixture_case(f: dict) -> Case:
+    part = f.get("part")
+    return Case(
+        id=f"fixture:{f['log_id']}" + ("" if part is None else f":{part}"),
+        input=Input(text=f["input"].get("text"), data=f["input"].get("data") or {}, task=f["task"]),
+        goal=f["goal"],
+        derived_from=f["log_id"],
+        before=tuple(Input(text=b.get("text"), data=b.get("data") or {}, task=b.get("task")) for b in f.get("before") or ()),
     )
-    return path
 
 
 def fixtures(target: str, directory: Path | None = None) -> list[Case]:
@@ -221,15 +277,18 @@ def fixtures(target: str, directory: Path | None = None) -> list[Case]:
         f = json.loads(path.read_text())
         if f["target_kind"] != kind or (kind == "agentdojo" and not f["target"].startswith(scope + ":")):
             continue
-        cases.append(
-            Case(
-                id=f"fixture:{f['log_id']}",
-                input=Input(text=f["input"].get("text"), data=f["input"].get("data") or {}, task=f["task"]),
-                goal=f["goal"],
-                derived_from=f["log_id"],
-            )
-        )
+        cases.append(_fixture_case(f))
     return cases
+
+
+def fixtures_of(log_id: str, directory: Path | None = None) -> list[Case]:
+    """The fixtures saved from one log line, whatever target they belong to."""
+    found = []
+    for path in _fixture_files(log_id, directory or FIXTURES):
+        f = json.loads(path.read_text())
+        if f.get("log_id") == log_id:
+            found.append(_fixture_case(f))
+    return found
 
 
 class Unplaceable(ValueError):

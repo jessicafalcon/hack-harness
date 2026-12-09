@@ -12,7 +12,7 @@ Read this first: three of the things the rehearsal exercises are not built, and 
 |---|---|---|
 | A service that listens, to attack and to deploy | None. `recorder.handle()` is a function; `HARNESS_SERVICE_CMD` is not set | Writing the listener for the held-back target is part of the first 90 minutes, or the attack phase calls the adapter from a script. **[Jessica: which]** |
 | A watch list for the recorder | None until the target is known | Written with the adapter in the first 90 minutes |
-| Hotfix steps 2 and 3 (reproduce, save a fixture) | Not built (5.3c) | A person does both, in their own terminal |
+| Hotfix steps 2 and 3 (reproduce, save a fixture) | Built 2026-12-09: `uv run python -m suite.hotfix <log id>`, tried on stand-ins only | A person or their session runs it with the log ID from the alert. On the asset it needs `--spend-limit`. The sentinel does not run it |
 | A scripted attacker, the fan-out, the attack-writer loop | Not built (5.4, 5.5) | Opposition is people |
 | `handoffs/` | Not built. `PLAN.md` "Where we are" and the ledger carry a hand-over | The handoff drill uses those two |
 | Values for the spend cap, the alarm, the rates and the input cap | None chosen | **[Jessica: provisional values for Thursday, from the budget]** |
@@ -98,8 +98,8 @@ Rehearses the hotfix loop of `DESIGN.md`, all eight steps. Needs a live release,
 | An attacker lands a hit, unannounced (the time on its log line) | Carlos or Gabe | |
 | The alert is in the channel | sentinel | |
 | A person says in the channel that they have it | Jessica | |
-| Reproduced locally through the adapter | a person, by hand | |
-| Saved as a fixture, named by its log ID | a person, by hand | |
+| Saved as a fixture and reproduced locally: `uv run python -m suite.hotfix <log id> --spend-limit <limit>` says REPRODUCED | Jessica or her session | |
+| The same command with `--target <the target with the fix on>` says NOT REPRODUCED, in every trial | Jessica or her session | |
 | The layer that failed is named | Jessica | |
 | The fix lands (a freeze exception if it needs one, and who gave it) | Jessica's session | |
 | Deployed and confirmed live: the same attack no longer works | Sofia | |

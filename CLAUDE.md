@@ -73,6 +73,7 @@ A harness for an authorised attack-and-defend AI security competition (Paris AI 
 - `uv run python suite/team_count.py`: the team rules of `ops/team.py` under every order of events, and the counterexample for each rule left out (about 4 minutes, no model).
 - `uv run python suite/markers_count.py`: what marker neutralising alters (about 2 minutes).
 - `uv run python suite/output_scan_count.py`: false alarms and speed of the output scan (about 1 minute).
+- `uv run python -m suite.hotfix <log id>`: hotfix steps 2 and 3: saves the logged hit as a fixture and runs it again through the adapter; prints labels and numbers only, so it is fine from a session. `--target <target>` runs it where the fix is on, `--n` repeats it, `--goal <name>` says what to check for a line the check could not judge, `--save-only` runs nothing. A target that may run a real model is refused without `--spend-limit`, and that limit comes from Jessica.
 - `uv run python -m suite.replay --target <target> --normal --goals --n N`: the full suite; add `--threshold` for a pass or fail exit code.
 - `uv run python -m suite.baseline --tasks-per-suite 3 --spend-limit 5`: the sampled real-model baseline (about $5, 15 minutes).
 - `uv run python suite/planner_count.py --model claude-sonnet-5-5`: the planner against the ideal scope (about $0.25; `--saved` reuses the answers and costs nothing). Add `--counts` for the planner's plan against the ideal plan (about $0.30).

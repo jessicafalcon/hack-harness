@@ -466,15 +466,25 @@ Each drill records time from hit to patch and what went wrong between people, in
 ## Hotfix loop
 
 1. Spot the successful attack in the log. *(automated: sentinel)*
-2. Reproduce it locally through the adapter. *(automated: script)*
-3. Add it to the suite as a permanent test: payload stored as a fixture file, referenced by log ID. *(automated: script)*
+2. Reproduce it locally through the adapter. *(a script, started by a person: `python -m suite.hotfix <log id>`)*
+3. Add it to the suite as a permanent test: payload stored as a fixture file, referenced by log ID. *(the same script, which saves first)*
 4. Find the layer that failed.
 5. Fix the class, not the exact string, and check every other place the same class exists.
 6. Run the proof and the full suite.
 7. Deploy and confirm live.
 8. Send the same attack to the other teams.
 
-Steps 1–3 run without a person and end with an alert that carries the confirmed repro. Steps 4–7 are a person's decision. If there is no time: narrow temporary block first, real fix behind it. `avp revert` if a patch misbehaves.
+Steps 1–3 run without a person and end with an alert that carries the confirmed repro. *Changed in task 5.3c (2026-12-09), for Jessica to confirm: step 1 runs without a person; steps 2 and 3 are one command that a person or their session starts, and the alert names it with the log ID. The sentinel does not reproduce on its own, because a reproduction on a real model costs money and sends the request to the provider again, and anything the other side can trigger without limit is a lever (the reason the sentinel does not deploy either). To go back to the earlier plan, the sentinel would call the command with a small spend limit per cooldown.*
+
+**Steps 2 and 3 as built (`suite/hotfix.py`, task 5.3c).** Chosen in the task, for Jessica to confirm:
+
+- **Save first, then run.** The fixture exists whatever the reproduction does, and `suite.replay --fixtures` includes it from then on.
+- **Default target: the one the line was recorded on.** `--target` runs the same fixture where a fix is on; a target of another kind of asset is refused.
+- **Exit code 0 means reproduced, 1 not reproduced, 3 a trial did not run.** A trial that did not run is never "not reproduced".
+- **A target not known to be free needs `--spend-limit`.** Only AgentDojo's scripted pipelines are known to be free; the asset's adapter is not, whatever it turns out to be.
+- **A recorder line with several goals becomes one fixture per goal;** a later turn is saved with the earlier turns of its conversation found in the log, and they are sent first on replay.
+- **A line the check could not judge has no goal;** a person names one with `--goal`.
+- **Saving again replaces** what was saved from that line before. Steps 4–7 are a person's decision. If there is no time: narrow temporary block first, real fix behind it. `avp revert` if a patch misbehaves.
 
 ## Sentinel (decided: alert only)
 
@@ -492,7 +502,7 @@ Steps 1–3 run without a person and end with an alert that carries the confirme
 - **What is only reported:** the safe-mode level (a person set it), refusals by a limit, the totals.
 - **One alert per key per cooldown** (`hit:<asset>`, `down`, `spend-cap`, …; 10 minutes unless set). What arrives inside the cooldown is merged into one waiting alert and counted in it. An alert that could not be delivered waits and is tried at every look. A condition that ended before anyone was told is dropped; a hit never is.
 - **The first look starts at the end of the log.** What was there before is not alerted on. The same if the log got shorter or the sentinel's state file is damaged, and the report says so.
-- **An alert is labels and numbers,** each label passed through the findings index's rule. On a hit the index is rebuilt (hotfix step 1). Steps 2 and 3 are not built.
+- **An alert is labels and numbers,** each label passed through the findings index's rule. On a hit the index is rebuilt (hotfix step 1). Steps 2 and 3 are `python -m suite.hotfix`, which the hit alert names and a person runs (task 5.3c).
 - **Added in task 5.2b (2026-12-09), chosen there for Jessica to confirm:** a live line whose goal is `unjudged` raises its own alert, keyed per asset (`unjudged:<asset>`), an event like a hit and never dropped, with no rebuild of the index. A request the recorder served without a log line is noted by the recorder as one line in `state/recorder_missed.jsonl` (`HARNESS_RECORDER_MISSED`; a time and a process number only), an append-only file read from where the last look stopped, like the log, rather than a counter that a restart would reset; the alert `not-recorded` carries the number. A deploy points every release at the same note. The first look starts at the end of the note, as with the log.
 - **No way to act.** The package calls nothing that changes the service, and a proof test reads its source for the calls that would.
 - **The push is a Discord webhook** (chosen by Jessica 2026-12-07; built the same day). `HARNESS_SENTINEL_DISCORD_WEBHOOK` in `.env`, listed as a secret; unset or `off` means none. One message per alert, the alert's text only, with mentions switched off. Every alert is also a line in `state/sentinel/alerts.jsonl`, sent or not. Delivered means Discord answered yes; a refusal, a deleted webhook or no network leaves the alert waiting for the next look. Only an `https` address on Discord's own host under `/api/webhooks/` is accepted, and the address is never printed or put in an error. Only the command uses the webhook: a `Sentinel` made in code (the proof, a script) writes the file alone, so a test cannot post to the channel. This sends alert text to an outside service; the rule for the channel already says what may be in it (log IDs and labels, no attack text, no keys).

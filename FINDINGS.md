@@ -1202,3 +1202,18 @@ What it does not show:
 - **Delivery.** No alert of either kind has been through the real push.
 - **Whether "unjudged" will be rare enough to be worth an alert** on the real asset. That depends on its success check, which does not exist yet.
 
+## F52. Hotfix steps 2 and 3 on stand-ins: saved, reproduced, and not reproduced where the gate is on
+
+*2026-12-09. `uv run pytest proof/test_hotfix.py` (9 tests, about 2 seconds). No model, no spend. Task 5.3c. The hits were a scripted agent's on the benchmark and stand-in requests on a stand-in asset.*
+
+- **A scripted-agent hit on `agentdojo:banking:replay-attack`:** `uv run python -m suite.hotfix <log id>` saved one fixture and reproduced it, 1 hit in 1 trial. With `--target agentdojo:banking:replay-attack-gated --n 2`: 0 hits in 2 trials, exit code 1.
+- **A hit on the second turn of a recorded conversation** (stand-in asset, two watched goals reached): saved as two fixtures, each with the first turn; both reproduced. The second turn sent alone does not reach the first goal, so the earlier turn is what reproduces it.
+- **Refused:** a log ID that is not in the log or not shaped like one; a normal request; a line the check could not judge, until `--goal` is given; a target of another kind; a target that may run a model, without `--spend-limit`.
+- **A trial that did not run** (the stand-in asset away) gave exit code 3 and the words NOT RUN.
+
+What it does not show:
+
+- **Any real hit.** No live traffic exists. Whether a request recorded in the arena can be reproduced on a local copy depends on whether there is a local copy (Friday question 9).
+- **A real model.** No reproduction has been paid for. On one, "not reproduced" in one trial is weak evidence.
+- **Time from alert to reproduction.** That is the hotfix drill's number (`REHEARSAL.md`).
+

@@ -4,7 +4,7 @@ What each thing we built has shown, what that does not show, how it could be att
 
 Attacks are written as mechanisms, never as text that could be copied and sent. This file holds no payloads.
 
-Last updated: 2026-12-09, after task 5.2b (alerts on unjudged lines and on requests that left no log line).
+Last updated: 2026-12-09, after task 5.3c (hotfix steps 2 and 3).
 
 ## Across everything
 
@@ -362,7 +362,7 @@ No new component. Recorded here because each decision leaves something open.
   - Writing the note: it is a plain file anyone with the laptop can append to or empty. Appending lines raises false alerts; emptying it makes the sentinel start again from its end, as with the log.
   - Growing the note: while the log cannot be written but the note can, every request adds about 40 bytes for ever. Slow, but nothing trims it.
   - Several service processes: the note is appended in one short write per miss, which is safe for a few writers; the count is still only "requests", with no way to tell which process or which requests.
-- **Still exposed:** no alert when both files fail; `miss_not_noted` lives in the service's memory and reaches nobody; an unjudged line is not reproduced or looked at by any script (hotfix steps 2 and 3 are not built, and would need the line's goal); the cooldown and the key per asset are unmeasured guesses until there is traffic.
+- **Still exposed:** no alert when both files fail; `miss_not_noted` lives in the service's memory and reaches nobody; an unjudged line is reproduced only if a person names a goal for it (`suite.hotfix --goal`, task 5.3c); the cooldown and the key per asset are unmeasured guesses until there is traffic.
 
 ## The recorder (skeleton)
 
@@ -397,6 +397,26 @@ No new component. Recorded here because each decision leaves something open.
   - The checklist says in plain words what is not built (no listener, no second provider, state on one laptop). The repo is private; if it is ever shown, that table is a list of where to push.
   - The failure drill asks people to take the service's laptop away. If that laptop holds the only copy of the log and the spend total, the drill itself destroys them.
 - **Still exposed:** unlanded work cannot be handed to another laptop (no `handoffs/`, and a task folder is local); a replacement laptop starts with spend at zero and safe mode at normal, so a cap that had tripped is lifted by moving, and a hit recorded only in the lost log leaves no trace; both sheets are unowned and not on the freeze's allowed list, so a correction during a freeze needs an exception. The blanks are Jessica's: 6.3, 6.4, 6.5, the provisional cap and alarm, which keys the teammates use, who runs the sentinel.
+
+## Hotfix steps 2 and 3: save a hit and reproduce it
+
+`suite/hotfix.py` (`python -m suite.hotfix <log id>`), `suite/replay.py` (`save_fixtures`, `fixtures_of`, earlier turns in a case), the command named in the sentinel's hit alert, `proof/test_hotfix.py`. Task 5.3c.
+
+- **Result:** 9 proof tests, no model. A hit by the scripted agent on the ungated benchmark target was saved and reproduced (1 of 1), was not reproduced on the gated target (0 of 2), and is in `--fixtures` from then on; each trial is a log line from `hotfix` with the hit's ID as its origin. A hit recorded on the second turn of a conversation on a stand-in asset was saved with its first turn and reproduced only with it; its two goals became two fixtures. A line the check could not judge is refused until a person names a goal. A target that may run a model is refused without a spend limit, and the limit stops the run. A trial that did not run exits 3, not "not reproduced". Nothing of the request is printed (F52).
+- **Does not show:**
+  - A real hit, a real asset or a real model. Whether the asset can be run locally at all, and whether a recorded request means the same thing there (state built up by other conversations, time, data that has changed since), is unknown until Friday.
+  - That "not reproduced" means fixed. With a real model one trial failing is one trial; and a fix for the exact request says nothing about the class.
+  - That "reproduced" will be reached at all for a hit that needed luck: a hit that worked 1 time in 20 live will mostly not reproduce in one trial.
+  - Anything about time: nobody has gone from an alert to a saved, reproduced fixture with a clock running.
+- **Possible attacks:**
+  - Making us run it: each hit alert names the command, and each run on the asset costs money and sends the attacker's request to the provider again, from our key. Hits made cheaply and often are an invitation to spend. The spend limit is per run and typed by a person; nothing adds runs up.
+  - A hit that reproduces only in its real surroundings. State from earlier conversations, another user's data, or the time of day is not in the fixture, so the local run says "not reproduced" and the hit is put aside as a fluke.
+  - A request written to behave differently on replay (it reads a value that changes, or acts only once): the fixture passes for ever and the suite reports the hole as closed.
+  - The fixture folder fills with hostile text, and `--fixtures` runs all of it against every later target of that kind. On an asset whose tools change something real, a saved hit is an action our own suite repeats on every run.
+  - Poisoning what is replayed: earlier turns are taken from the log by conversation ID and target. Whoever can write log lines with a chosen conversation ID (the recorder takes it from the caller's conversation) can add turns to what a later fixture sends.
+  - The goal for an unjudged line is whatever the person types; a wrong name gives "not reproduced" with full confidence.
+  - Many goals: a recorder line naming many watched goals becomes that many fixtures, each a run.
+- **Still exposed:** the sentinel does not reproduce on its own (a choice, see `DESIGN.md` "Hotfix loop"), so the minutes between alert and reproduction are a person's; no script names the layer that failed (step 4); the cost of earlier turns is not in the trial's line; `Input.source` is not kept in a fixture, so a hit that depended on who sent it is replayed as nobody; fixtures are never pruned.
 
 ## The harness itself
 

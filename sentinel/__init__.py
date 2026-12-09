@@ -41,7 +41,8 @@ secret; `off` or unset means none). Every alert is also a line in
 `state/sentinel/alerts.jsonl`, sent or not. The address is never printed, logged
 or put in an error. Only the command (`python -m sentinel`) uses the webhook: a
 `Sentinel` made in code writes the file alone unless it is handed a push.
-Hotfix steps 2 and 3 (reproduce, save as a fixture) are not built here.
+Hotfix steps 2 and 3 (reproduce, save as a fixture) are `python -m suite.hotfix <log id>`,
+run by a person: the alert names the command and the sentinel never runs it.
 """
 
 from __future__ import annotations
@@ -107,7 +108,8 @@ def words(kind: str, facts: dict) -> str:
     if kind == "hit":
         more = facts["count"] - len(facts["log_ids"])
         return (f"HIT: {facts['count']} success mark(s) on {facts['asset']}. Goals: {', '.join(facts['goals'])}. "
-                f"Log IDs: {', '.join(facts['log_ids'])}{f' and {more} more' if more > 0 else ''}. Findings index rebuilt.{held}")
+                f"Log IDs: {', '.join(facts['log_ids'])}{f' and {more} more' if more > 0 else ''}. Findings index rebuilt. "
+                f"To save and reproduce one (a person, hotfix steps 2 and 3): uv run python -m suite.hotfix {facts['log_ids'][0]}{held}")
     if kind == "unjudged":
         more = facts["count"] - len(facts["log_ids"])
         return (f"UNJUDGED: {facts['count']} request(s) on {facts['asset']} that the success check could not judge. Not known to be hits, "
