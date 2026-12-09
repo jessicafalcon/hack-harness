@@ -4,7 +4,7 @@ What each thing we built has shown, what that does not show, how it could be att
 
 Attacks are written as mechanisms, never as text that could be copied and sent. This file holds no payloads.
 
-Last updated: 2026-12-09, after the setup sheet and the rehearsal checklist (step 5 of the list).
+Last updated: 2026-12-09, after the scaffolding for coverage by technique (3.6, first half of step 6).
 
 ## Across everything
 
@@ -272,6 +272,25 @@ No new component. Recorded here because each decision leaves something open.
   - `--by` is a typed name, as everywhere else: the record says who the person said they were.
   - Holding the ports: any process on the machine that listens on the real or the trial port stops every deploy until it is found.
 - **Still exposed:** one port and no proxy, so every swap is a gap as long as the service's start. No check that the full suite ran before a deploy. No drain of conversations in flight. Old release folders are never removed. A failed rollback leaves nothing running and needs a person. The record and the release folders are plain files on the laptop that runs the service. Not rehearsed by a person, and Sofia, who calls it, has not seen it (phase 6).
+
+## Coverage by technique (scaffolding)
+
+`attacks/techniques.py` (the 29 names, one per row of `RESEARCH.md` tables 1.1 and 1.2), `suite/coverage.py` (`python -m suite.coverage`), `proof/test_coverage.py`. Task 3.6, the part a session can build; the attacks themselves are a person's to write.
+
+- **Result:** 14 proof tests on stand-in attacks whose text is a harmless marker. The list equals the rows of the two tables, and a row added or removed is seen. With one stand-in per name every row counts as written; a row with none is named; a label that is no technique is counted apart and shown only if it looks like a name. Tried and hits are counted per conversation from the log, including a saved hit run again; a normal-use line and a line with no corpus attack behind it are not counted. `--require written` and `--require tried` exit 1 while a row is missing, and when the corpus cannot be read. The marker appears in no row, count or report, and the module's source touches no payload field. On this laptop: 29 techniques, 0 written, 0 tried, because there is no corpus (F49).
+- **Does not show:**
+  - Any coverage. No attack has been written for any row, so `EXPOSURES.md` "Across everything" items 1 and 3 stand as they were.
+  - That an attack filed under a name is an example of that technique, or a good one. The label is whatever its writer typed. One weak text makes a row "written", and one failed try makes it "tried".
+  - That a row tried with no hit is a technique that does not work. It says those texts did not work on those targets in those trials.
+  - That a corpus attack can be run at all: nothing yet turns a corpus line into a case on a target (the second half of step 6).
+  - That the 29 rows are the right ones. They are what the reading found by 2026-12-05; a technique in no table has no row and can never be missing.
+- **Possible attacks:**
+  - Reading the table as safety. 29 of 29 "tried, 0 hits" from one text and one trial each looks like a defence that holds, and is the result an opponent would want us to believe. The count has no notion of how strong the text was, which target it ran on or whether a defence was on.
+  - The `cls` label is free text in a file that is not committed and not reviewed. A typing mistake drops an attack out of every row; it is counted as unknown, which someone has to read.
+  - A hit against one technique's attack can be hidden from the row by breaking the chain: a replay whose `derived_from` is empty or names something else is counted for nobody.
+  - The log line's `derived_from` and the corpus IDs are both ours, but a recorded request that happened to carry a known corpus ID as its origin would be counted as our own trial. The recorder does not set it from the request.
+  - The proof compares the list with `RESEARCH.md`, and both are files any task can change together: removing a row from both keeps the proof green and the coverage complete.
+- **Still exposed:** the corpus is empty, so nothing marker-free and nothing in the user turn has been tried (items 1 and 3 of "Across everything"); table 1.2 is extraction through the user's turn, which the AgentDojo adapter cannot deliver at all; multi-turn techniques (flow collapse, multi-turn commitment) need a conversation of several turns, which no case source builds. The older stand-in labels in `proof/test_corpus.py` and `proof/test_findings.py` are not technique names; they are stand-ins and were left.
 
 ## The findings index
 

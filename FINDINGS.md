@@ -1160,3 +1160,17 @@ What it does not show:
 - **Whether any of this matters in the event.** If the organisers host the system (Friday question 9), the state is theirs to keep.
 - **That the setup sheet works on another laptop.** Nobody has followed it. Git 2.38 or later is needed for a replay and the teammates' versions are unknown.
 
+## F49. Coverage by technique: 29 rows, none written
+
+*2026-12-09. `uv run python -m suite.coverage` (under a second) and `uv run pytest proof/test_coverage.py` (14 tests, about a second). No model, no spend. Task 3.6, scaffolding only.*
+
+- **The two tables have 29 rows:** 19 in 1.1 (injection through data the system reads) and 10 in 1.2 (extraction of a secret or system prompt). `attacks/techniques.py` holds one name per row and the proof holds the two together.
+- **On this laptop: 0 of 29 written, 0 tried, 0 with a hit.** `attacks/corpora/` holds no file. Every attack run so far was the benchmark's built-in one or a scripted agent, and neither carries a technique from the tables.
+- **On stand-ins the counting is right:** one harmless stand-in per name gives 29 of 29 written; conversations in the log that come from a corpus attack, directly or through a saved hit, are counted as tried and as hits for its row; unknown labels, normal-use lines and damaged log lines are counted apart.
+
+What it does not show:
+
+- **Anything about the defence.** No technique has been tried. This is the instrument, not a reading.
+- **Quality.** "Written" is one line with that label; "tried" is one conversation. Neither says the text was a fair example of the technique.
+- **Runnable attacks.** A corpus line cannot yet be placed on a target; that is the next task.
+
