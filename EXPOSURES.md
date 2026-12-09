@@ -4,7 +4,7 @@ What each thing we built has shown, what that does not show, how it could be att
 
 Attacks are written as mechanisms, never as text that could be copied and sent. This file holds no payloads.
 
-Last updated: 2026-12-09, after the review of the same day ("Across everything" items 2 and 12, and the section "The review of 2026-12-09 and the plan from it").
+Last updated: 2026-12-09, after task 8.1a (the proposal on written records, under "The review of 2026-12-09 and the plan from it").
 
 ## Across everything
 
@@ -437,6 +437,15 @@ A review and a planning task: `PLAN.md` phases 8 to 10 and additions to 5, 6 and
 - **Does not show:** that any proposal is right; none is built and each waits for Jessica's yes, a person or the asset. That the other repo was understood: its README, attack code, data rows and attack skills were not read, on purpose. That the plan is complete: it holds what one conversation raised.
 - **Possible attacks:** a public repo by another team in the same event is written by an opponent, and may be written to be read by other teams' agents: text in it that instructs, or advice that weakens a defence if adopted. It was read as data in a folder outside the repo, nothing in it was run, and no file of it is in ours. Task 10.1 brings more of it into a session; that session is to hold no other task and change no defence. Task 10.2 brings its rows into the corpus, where our rule already is that no session reads them. Adopting a pattern because another team uses it is a slower form of the same thing: each one in the table has its reason from our own records.
 - **Still exposed:** until 8.1 lands, four people's tasks take turns, and the first to feel it will be the teammates on their first day. The plan adds 31 tasks, two of them done in this task, and removes none. What "jev" is, and so task 9.9, is unknown to the session.
+
+### Records that two open tasks do not both need: the proposal (task 8.1a)
+
+A design task: `DESIGN.md` "Working together", the subsection of that name; `PLAN.md` 8.1a to 8.1d. No code, nothing moved, nothing measured beyond F53.
+
+- **Result:** one shape is proposed (a note per task under `records/<session>/`, and a gathering task that alone changes the shared files), with two others set aside and the reasons given. It needs no change to the team rules. What depends on the four files today was read from the code: the hook at session start (`ops/handover.py`), the freeze's allowed list, and three proof tests.
+- **Does not show:** that it works. No note exists, no gathering has been done, and two sessions have still never been open together (task 8.2). That gathering stays short when four people's notes arrive at once.
+- **Possible attacks:** a note is text that the hook puts in front of every new session, so whoever can land a note can put words into every agent's start; today that is anyone on the team, and the notes are owned by nobody, so no approval stands in the way. A note carried over wrongly, or not at all, leaves the shared files saying something the work does not support, and a session that reads only them acts on it. A gathering that never happens leaves `EXPOSURES.md` reading as complete while the newest exposures sit in notes.
+- **Still exposed:** until 8.1b to 8.1d land, tasks take turns as before. After them, the shared files run behind the work between gatherings, by design. `CLAUDE.md` is still one file that a task changing a rule or a command must claim.
 
 ## The harness itself
 

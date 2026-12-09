@@ -360,6 +360,40 @@ No server of ours, nothing listening on a laptop.
 
 **Not decided:** whether `proof/` should be owned after all, at the cost above; whether a session should be started inside its task folder, which lies outside the main checkout.
 
+### Written records that two open tasks do not both need (task 8.1a, a proposal of 2026-12-09, for Jessica to confirm)
+
+**The problem** (`FINDINGS.md` F53). A claim is exclusive, and every task must write in `EXPOSURES.md` and `PLAN.md`, often in `DESIGN.md` and `FINDINGS.md` too. So no two tasks can be open together, whatever code they change. Nothing is moved or built by this proposal; 8.1b to 8.1d do that after her yes.
+
+**Proposed: a note per task, and a gathering task.** The team rules (`ops/team*`) do not change, so nothing that was proved is touched.
+
+- **Each task writes one new file of its own:** `records/<session>/t<number>-<short-name>.md`, for example `records/sofia-1/t61-rate-values.md`. The scope entry is the folder `records/<session>/`. No two sessions share a name, so these never overlap.
+- **The note holds everything the task used to spread over four files,** under fixed headings so that the proof can hold it to them:
+  1. *Task:* its number in `PLAN.md` and one sentence.
+  2. *Built or measured:* what, with the command that reproduces it, and for a real-model run the model, effort, tasks, trials and cost.
+  3. *Result,* *Does not show,* *Possible attacks,* *Still exposed:* the four parts, as now.
+  4. *Decisions:* each marked "confirmed by" with a name and date, or "for Jessica to confirm".
+  5. *For the shared files:* which task to tick, what "Where we are" should now say, any line for `CLAUDE.md` "Commands", `SETUP.md` or `REHEARSAL.md` that the task makes untrue.
+- **A new finding is cited by its task:** `t61` (and `t61a`, `t61b` if a task has two). F1 to F53 keep their numbers. Two open tasks can then never choose the same number.
+- **The shared files are changed only by a gathering task:** `PLAN.md`, `DESIGN.md`, `EXPOSURES.md`, `FINDINGS.md`, and the three sheets when a note asks. Its scope is those files and nothing else; it carries each note not yet gathered into them (the tick, "Where we are", the component's section and "Across everything", "Current truths", the decision), and adds the note's task number to a line in `PLAN.md`, "Gathered up to". It is short, and it is the only kind of task that ever waits for another of its kind.
+- **Who gathers, and when:** the Defence lead's session, since `FINDINGS.md` "Current truths" is already hers to curate. At the start of a working day, before a rehearsal, before the freeze, and at once after a note that records a decision others must follow. During the arena a hotfix writes its note and nothing is gathered until afterwards.
+- **A new session still starts from the files alone.** The hook at session start gives "Where we are" as now, and under it the first lines of every note not yet gathered, so what the shared files do not say yet is in front of the session.
+- **The proof.** A test holds every file under `records/` to the headings and to the label rule for its name. The test that every `defence/` module is named in `EXPOSURES.md` accepts a module named in a note not yet gathered. `records/` goes on the freeze's allowed list beside the four records.
+- **Owned by nobody,** like the four records, so no note waits for an approval.
+
+**What stays as it is.** A task whose whole purpose is the records (a gathering task, or one like the review) claims the shared files directly. `CLAUDE.md` stays owned by Jessica and is changed by a task that claims it.
+
+**Considered and not proposed.**
+
+| Other shape | Why not |
+|---|---|
+| One file per component for the four parts, one file per finding | Frees `EXPOSURES.md` and `FINDINGS.md` only. `PLAN.md` and `DESIGN.md` are still needed by every task, so tasks still take turns. Two open tasks can still pick the same finding number |
+| Let the shared files be claimed by several tasks at once and merged at the landing | It takes paths out of invariant I1, so the rules and their model change and must be proved again. Two tasks adding at the same place (the end of a list, the next number) conflict in the same lines, and `land` then stops for a person |
+| Leave it, and take turns | Costs nothing to build. Four people each wait for whoever is open |
+
+**What the proposal costs.** The shared files run behind the work by however long it is since the last gathering, and a session that reads only them is out of date; the hook's list of notes is what covers that. One more step exists that someone must do. A note can say something the gatherer carries over wrongly: the note stays in the repo as what the task itself wrote.
+
+**For Jessica:** yes or no to the shape; the folder name (`records/`); whether the gatherer is her session only or any session; whether findings are cited as `t61` or keep an F number given at gathering.
+
 ### The ledger audit (step 4 of the list, built 2026-12-07)
 
 `uv run python -m ops.team_audit`. The Git layer checks that the ledger is well formed and names the commit `main` is on, not how it got there. The audit reads the whole history of the ledger branch and asks `ops/team.py` about each step again. Chosen in the task; confirmed by Jessica as built ("ok"), see "Decisions confirmed" near the end:
@@ -531,7 +565,7 @@ Repeated dry runs are planned, so the payoff condition is met. `skills/learned/`
 - Cursor, Qovery, Gemini (unless the organisers fix it as the asset's model).
 - A model-based filter in front of the system, unless Friday's rules make it clearly worthwhile.
 - Training an RL attacker.
-- A dashboard.
+- A dashboard. *Narrowed 2026-12-09 (Jessica's yes to the plan of the review): a screen made by code from what already exists, with no state of its own, is task 8.4. A page kept by hand, or one that holds state, stays decided against.*
 - The Mosaic tool itself (macOS only; uploads sessions to third-party storage).
 - `cct` (claude-code-turbo): a local proxy is third-party code in the credential and prompt path, and it solves a bandwidth problem we have not observed.
 - A sentinel that patches or deploys on its own (see Sentinel).
@@ -618,7 +652,7 @@ The recorder, the sentinel and the hotfix loop assume we can redeploy during the
 
 ## The review of 2026-12-09
 
-Asked for by Jessica: a look at what was built against the objective, at how the agents work together, and at the public repo `dhruvmalik007/paris-ai-cyber-arena`. The measurements are `FINDINGS.md` F53; the tasks are `PLAN.md` phases 8 to 10. **Everything in this section is a proposal, for Jessica to confirm, except the two lines marked as hers.**
+Asked for by Jessica: a look at what was built against the objective, at how the agents work together, and at the public repo `dhruvmalik007/paris-ai-cyber-arena`. The measurements are `FINDINGS.md` F53; the tasks are `PLAN.md` phases 8 to 10. **Everything in this section was written as a proposal, except the two lines marked as hers. Confirmed by Jessica 2026-12-09: "yes to the plan", with 8.1a to start.** Read by the session, and for her to correct if wrong: the tasks of phases 8 to 10 and the additions to 5, 6 and 7 may be done; the rules for the Opus session and Friday questions 20 to 23 stand as written; 8.4 may be started, so "a dashboard" under "Decided against" now means a page kept by hand or holding state of its own; a task that says it writes a design for her yes or no (8.1a, 9.6a) still stops for that answer; the patterns in the second table are adopted as their tasks say.
 
 **Hers.** Told 2026-12-09: 20 teams, and only the asset may be attacked ("Context"). Decided 2026-12-09: the other repo's five attack skills are read by a separate session on Opus (task 10.1), not by a working session.
 
