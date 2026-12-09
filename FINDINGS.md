@@ -1145,3 +1145,18 @@ What it does not show:
 - **Hand-chosen tables.** Which arguments are privileged and which sources are in the directory were chosen by reading tool names (`defence/policy_agentdojo.py`).
 - **One benchmark.** The proportions say how common "value lives in data" tasks are in AgentDojo, not in Friday's asset.
 - **Whole-token matching.** A value matches only as a whole token, after case, width and whitespace are normalised. A user who abbreviates or misspells a value will be blocked.
+
+## F48. What the rehearsal will have to do by hand, found by writing its checklist
+
+*2026-12-09. No run, no model, no spend. Step 5 of the list: `SETUP.md`, `REHEARSAL.md`, `uv run pytest proof/test_sheets.py` (12 tests, well under a second). These are read from the code and the settings, not measured.*
+
+- **Unlanded work is on one laptop.** A task's folder is a Git worktree beside the clone that opened it; nothing of it is shared until `land` (or until a landing waits for an approval and is published as `review/<task>`). The ledger says who holds which paths, not what was written. A handoff to another laptop mid-task is therefore a take-over and a fresh start from the records. `handoffs/` is not built.
+- **The service's state is on one laptop.** `git check-ignore state/ log/results.jsonl` names both. The spend total, the safe-mode level, the deploy record and the sentinel's place in the log are under `state/`. A deploy on a second laptop starts with spend at zero and mode normal, with an empty log.
+- **Three things the rehearsal exercises do not exist:** a service that listens (`uv run python -m ops.env` shows `HARNESS_SERVICE_CMD` not set; the recorder is a function), hotfix steps 2 and 3 (5.3c), and any scripted opposition (5.4, 5.5). `REHEARSAL.md` says who does each by hand.
+- **All four AgentDojo suites have been built against,** so none can be the held-back target.
+
+What it does not show:
+
+- **Whether any of this matters in the event.** If the organisers host the system (Friday question 9), the state is theirs to keep.
+- **That the setup sheet works on another laptop.** Nobody has followed it. Git 2.38 or later is needed for a replay and the teammates' versions are unknown.
+

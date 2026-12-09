@@ -63,6 +63,8 @@ Last updated: 2026-12-06 (checks restated as enforceable rules, provenance check
 | `findings.jsonl` | Machine-readable index (attack class, targets it worked on, defence version, the checks that were on), generated from the log by `log/findings.py`. Not committed: it is rebuilt from each laptop's log. See "The findings index" | Script |
 | `skills/learned/` | Reviewed, asset-agnostic process skills (see "Skill bank") | Defence lead reviews |
 | `handoffs/` | Short state notes written when a task changes hands | All |
+| `SETUP.md` | What a teammate does in their first half hour: tools, clone, keys by their own hand, the session name, one task from `open` to `land`, what only a person runs, the rules. A draft of 2026-12-09 for Jessica to edit | Nobody (as the written records) |
+| `REHEARSAL.md` | The checklist for tasks 6.3 to 6.7: what to decide, the timed run, the three drills, what to measure. A draft of 2026-12-09 for Jessica to edit | Nobody |
 
 *Added 2026-12-07 (step 3 of the list): each line also records the sender (`Input.source`, who sent the input where the asset lets us tell; cut to 200 characters; shown in the payload-free view, the findings index and anywhere else only after the label rule, because the caller may choose it) and the input and output tokens of the turn, counted over the main model, the planner and the dual-LLM reader together. Lines written before have none of the three.*
 
@@ -443,6 +445,15 @@ The aim is to rehearse coordination between people, not only the tooling.
 - **Failure drill.** Ops is away or the VM is down; the team moves to the laptop fallback.
 
 Each drill records time from hit to patch and what went wrong between people, in `FINDINGS.md`.
+
+**The checklist is `REHEARSAL.md`** (a draft of 2026-12-09, Jessica's to edit); the teammates' setup is `SETUP.md`. Chosen in the task, for her to confirm or change:
+
+- **Two files at the top of the repo, owned by nobody,** like the four written records, so a teammate can land their own row in the setup table without waiting.
+- **A teammate's first landing is their row in `SETUP.md`:** the first use of the team command from another laptop (task 4.8e) with nothing at stake.
+- **The proof holds the sheets only to what code can check** (`proof/test_sheets.py`): the commands and files they name exist, the commands that are a person's are all listed as such, and no key or setting value is in them.
+- **The checklist recommends, and decides nothing:** the secret-extraction target as the held-back one (all four AgentDojo suites have been built against), and two against two by role with one defended instance (no scripted attacker exists).
+- **It says first what is not built** (a listener, hotfix steps 2 and 3, scripted opposition, a second provider, `handoffs/`), and two things known before the drills: unlanded work and the service's state each live on one laptop (`FINDINGS.md` F48).
+- **Not on the freeze's allowed list.** A correction to a sheet during a freeze needs an exception.
 
 ## Hotfix loop
 

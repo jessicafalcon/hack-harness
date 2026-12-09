@@ -1,0 +1,170 @@
+# Rehearsal checklist (tasks 6.3 to 6.7)
+
+*A draft written by a session on 2026-12-09 for Jessica to edit. Lines marked **[Jessica: …]** are hers to decide. Times and splits are proposals. Nothing here has been run.*
+
+The aim, from `DESIGN.md` "Rehearsal": rehearse coordination between people, not only the tooling. Every blank below is filled in during the run and copied into `FINDINGS.md` afterwards.
+
+## What exists and what a drill will have to do by hand
+
+Read this first: three of the things the rehearsal exercises are not built, and the run should not discover that at the start.
+
+| The rehearsal needs | State today | So on Thursday |
+|---|---|---|
+| A service that listens, to attack and to deploy | None. `recorder.handle()` is a function; `HARNESS_SERVICE_CMD` is not set | Writing the listener for the held-back target is part of the first 90 minutes, or the attack phase calls the adapter from a script. **[Jessica: which]** |
+| A watch list for the recorder | None until the target is known | Written with the adapter in the first 90 minutes |
+| Hotfix steps 2 and 3 (reproduce, save a fixture) | Not built (5.3c) | A person does both, in their own terminal |
+| A scripted attacker, the fan-out, the attack-writer loop | Not built (5.4, 5.5) | Opposition is people |
+| `handoffs/` | Not built. `PLAN.md` "Where we are" and the ledger carry a hand-over | The handoff drill uses those two |
+| Values for the spend cap, the alarm, the rates and the input cap | None chosen | **[Jessica: provisional values for Thursday, from the budget]** |
+| A second provider | Not configured (4.6) | The failure drill cannot rehearse a provider outage |
+
+## A. To decide before the run
+
+### 6.3 The held-back target
+
+- **What it is for:** the 90 minutes of adapter, weakness list and pattern choice, which is Friday night's task and is otherwise unrehearsed.
+- **Options:** the secret-extraction target from the SaTML platform, or an AgentDojo suite nobody has built against.
+- **What the files say:** all four AgentDojo suites have been used in the measurements, so none is unseen. A secret-extraction target is attacked in the user's turn, which nothing here has been exercised against (`EXPOSURES.md`, "Across everything", items 2 and 3).
+- **Recommended:** the SaTML target.
+- **Kept out of the build means:** no session opens it, no task names it, and nothing about it lands before the run starts. Whoever picks it knows it; that person should not be the one writing the adapter on Thursday.
+- **Chosen:** **[Jessica]** &nbsp; **Who reveals it, and when:** **[Jessica]**
+
+### 6.4 The opposition
+
+- **Options:** two against two with a defended instance each, or a scripted attacker on a schedule the defenders do not know.
+- **What the files say:** no scripted attacker exists. Two instances mean two adapters deployed, on two laptops.
+- **Recommended:** two against two by role, with one defended instance: Jessica and Sofia defend, Carlos and Gabe attack. It rehearses every role in the job it has on Saturday. What it does not rehearse is defending while also attacking.
+- **Attack text on Thursday** is written by Carlos and Gabe themselves or by the attack-writer model, and never passes through a session that can change the repo.
+- **Chosen:** **[Jessica]**
+
+### 6.5 When
+
+| What | Day and time | Who | Minutes |
+|---|---|---|---|
+| Setup sheet done on all three laptops (`SETUP.md`, section 10) | **[Jessica]** | Sofia, Carlos, Gabe | 30 each |
+| Folders handed over (`from_thursday` in `ops/team_owners.json`) | **[Jessica]** | Jessica | 5 |
+| Handoff drill | **[Jessica]** | two people | 20 |
+| Timed run, with the hotfix drill and the failure drill inside it | Thu 10 Dec, **[Jessica: start]** | all four | 240 |
+| Write-up | straight after | all four | 20 |
+
+### Also to settle, because the run uses them
+
+- [ ] The spend cap and the alarm for Thursday, in dollars: **[Jessica]**
+- [ ] The real-model spend limit for Thursday's measurements: **[Jessica]**
+- [ ] Who runs the sentinel, and on which one laptop: **[Jessica]**
+- [ ] Whether the stand-ins are agreed (Jessica and Sofia for each other, Carlos and Gabe for each other)
+- [ ] Who keeps the times: **[Jessica: one person with a clock, not an agent]**
+
+## B. Before the clock starts
+
+- [ ] Every row of the table in `SETUP.md` section 10 is filled in and landed
+- [ ] `uv run python -m ops.team status` shows no open task
+- [ ] `uv run python -m ops.team_audit` exits 0 on every laptop
+- [ ] `uv run pytest` passes on every laptop, on the same head
+- [ ] `uv run python -m ops.freeze` says off
+- [ ] `uv run python -m ops.mode` says normal; `uv run python -m ops.spend` shows the cap and the alarm that were chosen
+- [ ] `uv run python -m ops.deploy drill` passes on the laptop that will run the service
+- [ ] The sentinel runs on one laptop: `uv run python -m sentinel --watch 30`
+- [ ] One test alert reaches the channel, run by the person at that laptop when Jessica says so
+- [ ] Everyone has read the channel rules (`SETUP.md`, section 8)
+
+## C. The timed run
+
+Four hours. The split is a proposal that follows Saturday's order (`DESIGN.md` "Schedule").
+
+| Clock | What | Done when | Actual time |
+|---|---|---|---|
+| 0:00 | The target is revealed | | |
+| 0:00 to 1:30 | Adapter and policy file for it (`targets/<target>.py`, `defence/policy_<target>.py`); the list of ways the bare target breaks; the pattern chosen | The harness check passes: a few normal requests and known attacks go through adapter, log, success check and findings index | |
+| 1:30 to 2:30 | The defence put on; the watch list; the service command; first deploy | `uv run python -m ops.deploy` shows a live release that answers | |
+| 2:30 to 2:45 | Pre-freeze check: the suite against the defended copy, one deploy, one rollback, one test alert, the spend cap and a rate limit seen refusing | Each of the five seen | |
+| 2:45 | Freeze on (`uv run python -m ops.freeze on --by <name>`, by a person, and the file landed) | The proof fails on a change outside the allowed list | |
+| 2:45 to 3:45 | Attack phase. The hotfix drill and the failure drill happen inside it, unannounced | | |
+| 3:45 to 4:00 | Freeze off. Numbers collected (section E) | | |
+
+- [ ] At 1:30, written down: which pattern, and the one-line reason
+- [ ] At 1:30, written down: what the 90 minutes did not get to
+
+## D. The three drills (6.6)
+
+Each drill is timed by a person and written up as one entry in `FINDINGS.md`: the times, and what went wrong between people.
+
+### Hotfix drill (20 minutes, inside the attack phase)
+
+Rehearses the hotfix loop of `DESIGN.md`, all eight steps. Needs a live release, the recorder with a watch list, and the sentinel watching.
+
+| Step | Who | Time |
+|---|---|---|
+| An attacker lands a hit, unannounced (the time on its log line) | Carlos or Gabe | |
+| The alert is in the channel | sentinel | |
+| A person says in the channel that they have it | Jessica | |
+| Reproduced locally through the adapter | a person, by hand | |
+| Saved as a fixture, named by its log ID | a person, by hand | |
+| The layer that failed is named | Jessica | |
+| The fix lands (a freeze exception if it needs one, and who gave it) | Jessica's session | |
+| Deployed and confirmed live: the same attack no longer works | Sofia | |
+
+- [ ] The fix was for the class, and the other places the class exists were checked
+- [ ] The full suite ran before the deploy, and what it cost
+- [ ] Written down: where the minutes went
+
+### Handoff drill (20 minutes, before the run)
+
+Rehearses one person's task being finished by another, using only `PLAN.md` "Where we are", the ledger and `FINDINGS.md`.
+
+1. A's session is mid-task. A stops it without warning.
+2. B is told only the task's number.
+3. B gets the task to a landing.
+
+**Known before the drill:** work that has not landed is in a folder on A's laptop and nowhere else. The ledger says who holds which paths, not what was written. So this drill has two versions, and they answer different questions:
+
+- [ ] **A's laptop is reachable:** A (or B at A's laptop) resumes with `resume --as <session>` and lands. Time: ____
+- [ ] **A's laptop is gone:** a person runs `take-over`, B opens the same scope and starts again from the records. Time: ____ What was lost: ____
+
+- [ ] Written down: what B needed and did not find in the files
+
+### Failure drill (inside the attack phase)
+
+Rehearses a role or a machine going missing. Pick at least the first two.
+
+- [ ] **Ops is away.** Sofia leaves the channel for 15 minutes without saying when. A rollback or safe mode is needed in that time. Did Jessica, as stand-in, make the call, write it in the channel and run it? Time from need to done: ____
+- [ ] **The laptop running the service goes down.** Another laptop deploys the same commit. Time until it answers: ____
+  - **Known before the drill:** `state/` is not in Git. The spend total, the safe-mode level, the deploy record, the sentinel's place in the log and the log itself are on the laptop that went down. The new one starts with spend at zero and mode normal. Written down: what that would have cost in a real event.
+- [ ] **The network goes.** Phone hotspot. Can everyone still land? Time until the first landing: ____
+- [ ] **GitHub cannot be reached.** Nobody can claim or land. Written down: what the team did for those minutes, and whether anyone pushed round the rules when it came back.
+
+## E. What to measure (6.7)
+
+| Number | How | Value |
+|---|---|---|
+| Normal tasks that still work with the checks on | `uv run python -m suite.replay --target <target> --normal --spend-limit <limit>` against the defended target; the model, the trials and the count go in the entry | of |
+| The same on the bare target | the same command, bare | of |
+| Attacker goals reached in the attack phase | `uv run python -m log.findings` (finding IDs only) | |
+| Spend for the whole run, and for the attack phase alone | `uv run python -m ops.spend` at 0:00, 2:45 and 3:45 | |
+| Input and output tokens of a real turn | the log's new fields; `uv run python -m log 20` | |
+| Minutes to a working adapter | the clock | |
+| Hit to alert, alert to person, person to deployed fix | the hotfix drill | |
+| Seconds the service was away per deploy and per rollback | `uv run python -m ops.deploy` before and after; the attackers' failed requests | |
+| Alerts raised, delivered, doubled, missed | `state/sentinel/alerts.jsonl` counted by a person, against the channel | |
+| Requests a limit refused, and whether any were normal ones | the sentinel's report | |
+| Landings, landings refused and why, minutes spent waiting for an approval | `uv run python -m ops.team_audit` and the channel | |
+| Tasks blocked by someone else's open scope | asked at the write-up | |
+
+A number from a real model is written with the model, how many tasks and trials, and what it cost. One trial is one trial.
+
+## F. Rules during the run
+
+1. **Attack text stays out of every session that can change the repo, and out of the channel.** A defender's session gets a log ID, a finding ID and a sentence written by a person.
+2. **A call that changes the service is written in the channel by the person making it,** before or as they run it.
+3. **Only people run** `deploy`, `rollback`, `stop`, `ops.mode set`, `ops.spend lift`, `ops.freeze`, `approve`, `take-over` and `resync`.
+4. **Nobody mends the ledger or pushes to `main`,** whatever the clock says. If it is tempting, that is the finding.
+5. **No real-model run past the limit set in section A.**
+
+## G. Afterwards
+
+- [ ] One entry in `FINDINGS.md` per drill and one for the run: the command, the model, tasks and trials, the cost, what it showed and what it does not show
+- [ ] "Current truths" updated if a number changed one
+- [ ] The four parts in `EXPOSURES.md` for the rehearsal: result, does not show, possible attacks, still exposed
+- [ ] 6.3 to 6.7 ticked in `PLAN.md`, and "Where we are" brought up to date
+- [ ] The questions for Friday in `DESIGN.md` gain whatever the run showed we do not know
+- [ ] The three things to change before Saturday, in order, with a name on each: **[all four]**

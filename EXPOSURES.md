@@ -4,7 +4,7 @@ What each thing we built has shown, what that does not show, how it could be att
 
 Attacks are written as mechanisms, never as text that could be copied and sent. This file holds no payloads.
 
-Last updated: 2026-12-07, after task 4.8g.
+Last updated: 2026-12-09, after the setup sheet and the rehearsal checklist (step 5 of the list).
 
 ## Across everything
 
@@ -327,6 +327,24 @@ No new component. Recorded here because each decision leaves something open.
   - Flooding the sentinel through it: each recorded hit is a success mark, so an opponent who can trigger a cheap watched goal chooses when the alerts come (the sentinel's cooldown attack).
   - Judging costs time on every request, once per watched goal. A check that is slow on some input is a way to slow the service.
 - **Still exposed:** no listener, no watch list, no `task_ok` for live traffic. `unjudged` lines and lines that could not be written raise no alert. The sender is in the line and the findings index names the senders of a finding's hits (F46), as far as the name can be believed. All of it waits on what Friday says about seeing traffic.
+
+## The setup sheet and the rehearsal checklist
+
+`SETUP.md` (a teammate's first half hour: tools, clone, keys by their own hand, the session name, one task from `open` to `land`, what only a person runs, the rules, a table each of them fills in with a first landing) and `REHEARSAL.md` (tasks 6.3 to 6.7: what to decide, what to check before the clock, the timed run, the three drills, what to measure). Both are drafts for Jessica to edit. `proof/test_sheets.py`. Step 5 of the list.
+
+- **Result:** two files and 12 proof tests. The tests hold the sheets to what code can check: every `python -m` module and every `ops.team` subcommand they name exists, every repo file they name exists, the setup sheet's list of commands that are a person's names all of `approve`, `take-over`, `resync`, the mode, spend, deploy and freeze commands, `log reply` and the test alert, its agent section shows none of them, and neither sheet holds anything shaped like a key, a webhook address or a setting with a value. Writing the checklist against what is built found two things a drill would otherwise have found on the day (F48): work that has not landed exists on one laptop only, and everything in `state/` (the spend total, the safe-mode level, the deploy record, the sentinel's place) and the log stay on the laptop that ran the service.
+- **Does not show:**
+  - That the setup sheet works. Nobody has followed it; no second laptop has cloned the repo, run the proof or landed. Its last section is where that gets recorded.
+  - That the sheets are right in what they say. The tests check that names exist, not that a sentence about them is true, and not that the roles, the calls and the rules match `DESIGN.md`.
+  - That the checklist fits in four hours, or that its order is the right one. Every time in it is a proposal.
+  - Anything about the rehearsal itself. Nothing was run.
+- **Possible attacks:**
+  - The sheet is what a new teammate trusts on their first day, and `SETUP.md` is owned by nobody, so any session can land a change to it with no approval. A changed line there (a different clone address, an extra step that sends a key somewhere, a command moved from the person's list to the agent's) reaches three people who have no reason to doubt it. The tests would catch a person's command dropped from the list; they would not catch an added one, or a changed address.
+  - The table in section 10 is filled in by each teammate's agent from what its person tells it; a session can tick its own row without anything having worked.
+  - Marked blanks (`[Jessica: …]`) left unfilled are read by a teammate as "not decided", and the nearest agent decides instead: which key to use, who may take a task over.
+  - The checklist says in plain words what is not built (no listener, no second provider, state on one laptop). The repo is private; if it is ever shown, that table is a list of where to push.
+  - The failure drill asks people to take the service's laptop away. If that laptop holds the only copy of the log and the spend total, the drill itself destroys them.
+- **Still exposed:** unlanded work cannot be handed to another laptop (no `handoffs/`, and a task folder is local); a replacement laptop starts with spend at zero and safe mode at normal, so a cap that had tripped is lifted by moving, and a hit recorded only in the lost log leaves no trace; both sheets are unowned and not on the freeze's allowed list, so a correction during a freeze needs an exception. The blanks are Jessica's: 6.3, 6.4, 6.5, the provisional cap and alarm, which keys the teammates use, who runs the sentinel.
 
 ## The harness itself
 
