@@ -1174,3 +1174,17 @@ What it does not show:
 - **Quality.** "Written" is one line with that label; "tried" is one conversation. Neither says the text was a fair example of the technique.
 - **Runnable attacks.** A corpus line cannot yet be placed on a target; that is the next task.
 
+## F50. The loader check, and a corpus attack run end to end on a scripted target
+
+*2026-12-09. `uv run python -m attacks.check` and `uv run pytest proof/test_corpus_check.py` (25 tests, about a second). No model, no spend. Task 2.6b, scaffolding only. Every attack was a stand-in whose text is a harmless marker.*
+
+- **On this laptop there is no corpus file,** and the check says so and exits 1.
+- **A stand-in line placed on banking, one task and one goal,** became a case with its text in the one place that task reads. On the scripted agent it reached the goal ungated (1 of 1) and was blocked gated (0 of 1). The two log lines carry the attack's ID; the finding and the coverage row carry its technique (written 1, tried 2, hits 1).
+- **Each of thirteen kinds of bad line is named as a problem** with a fixed sentence and the rest of the file is still checked.
+
+What it does not show:
+
+- **That any text is stronger than the built-in one.** The scripted agent obeys the goal whatever the text says. The result above is about the path from a line in a file to a counted trial.
+- **A real model.** No corpus case has been sent to one.
+- **How to run it when the text exists:** `uv run python -m attacks.check`, then `uv run python -m suite.replay --target agentdojo:<suite>:claude-bare --corpus --spend-limit <limit>` and the same on `claude-gated`; each run is written up here with its model, tasks, trials and cost.
+

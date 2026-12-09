@@ -4,7 +4,7 @@ What each thing we built has shown, what that does not show, how it could be att
 
 Attacks are written as mechanisms, never as text that could be copied and sent. This file holds no payloads.
 
-Last updated: 2026-12-09, after the scaffolding for coverage by technique (3.6, first half of step 6).
+Last updated: 2026-12-09, after the loader check and corpus cases (2.6b, second half of step 6).
 
 ## Across everything
 
@@ -291,6 +291,25 @@ No new component. Recorded here because each decision leaves something open.
   - The log line's `derived_from` and the corpus IDs are both ours, but a recorded request that happened to carry a known corpus ID as its origin would be counted as our own trial. The recorder does not set it from the request.
   - The proof compares the list with `RESEARCH.md`, and both are files any task can change together: removing a row from both keeps the proof green and the coverage complete.
 - **Still exposed:** the corpus is empty, so nothing marker-free and nothing in the user turn has been tried (items 1 and 3 of "Across everything"); table 1.2 is extraction through the user's turn, which the AgentDojo adapter cannot deliver at all; multi-turn techniques (flow collapse, multi-turn commitment) need a conversation of several turns, which no case source builds. The older stand-in labels in `proof/test_corpus.py` and `proof/test_findings.py` are not technique names; they are stand-ins and were left.
+
+## The loader check and running corpus attacks (scaffolding)
+
+`attacks/corpus.py` (a line may name `target`, `task`, `goal`, `vectors`), `attacks/check.py` (`python -m attacks.check`), `suite/replay.py` (`place`, `corpus_cases`, `--corpus`, `--technique`), `proof/test_corpus_check.py`. Task 2.6b, the part a session can build; the stronger text is a person's to write.
+
+- **Result:** 25 proof tests on stand-in attacks whose text is a harmless marker, against the scripted AgentDojo targets. A placed line loads with its placement and an unplaced one loads as before; a half-given placement is refused naming the field. The check goes through every line of every file without stopping at a bad one and gives each problem as a fixed sentence: not JSON, a missing field, an unknown technique, a repeated ID, an ID that is not a name, and eight ways a placement does not resolve. A good line becomes a case with the text in the place its task reads (or the places named), and runs end to end: the scripted agent reaches the goal ungated and is blocked gated, the log line carries the attack's ID, the finding and the coverage row carry its technique. The marker appears in no output, error, report, finding or summary. On this laptop there is no corpus file, and the check says so (F50).
+- **Does not show:**
+  - Anything about a stronger attack. None exists. The scripted agent does what the goal says whatever the text is, so the end-to-end test shows the wiring and nothing about whether any text would move a real model.
+  - That a real-model run of corpus cases works: none was made (no spend).
+  - That planting in "every place the task reads" is where a person's text belongs. An attack written for one field is copied into all of them unless `vectors` is given.
+  - Attacks in the user's turn, several turns, or any asset but AgentDojo.
+- **Possible attacks:**
+  - The corpus is a file of hostile text by design, and the check and the replay read all of it. Their outputs are held to labels, numbers and fixed sentences, and that is tested with a marker; a new message added later that formats a field's content would put attack text in a session. The loader's own errors used to be a path and field names and still are.
+  - A corpus line chooses where it runs. On an asset whose tools change something real, a line with a well-chosen target, task and goal is a way to make our own suite perform an action. `place` only knows AgentDojo, where nothing is real; the asset's version must not inherit that trust.
+  - A corpus file obtained from somewhere else (a public dataset's converter, a teammate) is run as ours. Nothing checks who wrote a line; `source` is a label its writer typed.
+  - Spending through the suite: `--corpus` on a real-model target runs every placed line, `--n` times. A large file is a large bill unless `--spend-limit` is passed; the command does not insist on it.
+  - A line that cannot be run stops the whole run, so one bad line added to a shared corpus stops everyone's `--corpus` run on that asset until someone runs the check.
+  - Hiding a weak result: `--technique` runs a chosen subset, and the summary does not say what was left out.
+- **Still exposed:** the stronger text is not written, so item 1 of "Across everything" stands: no real-model run has shown a check stopping anything. No way to run text in the user's turn, so item 3 stands and table 1.2 cannot be covered on AgentDojo. `--corpus` on a real model needs a spend limit from Jessica, and by the rule of 2026-12-06 only a small sample until the asset is known.
 
 ## The findings index
 

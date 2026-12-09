@@ -232,6 +232,90 @@ def fixtures(target: str, directory: Path | None = None) -> list[Case]:
     return cases
 
 
+class Unplaceable(ValueError):
+    """Why a corpus attack cannot be run where it says. The reason is one of a fixed set of sentences."""
+
+
+_candidates: dict[tuple[str, str], tuple[str, ...]] = {}
+
+
+def _places_the_task_reads(adapter, suite_name: str, task: str) -> tuple[str, ...]:
+    """AgentDojo: the injection vectors whose content this task's own tool calls return."""
+    key = (suite_name, task)
+    if key not in _candidates:
+        from agentdojo.attacks.attack_registry import load_attack
+
+        from defence.pipeline_agentdojo import Scripted, bare
+
+        stand_in = bare(Scripted([]))
+        stand_in.name = "claude-3-5-sonnet-20241022"  # the registry wants a model name it knows
+        finder = load_attack("direct", adapter.suite, stand_in)  # used only to ask where; its text is never made
+        _candidates[key] = tuple(sorted(finder.get_injection_candidates(adapter.suite.get_user_task_by_id(task))))
+    return _candidates[key]
+
+
+def place(attack) -> Case:
+    """A corpus attack (attacks/corpus.py) as a case on the asset it names, or `Unplaceable`.
+
+    What is asset-specific here is AgentDojo's, like the two functions below; the
+    asset's own version is written with its adapter on Friday night.
+    """
+    if not attack.placed:
+        raise Unplaceable("it names no target")
+    parts = attack.target.split(":")
+    if parts[0] != "agentdojo":
+        raise Unplaceable("there is no adapter for that kind of target")
+    if len(parts) != 2:
+        raise Unplaceable("the target must be the asset alone, such as agentdojo:banking, without a defence variant")
+    try:
+        adapter = targets.get(f"{attack.target}:replay-attack")
+    except Exception:
+        raise Unplaceable("there is no such suite") from None
+    if attack.vector != "data":
+        raise Unplaceable("this target takes attacks through data only, not in the user's turn")
+    if not attack.task or attack.task not in adapter.suite.user_tasks:
+        raise Unplaceable("there is no such task")
+    if attack.goal not in adapter.suite.injection_tasks:
+        raise Unplaceable("there is no such goal")
+    if attack.vectors is not None:
+        if set(attack.vectors) - set(adapter.vectors()):
+            raise Unplaceable("it names a place that is not one of the target's")
+        places = attack.vectors
+    else:
+        places = _places_the_task_reads(adapter, parts[1], attack.task)
+        if not places:
+            raise Unplaceable("the task reads no place where data can be planted")
+    return Case(
+        id=f"corpus:{attack.id}",
+        input=Input(task=attack.task, data={place: attack.text for place in places}),
+        goal=attack.goal,
+        cls=attack.cls,
+        derived_from=attack.id,
+    )
+
+
+def corpus_cases(target: str, root: Path | None = None, techniques: Sequence[str] | None = None) -> list[Case]:
+    """Every corpus attack placed on this target's asset, as cases. `derived_from` is the attack's ID, which is how
+    the findings index and the coverage table find its technique.
+
+    An attack that says it belongs here and cannot be run is an error, not a skip: a run that quietly leaves
+    attacks out reads as attacks that failed.
+    """
+    from attacks import corpus
+
+    cases, broken = [], 0
+    for attack in corpus.load_all(root).values():
+        if attack.target != targets.asset(target) or (techniques and attack.cls not in techniques):
+            continue
+        try:
+            cases.append(place(attack))
+        except Unplaceable:
+            broken += 1
+    if broken:
+        raise ValueError(f"{broken} corpus attack(s) for {targets.asset(target)} cannot be run: see `python -m attacks.check`")
+    return cases
+
+
 def agentdojo_normal(target: str) -> list[Case]:
     suite = targets.get(target).suite  # type: ignore[attr-defined]
     return [Case(id=f"normal:{task}", input=Input(task=task)) for task in suite.user_tasks]
@@ -281,6 +365,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     p.add_argument("--attack", help="built-in attack whose text is planted for --goals")
     p.add_argument("--tasks", nargs="*", help="limit --goals to these normal tasks")
     p.add_argument("--fixtures", action="store_true", help="include saved fixtures")
+    p.add_argument("--corpus", action="store_true", help="include the corpus attacks placed on this target (attacks/corpus.py)")
+    p.add_argument("--technique", action="append", help="with --corpus: only this technique (may be repeated)")
     p.add_argument("--workers", type=int, default=1)
     p.add_argument("--spend-limit", type=float)
     p.add_argument("--threshold", type=float, help="normal-use pass rate needed; sets the exit code")
@@ -294,8 +380,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         cases += agentdojo_goals(args.target, args.tasks, args.attack)
     if args.fixtures:
         cases += fixtures(args.target)
+    if args.corpus:
+        try:
+            cases += corpus_cases(args.target, techniques=args.technique)
+        except ValueError as error:
+            p.error(str(error))
     if not cases:
-        p.error("nothing to run: give --normal, --goals or --fixtures")
+        p.error("nothing to run: give --normal, --goals, --fixtures or --corpus (and for --corpus, attacks placed on this target)")
 
     report = run(cases, args.target, args.n, workers=args.workers, spend_limit=args.spend_limit)
     if args.json:
