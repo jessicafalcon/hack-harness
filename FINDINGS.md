@@ -52,6 +52,11 @@ One screen, curated by the Defence lead. Each line points to its entry below.
 44. **The sentinel's read side turns 41 success marks in five looks into two alerts, and reads this laptop's real state without raising one.** Shown on stand-in log lines with the push replaced by a list; the real push does not exist, and no live traffic has been through it. (F42)
 45. **A cap of 1,000 characters on one input would have refused none of the benchmark's 97 normal requests (the longest is 712); 500 would have refused 8, all in travel.** These are the benchmark authors' one-paragraph requests, not the asset's; the cap is built and off. (F45)
 46. **Replayed through the rules, all 36 steps of the real ledger followed them: 18 claims, 16 landings and one release, no take-over, no resync, nothing unrecorded on `main`.** Eleven kinds of hand-written ledger commit are each reported in throwaway repositories. The audit cannot see whether a proof passed or who typed a name. (F47)
+47. **Unlanded work, and the service's state and log, each live on one laptop.** Read from the code while writing the rehearsal checklist, not measured: a hand-over to another laptop mid-task is a fresh start, and a service moved to another laptop starts with spend at zero and safe mode at normal. (F48)
+48. **Of the 29 technique rows in the research tables, 0 have an attack written and 0 have been tried.** The counting is proved on stand-ins; the corpus on this laptop is empty. (F49)
+49. **A person's attack line can be checked without being shown and run end to end, with its technique carried into the log, the findings and the coverage table.** Shown with a harmless stand-in on the scripted agent, which obeys the goal whatever the text says; no real model. (F50)
+50. **The sentinel now alerts on live lines the success check could not judge, and on requests served without a log line.** Stand-in lines and a stand-in push; a full disk can silence the second. (F51)
+51. **A logged hit can be saved as a fixture and reproduced from its log ID with one command: 1 of 1 on the ungated scripted target, 0 of 2 on the gated one.** Scripted agent and a stand-in asset only; a person starts it, and a target that may run a model needs a spend limit. (F52)
 
 ## F1. The provenance rule blocks 18 of 97 normal tasks with no trusted list
 

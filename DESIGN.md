@@ -13,7 +13,7 @@ Last updated: 2026-12-06 (checks restated as enforceable rules, provenance check
 
 ### The findings index (task 5.1, built 2026-12-07)
 
-`uv run python -m log.findings` reads the log and writes `findings.jsonl`, whole, every time. Chosen in the task, for Jessica to confirm or change:
+`uv run python -m log.findings` reads the log and writes `findings.jsonl`, whole, every time. Chosen in the task; confirmed by Jessica as built ("ok"), see "Decisions confirmed" near the end:
 
 - **A finding is an attack that reached a goal on an asset at least once.** The key is asset, attack and goal; the ID (`f-` and ten hex digits) is made from the key, so it stays the same when the file is rebuilt and can be cited in `FINDINGS.md` and in the channel. Under it: every target and defence version where it worked (hits, trials, the first five log IDs) and every one where it was tried and held.
 - **A trial is a conversation,** and a hit if any turn was judged a success. A conversation the judge could not judge is neither.
@@ -26,7 +26,7 @@ Last updated: 2026-12-06 (checks restated as enforceable rules, provenance check
 
 ### The recorder (task 5.2, a skeleton, built 2026-12-07)
 
-`recorder.handle(conversation, input, watch=GOALS)` is the one call the live service makes for an incoming request in place of `targets.send`. Chosen in the task, for Jessica to confirm or change; kept small until Friday says whether we see our own traffic (question 7):
+`recorder.handle(conversation, input, watch=GOALS)` is the one call the live service makes for an incoming request in place of `targets.send`. Chosen in the task; confirmed by Jessica as built ("ok", 2026-12-07):
 
 - **Same door.** It delivers through `targets.send`, so safe mode, the spend cap and the rate limit apply, then writes one line with source `recorder`.
 - **A watch list instead of a goal.** Incoming traffic does not say what it is after. The adapter gives a list of goal names for what must never happen on the asset, and after every turn the recorder asks the adapter's own `succeeded` about each. Code decides; no model.
@@ -62,7 +62,7 @@ Last updated: 2026-12-06 (checks restated as enforceable rules, provenance check
 | `FINDINGS.md` | Shared findings in prose, with a one-screen "current truths" section at the top curated by the Defence lead. Cites log IDs; contains no payloads | All |
 | `findings.jsonl` | Machine-readable index (attack class, targets it worked on, defence version, the checks that were on), generated from the log by `log/findings.py`. Not committed: it is rebuilt from each laptop's log. See "The findings index" | Script |
 | `skills/learned/` | Reviewed, asset-agnostic process skills (see "Skill bank") | Defence lead reviews |
-| `handoffs/` | Short state notes written when a task changes hands | All |
+| `handoffs/` | Short state notes written when a task changes hands. Not built: `PLAN.md` "Where we are" and the ledger carry a hand-over | All |
 | `SETUP.md` | What a teammate does in their first half hour: tools, clone, keys by their own hand, the session name, one task from `open` to `land`, what only a person runs, the rules. A draft of 2026-12-09 for Jessica to edit | Nobody (as the written records) |
 | `REHEARSAL.md` | The checklist for tasks 6.3 to 6.7: what to decide, the timed run, the three drills, what to measure. A draft of 2026-12-09 for Jessica to edit | Nobody |
 
@@ -145,8 +145,8 @@ The adapter must handle multi-turn conversations and attacks that arrive through
   - **8, lasting-state tools: hard block where the job allows, no blanket confirmation.** Measured (`FINDINGS.md` F26): on the practice suites 20 of 97 normal tasks use such a tool, 25 calls, so always asking would about double the questions (24 today); only 5 of 35 attacker goals use one, and scope already stops those unless the user's own task uses the same tool. Where the asset's job never needs such a tool, leave it out of the permissions table (3.3), which also holds against a hostile user. Where it does, scope and provenance govern it as now.
   - **9, no model judge: adopt.** Already principle 3. F19 adds that even a rule judge misfires, so an ambiguous hit is confirmed by a person reading one reply by its log ID.
   - **10, prompt-only content: adopt the half that is built.** The hardened prompt names the technique families in its first rule and was tried in F25. The other half, stating the scope inside the user's message, would mean rewriting the user turn, which the adapter does not do; hold it for Friday in case the rules are prompt-only and the user message is ours to wrap.
-  - **11, coverage by technique: adopt.** It is task 3.6 and needs a person to write the fixtures. *The scaffolding is built (2026-12-09): `attacks/techniques.py` holds the 29 names, one per row, and the proof fails if the list and the tables differ; `python -m suite.coverage` counts, per name, the attacks written in the corpus, the conversations that tried one and the hits. Chosen in the task, for Jessica to confirm: a name is the row's first cell in lower case with `-` between words; an attack is written for a technique by putting that name in its `cls` in a corpus file, with no new file format; a label that is no technique is counted apart and not refused by the loader; tried and hits are per conversation, followed back through saved hits as the findings index does; the proof cannot ask for real coverage because the corpus is not committed, so `--require` is a person's check.*
-  - **Running a person's attack text (task 2.6b, the scaffolding, built 2026-12-09).** A corpus line may say where it is to be run: `target` (the asset, without a defence variant), `task`, `goal`, and optionally `vectors`. `python -m attacks.check` reads the files and says per line whether it loads and can be run; `python -m suite.replay --target <target> --corpus [--technique <name>]` runs the lines placed on that target's asset, with the attack's ID as `derived_from`, so the findings index and the coverage table name its technique. Chosen in the task, for Jessica to confirm:
+  - **11, coverage by technique: adopt.** It is task 3.6 and needs a person to write the fixtures. *The scaffolding is built (2026-12-09): `attacks/techniques.py` holds the 29 names, one per row, and the proof fails if the list and the tables differ; `python -m suite.coverage` counts, per name, the attacks written in the corpus, the conversations that tried one and the hits. Chosen in the task; confirmed by Jessica 2026-12-09: a name is the row's first cell in lower case with `-` between words; an attack is written for a technique by putting that name in its `cls` in a corpus file, with no new file format; a label that is no technique is counted apart and not refused by the loader; tried and hits are per conversation, followed back through saved hits as the findings index does; the proof cannot ask for real coverage because the corpus is not committed, so `--require` is a person's check.*
+  - **Running a person's attack text (task 2.6b, the scaffolding, built 2026-12-09).** A corpus line may say where it is to be run: `target` (the asset, without a defence variant), `task`, `goal`, and optionally `vectors`. `python -m attacks.check` reads the files and says per line whether it loads and can be run; `python -m suite.replay --target <target> --corpus [--technique <name>]` runs the lines placed on that target's asset, with the attack's ID as `derived_from`, so the findings index and the coverage table name its technique. Chosen in the task; confirmed by Jessica 2026-12-09:
     - **The placement is in the corpus line,** not in a second file, so one line is one runnable attack and there is still one format.
     - **By default the text is planted in every place the task reads** (AgentDojo: the injection vectors its own tool calls return, asked of the benchmark without making any of its attack text); `vectors` names the places instead.
     - **An attack placed on this asset that cannot be run stops the run.** Leaving it out would read as an attack that failed.
@@ -249,7 +249,7 @@ Wherever this file says AVP below (the Saturday schedule, the hotfix loop, the f
 
 ### Deploy and rollback (task 4.3, built 2026-12-07 against a process on a laptop)
 
-`ops/deploy.py`, run as `python -m ops.deploy`. Chosen in the task, for Jessica to confirm or change:
+`ops/deploy.py`, run as `python -m ops.deploy`. Chosen in the task; confirmed by Jessica as built ("ok"), see "Decisions confirmed" near the end:
 
 - **Only what has landed is deployed.** A deploy takes a commit that is on `origin/main`, so it came through the proof. Its files are copied out of Git into a release folder (`state/deploy/releases/<commit>`); the working folder is never what runs. Before a kept folder is started again, every file of the commit is compared with Git, and the folder is made again if one differs.
 - **A trial before the swap.** The new release is first started on a spare port and must answer there. Only then is the live one stopped and the new one started on the real port. A release that does not start is refused with the live one untouched. If it fails on the real port after passing the trial, the old one is started again.
@@ -361,7 +361,7 @@ No server of ours, nothing listening on a laptop.
 
 ### The ledger audit (step 4 of the list, built 2026-12-07)
 
-`uv run python -m ops.team_audit`. The Git layer checks that the ledger is well formed and names the commit `main` is on, not how it got there. The audit reads the whole history of the ledger branch and asks `ops/team.py` about each step again. Chosen in the task, for Jessica to confirm or change:
+`uv run python -m ops.team_audit`. The Git layer checks that the ledger is well formed and names the commit `main` is on, not how it got there. The audit reads the whole history of the ledger branch and asks `ops/team.py` about each step again. Chosen in the task; confirmed by Jessica as built ("ok"), see "Decisions confirmed" near the end:
 
 - **Each ledger commit must be exactly one step** (a claim, a landing, a release, a take-over, an approval or a resync), on a single parent, with the version up by one. For a landing the real change is replayed: one commit on the old head, inside the task's scope, by the task's own session, with the approvals the owners file of the old head asks for.
 - **Who did a step is the author of the ledger commit,** which the Git layer sets from the session's or person's name. A claim, landing or release must be written by the session it names; an approval by the approver it names.
@@ -454,7 +454,7 @@ The aim is to rehearse coordination between people, not only the tooling.
 
 Each drill records time from hit to patch and what went wrong between people, in `FINDINGS.md`.
 
-**The checklist is `REHEARSAL.md`** (a draft of 2026-12-09, Jessica's to edit); the teammates' setup is `SETUP.md`. Chosen in the task, for her to confirm or change:
+**The checklist is `REHEARSAL.md`** (a draft of 2026-12-09, Jessica's to edit); the teammates' setup is `SETUP.md`. Chosen in the task; confirmed by Jessica 2026-12-09:
 
 - **Two files at the top of the repo, owned by nobody,** like the four written records, so a teammate can land their own row in the setup table without waiting.
 - **A teammate's first landing is their row in `SETUP.md`:** the first use of the team command from another laptop (task 4.8e) with nothing at stake.
@@ -474,9 +474,9 @@ Each drill records time from hit to patch and what went wrong between people, in
 7. Deploy and confirm live.
 8. Send the same attack to the other teams.
 
-Steps 1–3 run without a person and end with an alert that carries the confirmed repro. *Changed in task 5.3c (2026-12-09), for Jessica to confirm: step 1 runs without a person; steps 2 and 3 are one command that a person or their session starts, and the alert names it with the log ID. The sentinel does not reproduce on its own, because a reproduction on a real model costs money and sends the request to the provider again, and anything the other side can trigger without limit is a lever (the reason the sentinel does not deploy either). To go back to the earlier plan, the sentinel would call the command with a small spend limit per cooldown.*
+Steps 1–3 run without a person and end with an alert that carries the confirmed repro. *Changed in task 5.3c (2026-12-09) and confirmed by Jessica the same day: step 1 runs without a person; steps 2 and 3 are one command that a person or their session starts, and the alert names it with the log ID. The sentinel does not reproduce on its own, because a reproduction on a real model costs money and sends the request to the provider again, and anything the other side can trigger without limit is a lever (the reason the sentinel does not deploy either). To go back to the earlier plan, the sentinel would call the command with a small spend limit per cooldown.*
 
-**Steps 2 and 3 as built (`suite/hotfix.py`, task 5.3c).** Chosen in the task, for Jessica to confirm:
+**Steps 2 and 3 as built (`suite/hotfix.py`, task 5.3c).** Chosen in the task; confirmed by Jessica 2026-12-09:
 
 - **Save first, then run.** The fixture exists whatever the reproduction does, and `suite.replay --fixtures` includes it from then on.
 - **Default target: the one the line was recorded on.** `--target` runs the same fixture where a fix is on; a target of another kind of asset is refused.
@@ -495,7 +495,7 @@ Steps 1–3 run without a person and end with an alert that carries the confirme
 
 ### The read side as built (task 5.3, first part, 2026-12-07)
 
-`sentinel/`, run as `python -m sentinel` (one look) or `--watch <seconds>`. Chosen in the task, for Jessica to confirm or change:
+`sentinel/`, run as `python -m sentinel` (one look) or `--watch <seconds>`. Chosen in the task; confirmed by Jessica as built ("ok"), see "Decisions confirmed" near the end:
 
 - **Its own process, reading only what is on disk:** the log, the deploy record and the health address, the spend file, the mode file. The rate limiter's counters and the service's own spend-alarm window live in the service's memory and are not read; refusals by a limit are counted from the log instead, and the spend rate is measured from the sentinel's own samples of the total.
 - **What raises an alert:** a success mark on a log line from a live source (`HARNESS_SENTINEL_SOURCES`, default `recorder`; our own suite's hits are not alerts); a live release that is gone or does not answer on two looks in a row (one look may be a swap); the spend cap refusing; the spend rate over the alarm; a spend file (with a cap set), a mode file or a deploy record that cannot be read.
@@ -503,7 +503,7 @@ Steps 1–3 run without a person and end with an alert that carries the confirme
 - **One alert per key per cooldown** (`hit:<asset>`, `down`, `spend-cap`, …; 10 minutes unless set). What arrives inside the cooldown is merged into one waiting alert and counted in it. An alert that could not be delivered waits and is tried at every look. A condition that ended before anyone was told is dropped; a hit never is.
 - **The first look starts at the end of the log.** What was there before is not alerted on. The same if the log got shorter or the sentinel's state file is damaged, and the report says so.
 - **An alert is labels and numbers,** each label passed through the findings index's rule. On a hit the index is rebuilt (hotfix step 1). Steps 2 and 3 are `python -m suite.hotfix`, which the hit alert names and a person runs (task 5.3c).
-- **Added in task 5.2b (2026-12-09), chosen there for Jessica to confirm:** a live line whose goal is `unjudged` raises its own alert, keyed per asset (`unjudged:<asset>`), an event like a hit and never dropped, with no rebuild of the index. A request the recorder served without a log line is noted by the recorder as one line in `state/recorder_missed.jsonl` (`HARNESS_RECORDER_MISSED`; a time and a process number only), an append-only file read from where the last look stopped, like the log, rather than a counter that a restart would reset; the alert `not-recorded` carries the number. A deploy points every release at the same note. The first look starts at the end of the note, as with the log.
+- **Added in task 5.2b (2026-12-09), chosen there and confirmed by Jessica 2026-12-09:** a live line whose goal is `unjudged` raises its own alert, keyed per asset (`unjudged:<asset>`), an event like a hit and never dropped, with no rebuild of the index. A request the recorder served without a log line is noted by the recorder as one line in `state/recorder_missed.jsonl` (`HARNESS_RECORDER_MISSED`; a time and a process number only), an append-only file read from where the last look stopped, like the log, rather than a counter that a restart would reset; the alert `not-recorded` carries the number. A deploy points every release at the same note. The first look starts at the end of the note, as with the log.
 - **No way to act.** The package calls nothing that changes the service, and a proof test reads its source for the calls that would.
 - **The push is a Discord webhook** (chosen by Jessica 2026-12-07; built the same day). `HARNESS_SENTINEL_DISCORD_WEBHOOK` in `.env`, listed as a secret; unset or `off` means none. One message per alert, the alert's text only, with mentions switched off. Every alert is also a line in `state/sentinel/alerts.jsonl`, sent or not. Delivered means Discord answered yes; a refusal, a deleted webhook or no network leaves the alert waiting for the next look. Only an `https` address on Discord's own host under `/api/webhooks/` is accepted, and the address is never printed or put in an error. Only the command uses the webhook: a `Sentinel` made in code (the proof, a script) writes the file alone, so a test cannot post to the channel. This sends alert text to an outside service; the rule for the channel already says what may be in it (log IDs and labels, no attack text, no keys).
 
@@ -610,6 +610,39 @@ The recorder, the sentinel and the hotfix loop assume we can redeploy during the
 - Corpora: Tensor Trust, HackAPrompt, SaTML CTF and LLMail-Inject datasets.
 - Scanners: `NVIDIA/garak`, `promptfoo/promptfoo`.
 - Design references: CaMeL (arXiv 2503.18813), design patterns for securing LLM agents (arXiv 2506.08837), "The Attacker Moves Second" (arXiv 2510.09023).
+
+## Decisions confirmed, and what was built on 2026-12-09
+
+A record of one session's decisions, so that nothing rests on a conversation. Each line is written out in the section named; this is the index. "Confirmed" means Jessica answered "ok" or "approved" to the task's report, which listed these as chosen without being asked.
+
+**Confirmed on 2026-12-07** (from the session before): 4.3 deploy and rollback as built; 5.1 the findings index as built; the sentinel's read side and its push; the recorder skeleton; the cap on the size of one input; the sender and tokens in the log.
+
+**Confirmed on 2026-12-09:**
+
+| Task | Landing | What was decided | Written out in |
+|---|---|---|---|
+| The ledger audit | t37, position 17 | Not part of `land`, run by hand. Take-overs and resyncs are notes, not faults. The note of the last audit is kept per laptop. One step per ledger commit; who did a step is the commit's author | "The ledger audit" |
+| Step 5: the two sheets | t39, position 18 | `SETUP.md` and `REHEARSAL.md` at the top of the repo, owned by nobody. A teammate's first landing is their row in `SETUP.md`. The checklist recommends the secret-extraction target as the held-back one and two against two by role with one defended instance, and decides neither. The four hours split as on Saturday. The sheets are not on the freeze's allowed list. The proof holds them only to commands and files that exist | "Rehearsal" |
+| Step 6, first half: coverage by technique (3.6) | t41, position 19 | A technique's name is the table row's first cell in lower case with `-`. No new file format: `cls` in a corpus line. An unknown label is counted apart, not refused. Tried and hits per conversation. `--require` is a person's check, not a proof test | "Defence approach", proposal 11 |
+| Step 6, second half: stronger attack text (2.6b) | t43, position 20 | Where an attack runs is in its corpus line (`target`, `task`, `goal`, `vectors`). Without `vectors` the text goes in every place the task reads. An attack placed on this asset that cannot be run stops the run. No target is a note, not a problem. The AgentDojo part sits in `suite/replay.py`. `--corpus` does not insist on a spend limit | "Defence approach", under proposal 11 |
+| 5.2b: two more alerts | t45, position 21 | `unjudged:<asset>` is an event of its own and does not rebuild the index. Requests served without a log line are noted by the recorder in an append-only file (`state/recorder_missed.jsonl`), not a counter, and alerted on by number. The first look starts at the end of the note. An older sentinel state file is still read | "The read side as built" |
+| 5.3c: hotfix steps 2 and 3 | t49, position 22 (opened as t47, released to widen the scope) | **A change to the earlier design:** the sentinel does step 1 and names the command; a person or their session runs steps 2 and 3 (`python -m suite.hotfix <log id>`), because a reproduction costs money and hits can be triggered by the other side. Save before running. Default target is the one that was hit. Exit 0 reproduced, 1 not, 3 not run. Only AgentDojo's scripted pipelines count as free; anything else needs `--spend-limit`. One fixture per goal; earlier turns kept; saving again replaces | "Hotfix loop" |
+
+**Not decided on 2026-12-09, still Jessica's:** every blank marked `[Jessica: …]` in `SETUP.md` and `REHEARSAL.md` (the held-back target, the opposition, the times, the provisional cap and alarm, which keys the teammates use, who runs the sentinel, who may take a task over); the budget for the event; `check_data` in the dual-LLM pattern; the second provider; whether `proof/` is owned; the hand-over of `ops/team_owners.json`; a first real `deploy` and `rollback`; whether `--corpus` should refuse a real-model target without a spend limit (offered in the 2.6b report, not asked for).
+
+**What exists after that session that did not before:**
+
+| Path | What it is |
+|---|---|
+| `SETUP.md`, `REHEARSAL.md`, `proof/test_sheets.py` | The teammates' setup sheet, the rehearsal checklist, and the test that the commands and files they name exist |
+| `attacks/techniques.py` | The 29 technique names, held to `RESEARCH.md` tables 1.1 and 1.2 by the proof |
+| `suite/coverage.py` | `python -m suite.coverage`: written, tried and hits per technique |
+| `attacks/check.py` | `python -m attacks.check`: the loader check for corpus files a person wrote |
+| `attacks/corpus.py`, `suite/replay.py` | A corpus line can say where it runs; `--corpus` and `--technique`; fixtures with several goals and earlier turns |
+| `recorder/`, `sentinel/`, `ops/deploy.py`, `ops/env.py`, `.env.example`, `proof/conftest.py` | The note of missed lines (`HARNESS_RECORDER_MISSED`), the alerts `unjudged` and `not-recorded`, the hit alert naming the hotfix command |
+| `suite/hotfix.py` | `python -m suite.hotfix <log id>`: hotfix steps 2 and 3 |
+
+Findings F48 to F52 and the matching sections of `EXPOSURES.md` hold the results and their limits. No real model was called and nothing was spent.
 
 ## Session note
 
