@@ -332,7 +332,27 @@
     "suite/replay.py"
    ],
    "status": "landed"
+  },
+  {
+   "id": "t45",
+   "owner": "jessica-1",
+   "scope": [
+    ".env.example",
+    "DESIGN.md",
+    "EXPOSURES.md",
+    "FINDINGS.md",
+    "PLAN.md",
+    "ops/deploy.py",
+    "ops/env.py",
+    "proof/conftest.py",
+    "proof/test_deploy.py",
+    "proof/test_recorder.py",
+    "proof/test_sentinel.py",
+    "recorder/__init__.py",
+    "sentinel/__init__.py"
+   ],
+   "status": "open"
   }
  ],
- "version": 44
+ "version": 45
 }
