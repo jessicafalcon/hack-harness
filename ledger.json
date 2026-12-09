@@ -1,8 +1,8 @@
 {
  "approvals": [],
- "head": "653dcffae62fba529b790bd57d96fe2c661f3a23",
+ "head": "5d75a7cfe246429f7f7bc534197a54c6ccfc7acb",
  "outside": [],
- "positions": 25,
+ "positions": 26,
  "tasks": [
   {
    "id": "t1",
@@ -452,8 +452,8 @@
     "proof/test_handover.py",
     "proof/test_notes.py"
    ],
-   "status": "open"
+   "status": "landed"
   }
  ],
- "version": 59
+ "version": 60
 }
