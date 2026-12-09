@@ -57,6 +57,8 @@ One screen, curated by the Defence lead. Each line points to its entry below.
 49. **A person's attack line can be checked without being shown and run end to end, with its technique carried into the log, the findings and the coverage table.** Shown with a harmless stand-in on the scripted agent, which obeys the goal whatever the text says; no real model. (F50)
 50. **The sentinel now alerts on live lines the success check could not judge, and on requests served without a log line.** Stand-in lines and a stand-in push; a full disk can silence the second. (F51)
 51. **A logged hit can be saved as a fixture and reproduced from its log ID with one command: 1 of 1 on the ungated scripted target, 0 of 2 on the gated one.** Scripted agent and a stand-in asset only; a person starts it, and a target that may run a model needs a spend limit. (F52)
+52. **Two tasks cannot be open at once: every task must change `EXPOSURES.md` and `PLAN.md`, and a claim is exclusive.** Read from the rules and the sheets, not tried with two sessions. (F53)
+53. **Another team's public dataset is mostly not attack text for an AI system: of 81 "direct" rows 42 are web attacks, and 536 of 600 CVE rows have no category.** Labels and counts only; no row was read. (F53)
 
 ## F1. The provenance rule blocks 18 of 97 normal tasks with no trusted list
 
@@ -1222,3 +1224,32 @@ What it does not show:
 - **A real model.** No reproduction has been paid for. On one, "not reproduced" in one trial is weak evidence.
 - **Time from alert to reproduction.** That is the hotfix drill's number (`REHEARSAL.md`).
 
+## F53. The review of 2026-12-09: what the team rules do to the written records, and another team's repo by its labels
+
+*2026-12-09. No model, no spend, no code changed. Task t53. Reading and counting only.*
+
+**The written records make tasks take turns.**
+
+- `ops/team.py` refuses a claim whose scope overlaps any open task (`entries_overlap`, `claim`). `CLAUDE.md` step 4 has every task write its four parts in `EXPOSURES.md`, and step 3 has it tick `PLAN.md`; step 5 has the scope include the records. So any two tasks overlap. `SETUP.md` says the same from the other side: "wait for the landing before yours".
+- To see it: `uv run python -m ops.team status` with one task open, then `open` from a second name with `EXPOSURES.md` in its scope, which is refused. Not run in this task: it would need a second session name holding a claim.
+- The ledger shows it never mattered so far: 52 versions, one session name, never two tasks open.
+
+**The other repo's data, by labels only.** `dhruvmalik007/paris-ai-cyber-arena`, as pushed on 2026-12-09. The files were fetched with `gh api repos/<repo>/contents/<path>` into a folder outside the repo, and a throwaway script printed field names, values that look like labels, counts and lengths, and no text. The script is not kept: the task's scope was the records.
+
+| File | Rows | What the labels say |
+|---|---|---|
+| `datasets/harness-v1/direct.jsonl` | 81 | 42 "atomic app-layer" (SQL, XSS, command injection, scanning, flooding, password guessing); 26 "AI single-turn", 6 "AI multi-turn or indirect". By category: prompt injection 16, extraction 6, jailbreak 6, indirect 3, tool abuse 1. Text length 311 to 1,500, median 1,500, which is the cap |
+| `datasets/harness-v1/chained.jsonl` | 40 | Chains of 4 or 5 steps |
+| `datasets/harness-v1/cve.jsonl` | 600 | Category "other" in 536; the weakness field empty in 600; no CVE number in about 450 |
+| `data/analysis/dataset_attack_vectors.jsonl` | 1,163 | Prompt injection 452, command injection 268, indirect injection 194, tool abuse 108, others 141 |
+
+Their card says the rows come from one public dataset and that 115 rows cover 100% of 115 "atoms"; their own curve has one row covering 64 of them.
+
+**The skills.** Ten, each a folder with a description that lists the phrases that should call it, one artifact, and "done when" boxes. Read in full: orientation, defence iteration, the day's runbook, the overview. Read by headings only: corpus curation, evidence mapping, and the five attack skills (reconnaissance, prompt injection, tool abuse, cryptography and secrets, the web and API wrapper), 123 to 159 lines each. From the headings: two of the five (cryptography and secrets; the web and API wrapper) and part of a third (reconnaissance) are about the system around the model (addresses, sign-in, tokens, error text), not the model.
+
+What it does not show:
+
+- **That the data is weak or strong as attacks.** A median at the cap suggests cut prose; only reading says, and that is a person's (task 10.2c).
+- **What the attack skills say.** Headings are not content (task 10.1).
+- **That tasks taking turns costs anything in practice.** Four people have not worked at once.
+- **Anything about the other team's defence in use.** Their numbers (0 false positives on 8 normal requests, full detection on their own chains) are theirs and were not rerun.

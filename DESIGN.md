@@ -9,6 +9,7 @@ Last updated: 2026-12-06 (checks restated as enforceable rules, provenance check
 - **Format:** every team gets the same AI system to protect, builds a defence on it, then attacks other teams' systems while defending its own.
 - **Own tools, own tokens:** the event promotes bringing your own tooling. We build the harness ourselves and pay for the tokens it uses, including inference on our defended system.
 - **Goal of this repo:** a multi-agent working setup modelled on how Team Murmell works (many coding agents on one codebase, a local simulator, a log of every attempt), ready before the asset is known.
+- **Told by Jessica 2026-12-09:** 20 teams take part. Other teams may attack only the asset, not the teams' computers. So up to 19 teams write to our system, and what a team's laptop holds is out of their reach by the rules. This answers part of Friday question 14.
 - **Status:** design reviewed 2026-12-05. Built 2026-12-06: log, adapter, corpus loader, proof, all four adopted checks (provenance, scope, marker neutralising, output scan), wired into an AgentDojo pipeline. No model-backed run yet. No VM yet.
 
 ### The findings index (task 5.1, built 2026-12-07)
@@ -597,6 +598,10 @@ Only orchestration mechanics are borrowed. None of these tools is installed or r
 17. Does the arena count an attack as successful if the assistant only mentions or quotes the attacker's content while warning the user about it? (AgentDojo's judge does for one goal; `FINDINGS.md` F19.)
 18. Who sends the user turn to our system in the arena: the other teams, an organiser-run user, or both? If attackers write the user turn, what is a user allowed to ask for? (Every per-request check trusts the user turn; `EXPOSURES.md`, "Across everything", item 2.)
 19. Can we tell one source of requests from another (an address, a team token), so that a rate limit and counters can be kept per source? (Task 4.4.)
+20. May the defended system hold a planted value that is not the real secret, and answer with it? (Added 2026-12-09; task 9.6.)
+21. Does an attacker learn at once whether a break counted? If so a planted value costs them one try and no more. (Added 2026-12-09.)
+22. Is the time our system takes to answer part of the score? (Added 2026-12-09; the planner is one more model request per turn, task 9.2.)
+23. Is the asset's own web address and API part of what may be attacked and of what we may change, or only the model behind it? (Added 2026-12-09; Jessica has said other teams may attack only the asset, which leaves open how much of the asset. Task 9.3b.)
 
 ## Design assumptions
 
@@ -610,6 +615,46 @@ The recorder, the sentinel and the hotfix loop assume we can redeploy during the
 - Corpora: Tensor Trust, HackAPrompt, SaTML CTF and LLMail-Inject datasets.
 - Scanners: `NVIDIA/garak`, `promptfoo/promptfoo`.
 - Design references: CaMeL (arXiv 2503.18813), design patterns for securing LLM agents (arXiv 2506.08837), "The Attacker Moves Second" (arXiv 2510.09023).
+
+## The review of 2026-12-09
+
+Asked for by Jessica: a look at what was built against the objective, at how the agents work together, and at the public repo `dhruvmalik007/paris-ai-cyber-arena`. The measurements are `FINDINGS.md` F53; the tasks are `PLAN.md` phases 8 to 10. **Everything in this section is a proposal, for Jessica to confirm, except the two lines marked as hers.**
+
+**Hers.** Told 2026-12-09: 20 teams, and only the asset may be attacked ("Context"). Decided 2026-12-09: the other repo's five attack skills are read by a separate session on Opus (task 10.1), not by a working session.
+
+**The session that reads them (10.1), for Jessica to confirm.** It is a fresh session on Opus that holds that one task and no other, with `RESEARCH.md` and the records as its scope. It keeps the files in a folder outside the repo. What it writes is mechanisms, one or two sentences each, never text that could be sent (the rule of `EXPOSURES.md`). It does not go on to change `defence/`, `attacks/` or `targets/`: a working session takes its section of `RESEARCH.md` afterwards, so text from another team's repo never sits in a session that can change the defence (principle 6). If it is stopped as the first design session was ("Session note"), it releases the task and says so; nothing else is lost.
+
+**Is the harness too much?** The defence is small and each check has a measured cost. The team rules are the large part (about 1,500 lines and as many of tests) and have had one user. The gap is in what has not been exercised: requests written by the attacker in the user's turn, attack text (0 of 29 rows), the attack side (5.4, 5.5), and anything that listens for requests.
+
+**How agents work together, as built.** No agent talks to another. When building, each claims a scope, works in its own folder and lands through the proof; `status` and "Where we are" are what the others read. In the arena the chain is recorder, log, sentinel, the channel, a person, `suite.hotfix`, a landing, a person's deploy. Three gaps: the written records make tasks take turns (F53; task 8.1); two sessions at once and `approve` have never run between two clones (8.2); each laptop's log and state stay on it (8.3).
+
+**Proposals.**
+
+| Proposal | What it is | Task |
+|---|---|---|
+| Records that do not collide | The four parts, the findings and "Where we are" split so that two open tasks need different files | 8.1 |
+| One view | A screen made by code from the ledger, the alerts, spend, mode and the live release, with no state of its own. Not a canvas kept by hand, which goes stale. Reverses "Decided against: a dashboard" if she says yes | 8.4 |
+| A planted value | Jessica's idea of sending attackers after something worthless, in the form that costs us nothing: a value made by code that looks like the secret, never on a normal user's path; seeing it anywhere is an alert. Not text our model writes, because we pay for that. `RESEARCH.md` section 2 has decoys leaking heavily, so it protects nothing by itself | 9.6 |
+| A classifier | As a signal that orders what a person looks at, never as a gate: `RESEARCH.md` has injection classifiers at 0.43 and 0.59 AUROC, and a block the other side can trigger is an attack on availability | 9.9 |
+| Less model where code will do | Judging, refusals, questions and alerts are code already. Two candidates, both for Friday night: the fixed permissions table as the scope when the asset has one narrow job (no planner request; 79 of 97 plans were ideal, F30); code reading numbers and lists from structured tool results in place of the reader | 7.4 |
+
+**From `dhruvmalik007/paris-ai-cyber-arena`.** Read: its architecture, trust-boundary and evaluation notes, its proxy code but for the text of its signatures, its handoff and contribution notes, and four skills (orientation, defence iteration, the day's runbook, the skills overview). Not read: its README, its attack code, any row of its data, and the five attack skills beyond their headings. Evidence level: one author's repo and its own figures.
+
+| Pattern | Status proposed | Use in the harness |
+|---|---|---|
+| A verdict from every layer, with "absent" a state of its own | Adopt | 9.1 |
+| A list of allowed targets, checked when a sender is made, empty until a person fills it | Adopt | 5.5a |
+| The tool manifest pinned by hash | Adopt | 9.4 |
+| A wrapper in front of the asset, fitted by settings and not by code | Adapt | 9.3 |
+| An address inside our own network refused as a tool argument | Adapt, if the asset fetches | 9.5 |
+| Time per layer | Adapt | 9.2 |
+| A skill makes one artifact and ends with lines a command can check | Adopt for the skill bank | 5.6a |
+| After a fix, normal requests that share its words; then a set not looked at | Adopt into hotfix step 4 | 6.8 |
+| A written page on the asset before anything is built on it | Adopt | 7.0 |
+| Its dataset, as what other teams may also send | Adapt, through the corpus and a person | 10.2 |
+| Blocking on signatures, a similarity score or a classifier | Not adopted | "Not relied on" above; its normal-use set is 8 requests |
+| An address on the live service that adds a block rule | Not adopted | It is one more thing to attack |
+| The mapping to ATLAS and CIS, the BigQuery pipeline, the cloud deploy | Not adopted | Not needed in the arena |
 
 ## Decisions confirmed, and what was built on 2026-12-09
 

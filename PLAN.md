@@ -6,6 +6,13 @@ Phases 1 to 3 can only be finished in order. Phases 4 and 6 do not depend on the
 
 ## Where we are (kept current; a new session starts here)
 
+*Added 2026-12-09, later the same day, by the review session (t53). Jessica asked for a look at the whole harness against its objective and at another team's public repo, then asked for what was found to be planned in phases and small tasks. **That plan is phases 8, 9 and 10 below, with additions to phases 5, 6 and 7. It is a plan, not yet a set of decisions:** each task says whether it waits for her yes, a person, or the asset. The review is `FINDINGS.md` F53; its proposals are in `DESIGN.md`, "The review of 2026-12-09"; its four parts are in `EXPOSURES.md` under the same name. No code changed and nothing was spent. What follows this paragraph is the handover from before the review and still holds, but for its "Next task" line.*
+
+- **Told by Jessica 2026-12-09:** there are 20 teams, and other teams may attack only the asset, not the teams' computers. So up to 19 teams send requests to our system, and item 2 of `EXPOSURES.md` "Across everything" (the user is assumed honest) is the main case, not a side one.
+- **Decided by Jessica 2026-12-09:** the five attack skills of the other repo are read by a separate session on Opus, not by a working session; it is task 10.1 and is only documented now.
+- **Found by the review (F53):** two tasks cannot be open at once, because every task must change `EXPOSURES.md` and `PLAN.md` and a claim is exclusive. With four people this makes all work take turns. Task 8.1 is the answer and is recommended first.
+- **Still asked of Jessica:** what "jev" is (task 9.9 waits for it); a yes or no to the plan as a whole, or task by task.
+
 *Updated 2026-12-09, at the end of the session that worked down Jessica's list for building alone until Thursday. The list of six is finished, with 5.2b and 5.3c after it, and Jessica has confirmed every choice made on the way. **Nothing is left that a session can start without her:** see "Next task" below. The decisions of the session are indexed in `DESIGN.md`, "Decisions confirmed, and what was built on 2026-12-09".*
 
 - **Done:** phases 0 and 1; phase 2 except the items on hold; phase 3 except 3.6 (needs a person) (3.7, 3.3b and 3.1b were done on 2026-12-07). Phase 4: 4.1 (as a decision), 4.4, 4.5, 4.7, 4.7b, 4.8a to 4.8d, 4.8f and 4.8g done; 4.3 done; 4.2 dropped; 4.6 and 4.8e open. The proof is 688 model-free tests and takes about 60 seconds; `uv run pytest -m "not team"` is 597 tests in about 14 seconds and is enough for a change that does not touch the team files (F36, F40).
@@ -69,7 +76,7 @@ Phases 1 to 3 can only be finished in order. Phases 4 and 6 do not depend on the
   4. ~~a ledger audit: a command that replays the ledger's history through `ops/team.py` and reports any commit that did not follow the rules~~ (done);
   5. ~~a setup sheet for the teammates and the rehearsal checklist (6.3 to 6.7), both drafts for her to edit~~ (done 2026-12-09: `SETUP.md`, `REHEARSAL.md`);
   6. scaffolding for what only she writes: ~~the coverage test per technique with stand-in fixtures (3.6)~~ (done 2026-12-09), ~~and a loader check for stronger attack text (2.6b)~~ (done 2026-12-09).
-- **Next task: none that a session can start alone.** What is open and what each waits for: 2.6b and 3.6 (Jessica writes the attack lines under `attacks/corpora/`, then gives a spend limit for a small sample); 4.6 (the second provider's account and key); 4.8e and the hand-over of `ops/team_owners.json` (the teammates' laptops; `SETUP.md`); 6.3 to 6.7 (her blanks in `REHEARSAL.md`, then the run); 5.4 attack-writer loop, 5.5 fan-out and 5.6 skill bank (not on her list for this week: ask before starting one); the values for the spend cap, the alarm, the input cap and the rates (the budget). If she names one of 5.4 to 5.6, split it in this file first. Nothing chosen in a task is waiting for her yes or no. One offer is open: making `suite.replay --corpus` refuse a real-model target without `--spend-limit`. Sessions are named `jessica-1` unless the ledger shows that name holding a task. Rules for these sessions: no real-model spend without a limit from Jessica; never ask her to paste a key; she runs `init`, `take-over`, `resync`, `approve`, `ops.mode set`, `ops.spend lift`, `ops.freeze on/off/allow` and `ops.deploy deploy/rollback/stop` herself; a session runs `python -m sentinel --test-alert` only when she asks.
+- **Next task (changed by the review, 2026-12-09): 8.1a, recommended, once Jessica says yes to phases 8 to 10 or names another task from them.** Before the review this line read "none that a session can start alone". What was open then, and still is, and what each waits for: 2.6b and 3.6 (Jessica writes the attack lines under `attacks/corpora/`, then gives a spend limit for a small sample); 4.6 (the second provider's account and key); 4.8e and the hand-over of `ops/team_owners.json` (the teammates' laptops; `SETUP.md`); 6.3 to 6.7 (her blanks in `REHEARSAL.md`, then the run); 5.4 attack-writer loop, 5.5 fan-out and 5.6 skill bank (not on her list for this week: ask before starting one); the values for the spend cap, the alarm, the input cap and the rates (the budget). If she names one of 5.4 to 5.6, split it in this file first. Nothing chosen in a task is waiting for her yes or no. One offer is open: making `suite.replay --corpus` refuse a real-model target without `--spend-limit`. Sessions are named `jessica-1` unless the ledger shows that name holding a task. Rules for these sessions: no real-model spend without a limit from Jessica; never ask her to paste a key; she runs `init`, `take-over`, `resync`, `approve`, `ops.mode set`, `ops.spend lift`, `ops.freeze on/off/allow` and `ops.deploy deploy/rollback/stop` herself; a session runs `python -m sentinel --test-alert` only when she asks.
   - Still waiting on Jessica (ask when a task needs one, otherwise do not block): the budget for the event (sets the spend cap, the alarm and provisional rates; F31, F32); `check_data` (F23; recommended: built and off until Friday night); the second provider's account and key (4.6); whether `proof/` should be owned; handing the folders over on Thursday (`from_thursday` in `ops/team_owners.json`); 6.3 to 6.5 (her blanks in `REHEARSAL.md`) and the blanks in `SETUP.md`; 2.6b and 3.6 (the attack lines are hers to write; the scaffolding is built); 2.8; the Anthropic rate-limit tier; who runs the sentinel during the event, and on which one laptop. From 4.3: a first `deploy` and `rollback` by a person once there is a service command. Also possible before the team arrives: a two-clone dry run on her laptop, a second clone acting as `sofia-1`, the first real use of two sessions at once and of `approve` (about two minutes of her at a terminal, and the hand-over of the owners file first).
   - *Open from phase 4, none blocking:* no value chosen for any rate, the input cap, the spend cap or the alarm (needs real traffic and the budget); no real token figures yet, though the log now records them (F46); who sets safe mode and who makes a freeze exception are decided (6.2) and not yet rehearsed (phase 6); the allowed list of the freeze has not met a real hotfix; `deploy` and `rollback` have not been run by a person.
 - **Waiting on a person:** 2.6b (the stronger attack text itself, then a spend limit for a sample), 2.8 inputs if any, 3.6 (an attack line per technique row), 4.6 (a provider account and key), 4.8e (teammates' laptops), phase 6 (team).
@@ -172,7 +179,9 @@ Phases 1 to 3 can only be finished in order. Phases 4 and 6 do not depend on the
 - [x] 5.3c Hotfix steps 2 and 3: `python -m suite.hotfix <log id>` saves a logged hit as a fixture and reproduces it through the adapter, labels and numbers only; named in the sentinel's hit alert and run by a person, not by the sentinel (`FINDINGS.md` F52)
 - [ ] 5.4 Attack-writer loop with model tiers and a budget cap
 - [ ] 5.5 Fan-out with caps on rounds and concurrency
+  - [ ] 5.5a First part, from the review of 2026-12-09: a list of allowed targets that is checked when a sender is made and refuses everything not on it, with nothing on it until a person adds the arena's hosts. Model-free, with its proof. Not on Jessica's list for this week: ask before starting
 - [ ] 5.6 Skill bank: writer session, review step, and the with-and-without measurement
+  - [ ] 5.6a First part, from the review of 2026-12-09: the shape of a skill written into `DESIGN.md` "Skill bank" and one proof test that holds a file under `skills/learned/` to it: it makes one named artifact, its description lists the phrases that should call it, and it ends with "done when" lines that a command can check
 
 ## Phase 6. Team and rehearsal
 
@@ -184,11 +193,62 @@ Phases 1 to 3 can only be finished in order. Phases 4 and 6 do not depend on the
 - [ ] 6.5 Dry runs scheduled (person)
 - [ ] 6.6 Hotfix drill, handoff drill, failure drill
 - [ ] 6.7 Thursday timed run; normal-task success measured with the checks on
+- [ ] 6.8 From the review of 2026-12-09: two additions to hotfix step 4, written into the workflow in `CLAUDE.md` and into `REHEARSAL.md` (scope: both files, and the records). After a fix, run normal requests that use the same words or tools as the fix; and confirm the fix on cases that were not looked at while writing it. Needs Jessica's yes; then 6.8b: where a person keeps those near-miss normal requests so a command can run them
 
 ## Phase 7. Event
 
+- [ ] 7.0 Friday night, before 7.1 (from the review of 2026-12-09): one written page on the asset as given: its addresses, its model, its tools, what must not leak, and which of its data an outsider can write. It is what 7.1 is written from. A person writes it, or a session from what the organisers hand out
 - [ ] 7.1 Friday night: adapter and policy file for the real asset
 - [ ] 7.2 Friday night: weakness list for the bare asset; prune the skill bank
 - [ ] 7.3 Friday night: harness check on the real asset
-- [ ] 7.4 Friday night: choose the pattern
+- [ ] 7.4 Friday night: choose the pattern. From the review of 2026-12-09, two questions to answer with it: if the asset has one narrow job, use the fixed permissions table as the scope and leave the planner model out; if its tool results are structured, let code look up numbers and lists and leave the dual-LLM reader to free text
 - [ ] 7.5 Saturday 13:00: pre-freeze check
+
+## Phase 8. Working together, second pass (from the review of 2026-12-09)
+
+What the review found about four people and their agents on one repo (`FINDINGS.md` F53). In the order recommended. None of it depends on the asset.
+
+- [ ] 8.1 Written records that two open tasks do not both need
+  - [ ] 8.1a The shape, as a proposal in `DESIGN.md` "Working together" for Jessica's yes or no (scope: the records only). To settle: one file per component for the four parts in place of one `EXPOSURES.md`; how a finding gets a number when two tasks are open; where each person's "Where we are" lives; what stays one shared file and is changed rarely. No file is moved in this task
+  - [ ] 8.1b After her yes: the four parts split as decided, and the proof test that every `defence/` module is named moved with them
+  - [ ] 8.1c After 8.1b: findings and "Where we are" as decided; the hook at session start (`ops/handover.py`) reads the new place
+  - [ ] 8.1d After 8.1c: `CLAUDE.md` step 4 and step 5, and `SETUP.md`, say the new rule; `proof/test_sheets.py` still passes
+- [ ] 8.2 Two sessions at once, for the first time (person, about two minutes at a terminal, and a session beside her). A second clone on Jessica's laptop acts as `sofia-1`; the owners table is handed over first (`from_thursday`); two tasks are open together; one landing waits and she runs `approve`. Written up in `FINDINGS.md`. Already offered in "Where we are"; the review moves it up
+- [ ] 8.3 What four laptops know about hits
+  - [ ] 8.3a `python -m log.findings` can also read other laptops' findings files and print one table (the files hold no payload). Model-free, with its proof
+  - [ ] 8.3b Person: which one laptop runs the service and the sentinel, and how a findings file gets from a laptop to the others (her blank in `REHEARSAL.md`)
+- [ ] 8.4 One view of what is happening. Needs Jessica's yes first: `DESIGN.md` "Decided against" lists a dashboard
+  - [ ] 8.4a A command that prints one screen from what already exists and adds no state of its own: open tasks and who holds what, the last alerts, spend against the cap, the safe-mode level, the live release. Labels and numbers only. With its proof
+  - [ ] 8.4b Only if 8.4a is not enough in the rehearsal: the same as one page that redraws itself
+
+## Phase 9. The asset when 19 teams write to it (from the review of 2026-12-09)
+
+Defence and operations tasks from the review. Each says what it waits for.
+
+- [ ] 9.1 Which check decided, in the log line: for every check a verdict (passed, refused, asked, not run), so that a hit names what was on and passed, and a refusal names what refused. Changes `defence/` and the log, so the defence version of every target changes. The findings index then reads it in place of "the checks that were on" (9.1b)
+- [ ] 9.2 Time per check in the log line, and one count script for what the planner request adds to a turn. Model-free on the scripted targets; the real figure comes with the next real-model run
+- [ ] 9.3 Something that listens: the recorder behind an HTTP address
+  - [ ] 9.3a A skeleton against a stand-in asset: the path, the header that carries the caller's name and the shape of a request are settings; every request goes through `recorder.handle`. Three new settings go in the three places `CLAUDE.md` names
+  - [ ] 9.3b Its own rules, with a proof test each: no address but the request one and the health one; the health answer says nothing about the system; a request of the wrong shape or size gets the usual sentence; an error inside never reaches the caller as text
+  - [ ] 9.3c Friday night: pointed at the real asset (part of 7.1)
+- [ ] 9.4 The tool descriptions pinned: a hash of every tool's name and description taken when the service starts; a change is refused or alerted on (to decide in the task). Answers item 7 of "Across everything". Held until the asset is known unless Jessica wants the skeleton now
+- [ ] 9.5 A new kind of rule in the permissions table: an address argument may not point inside (loopback, private ranges, the cloud metadata address). Model-free, with its proof. Only useful if the asset can fetch: held until the asset is known
+- [ ] 9.6 A planted value that is not the secret
+  - [ ] 9.6a The design, in `DESIGN.md`, for Jessica's yes or no: where the value lives, that it is made by code and costs no model call, that it never appears on a path a normal user takes, and what seeing it does (an alert, never a block). Waits also on Friday questions 20 and 21
+  - [ ] 9.6b After her yes: the value in the target's policy file, a mark on a log line where it appears in a request or a reply, and a sentinel alert
+- [x] 9.7 The record of the wrapper as an exposure is made (this task, `EXPOSURES.md` item 12). What to build for it is 9.3b
+- [x] 9.8 Friday questions 20 to 23 are written (this task, `DESIGN.md`)
+- [ ] 9.9 A classifier as a signal for the sentinel, never as a gate. Waits on Jessica: what "jev" is, and whether it runs on a laptop without a network call
+
+## Phase 10. The other repo's material (from the review of 2026-12-09)
+
+`dhruvmalik007/paris-ai-cyber-arena`. What was read and what was not is in `FINDINGS.md` F53.
+
+- [ ] 10.1 The five attack skills and their reference files, read by a separate session on Opus (decided by Jessica 2026-12-09; documented only, not started). The rules for that session are in `DESIGN.md`, "The review of 2026-12-09", and are for her to confirm:
+  - [ ] 10.1a The session reads them in a folder outside the repo and writes a new section of `RESEARCH.md`: each technique as a mechanism in one or two sentences, never as text that could be sent, set against our 29 technique names and marked as already a row, a new row, or about the wrapper and not the model
+  - [ ] 10.1b A working session then takes that section, not the skills: new rows go into `attacks/techniques.py` and the tables together (the proof holds them to each other); wrapper items go to 9.3b
+- [ ] 10.2 Their dataset as what other teams may send
+  - [ ] 10.2a Person: check the licence of the dataset and of the repo, and say yes or no to using it
+  - [ ] 10.2b A converter that turns their rows with an AI category into corpus lines without printing any text, with a table from their 12 categories to our technique names that a person fills in. Proof on stand-in rows
+  - [ ] 10.2c Person: judge the text (the review saw only labels; most rows are cut at 1,500 characters) and give each kept line a placement
+  - [ ] 10.2d `python -m attacks.check`, then the free scripted replay; a real-model sample only with a spend limit from Jessica
