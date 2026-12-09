@@ -287,7 +287,21 @@
     "proof/test_team_cli.py"
    ],
    "status": "landed"
+  },
+  {
+   "id": "t39",
+   "owner": "jessica-1",
+   "scope": [
+    "DESIGN.md",
+    "EXPOSURES.md",
+    "FINDINGS.md",
+    "PLAN.md",
+    "REHEARSAL.md",
+    "SETUP.md",
+    "proof/test_sheets.py"
+   ],
+   "status": "open"
   }
  ],
- "version": 38
+ "version": 39
 }
