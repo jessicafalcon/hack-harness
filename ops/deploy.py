@@ -31,8 +31,8 @@ The service itself is a setting, because the asset is not known yet:
                                 (default state/deploy, which Git ignores)
 
 The spend total, the safe-mode level and the log are shared by every release: the
-service is started with HARNESS_SPEND_FILE, HARNESS_MODE_FILE and HARNESS_LOG
-pointing at this checkout's, so a rollback does not reset the cap or switch safe
+service is started with HARNESS_SPEND_FILE, HARNESS_MODE_FILE, HARNESS_LOG and
+HARNESS_RECORDER_MISSED pointing at this checkout's, so a rollback does not reset the cap or switch safe
 mode back to normal. Keys reach the service through the environment (`ops.env`).
 
     uv run python -m ops.deploy                              # what is live, and where a rollback would go
@@ -226,10 +226,12 @@ class Deployer:
         from log import DEFAULT_PATH as log_file
         from ops.mode import DEFAULT_FILE as mode_file
         from ops.spend import DEFAULT_FILE as spend_file
+        from recorder import MISSED_DEFAULT as missed_file
 
         env = {k: v for k, v in os.environ.items() if k != "VIRTUAL_ENV"}  # the release may have an environment of its own
         env.update(PORT=str(port), HARNESS_RELEASE=commit)
-        for name, default in (("HARNESS_SPEND_FILE", spend_file), ("HARNESS_MODE_FILE", mode_file), ("HARNESS_LOG", log_file)):
+        for name, default in (("HARNESS_SPEND_FILE", spend_file), ("HARNESS_MODE_FILE", mode_file), ("HARNESS_LOG", log_file),
+                              ("HARNESS_RECORDER_MISSED", missed_file)):
             env.setdefault(name, str(default))  # shared by every release: this checkout's, not the release folder's
         with open(self.s.dir / "service.out", "ab") as out:
             try:

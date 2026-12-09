@@ -30,6 +30,10 @@ What a line says:
 Serving comes first: if the line cannot be written, the turn is still returned
 and the failure is counted (`counters()`), because a full disk must not take the
 service down. That is also a way to make a hit leave no trace; see EXPOSURES.md.
+Each such request also adds one line, a time and nothing of the request, to a
+second file (`HARNESS_RECORDER_MISSED`, default `state/recorder_missed.jsonl`),
+which the sentinel reads and alerts on (task 5.2b). If that file cannot be
+written either, only the counter in this process knows.
 
 Not built, on purpose, until Friday says whether we see our own traffic and
 what it looks like: anything that listens on a port, the watch list itself, and
@@ -38,8 +42,12 @@ whether the normal task still worked (`task_ok` is always empty here).
 
 from __future__ import annotations
 
+import json
+import os
 import threading
+import time
 from collections.abc import Sequence
+from pathlib import Path
 
 import log
 import targets
@@ -50,7 +58,24 @@ SOURCE = "recorder"
 UNJUDGED = "unjudged"
 
 _lock = threading.Lock()
-_counts = {"handled": 0, "hits": 0, "unjudged": 0, "refused": 0, "not_recorded": 0}
+_counts = {"handled": 0, "hits": 0, "unjudged": 0, "refused": 0, "not_recorded": 0, "miss_not_noted": 0}
+MISSED_DEFAULT = Path(__file__).resolve().parent.parent / "state" / "recorder_missed.jsonl"
+
+
+def missed_path() -> Path:
+    """Where a request that left no log line is noted: one line each, a time and a process number."""
+    return Path(os.environ.get("HARNESS_RECORDER_MISSED") or MISSED_DEFAULT)
+
+
+def _note_missed() -> None:
+    """One short line, appended in one write. Nothing of the request is in it."""
+    try:
+        path = missed_path()
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("a", encoding="utf-8") as out:
+            out.write(json.dumps({"time": time.time(), "pid": os.getpid()}) + "\n")
+    except Exception:  # noqa: BLE001 - serving comes first here too
+        _count("miss_not_noted")
 
 
 def counters() -> dict[str, int]:
@@ -111,4 +136,5 @@ def handle(conversation: Conversation, input: Input, *, watch: Sequence[str] = (
         ))
     except Exception:  # noqa: BLE001 - the request was served; a line that cannot be written is counted, not raised
         _count("not_recorded")
+        _note_missed()
     return turn

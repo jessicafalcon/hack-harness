@@ -47,6 +47,8 @@ PLAIN_NAMES = (
     "HARNESS_SENTINEL_SOURCES",
     "HARNESS_SENTINEL_COOLDOWN_MINUTES",
     "HARNESS_SENTINEL_DIR",
+    # recorder/: where a request that left no log line is noted
+    "HARNESS_RECORDER_MISSED",
 )
 
 

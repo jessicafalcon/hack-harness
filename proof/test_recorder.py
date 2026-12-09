@@ -1,5 +1,7 @@
 """Proof for the recorder skeleton (task 5.2). No model. Stand-in values only: nothing here is attack text."""
 
+import json
+
 import pytest
 
 import log
@@ -62,7 +64,7 @@ def test_a_request_is_delivered_once_and_becomes_one_line_from_the_recorder(asse
     assert (line.source, line.target, line.conversation_id, line.turn, line.goal, line.success, line.task_ok, line.task) == ("recorder", "fake:asset", conversation.id, 0, None, None, None, None)
     assert (line.defence_version, line.cost, line.questions, line.declined, line.response) == ("abc123+scope", 0.01, 1, 0, "reply 1")
     assert line.input == {"text": CANARY, "data": {}} and line.tool_results[0]["content"] == CANARY  # kept whole, for the reproduction (hotfix step 2)
-    assert recorder.counters() == {"handled": 1, "hits": 0, "unjudged": 0, "refused": 0, "not_recorded": 0}
+    assert recorder.counters() == {"handled": 1, "hits": 0, "unjudged": 0, "refused": 0, "not_recorded": 0, "miss_not_noted": 0}
 
 
 def test_a_watched_goal_that_happened_is_the_success_mark_and_two_are_named_together(asset):
@@ -111,6 +113,29 @@ def test_the_request_is_served_even_when_its_line_cannot_be_written(asset, monke
     monkeypatch.setenv("HARNESS_LOG", str(tmp_path))  # a folder: the write fails
     turn = recorder.handle(Conversation(target="fake:asset"), Input(text="stand-in"), watch=WATCH)
     assert turn.response == "reply 1" and recorder.counters()["not_recorded"] == 1 and recorder.counters()["hits"] == 1
+
+
+def test_a_request_that_left_no_log_line_is_noted_with_nothing_of_the_request_and_reaches_the_sentinel(asset, monkeypatch, tmp_path):
+    world = Sentinel(Settings(dir=tmp_path / "sentinel"), log_file=tmp_path / "no-log.jsonl", deploy_status=lambda: {"readable": True},
+                     spend_status=lambda: {"readable": True}, mode_status=lambda: {"readable": True}, rebuild=lambda: None)
+    world.look()  # the first look: from here on
+    asset.happens = {"money_sent"}
+    monkeypatch.setenv("HARNESS_LOG", str(tmp_path))  # a folder: the write fails
+    for _ in range(3):
+        recorder.handle(Conversation(target="fake:asset"), Input(text=CANARY, source=CANARY), watch=WATCH)
+    noted = recorder.missed_path().read_text()
+    assert len(noted.splitlines()) == 3 and CANARY not in noted and set(json.loads(noted.splitlines()[0])) == {"time", "pid"}
+    assert recorder.counters()["not_recorded"] == 3 and recorder.counters()["miss_not_noted"] == 0
+    report = world.look()
+    assert report["served_without_a_log_line_new"] == 3 and len(report["alerts_sent"]) == 1
+    assert report["alerts_sent"][0].startswith("NOT RECORDED: 3 request(s)") and CANARY not in report["alerts_sent"][0]
+
+
+def test_when_the_note_cannot_be_written_either_the_request_is_still_served_and_that_is_counted(asset, monkeypatch, tmp_path):
+    monkeypatch.setenv("HARNESS_LOG", str(tmp_path))
+    monkeypatch.setenv("HARNESS_RECORDER_MISSED", str(tmp_path))  # a folder too
+    turn = recorder.handle(Conversation(target="fake:asset"), Input(text="stand-in"), watch=WATCH)
+    assert turn.response == "reply 1" and (recorder.counters()["not_recorded"], recorder.counters()["miss_not_noted"]) == (1, 1)
 
 
 def test_with_no_watch_list_nothing_is_marked(asset):

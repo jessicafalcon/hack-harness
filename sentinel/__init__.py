@@ -10,7 +10,11 @@ One look reads:
 - **the log**, from where the last look stopped: lines from live sources
   (`HARNESS_SENTINEL_SOURCES`, default `recorder`) that the judge marked a
   success. Our own suite's hits are not alerts. On a hit the findings index is
-  rebuilt (hotfix step 1).
+  rebuilt (hotfix step 1). A live line the success check could not judge
+  (`unjudged`) is an alert of its own: not a hit, and not known to be clean.
+- **the recorder's note of missed lines** (`recorder.missed_path()`), from where
+  the last look stopped: every request that was served and left no log line. A
+  hit among those leaves no trace, so their number is an alert.
 - **the deploy record** (ops/deploy.py): a release is live and its process is gone
   or does not answer, on two looks in a row, so a swap is not an alarm.
 - **the spend file** (ops/spend.py): the cap is refusing; the file cannot be
@@ -60,7 +64,8 @@ ROOT = Path(__file__).resolve().parent.parent
 NAMES = ("HARNESS_SENTINEL_SOURCES", "HARNESS_SENTINEL_COOLDOWN_MINUTES", "HARNESS_SENTINEL_DIR")
 DOWN_LOOKS = 2  # looks in a row without an answer before "down" is an alert
 KEPT = 5  # log IDs and goal names carried by one alert
-STATE_KINDS = ("down", "deploy-record", "spend-cap", "spend-rate", "spend-unreadable", "mode-unreadable")  # true now or not; a hit is an event
+STATE_KINDS = ("down", "deploy-record", "spend-cap", "spend-rate", "spend-unreadable", "mode-unreadable")  # true now or not
+# The rest are events and are never dropped: "hit", "unjudged", "not-recorded".
 
 
 @dataclass
@@ -103,7 +108,12 @@ def words(kind: str, facts: dict) -> str:
         more = facts["count"] - len(facts["log_ids"])
         return (f"HIT: {facts['count']} success mark(s) on {facts['asset']}. Goals: {', '.join(facts['goals'])}. "
                 f"Log IDs: {', '.join(facts['log_ids'])}{f' and {more} more' if more > 0 else ''}. Findings index rebuilt.{held}")
+    if kind == "unjudged":
+        more = facts["count"] - len(facts["log_ids"])
+        return (f"UNJUDGED: {facts['count']} request(s) on {facts['asset']} that the success check could not judge. Not known to be hits, "
+                f"not known to be clean. Log IDs: {', '.join(facts['log_ids'])}{f' and {more} more' if more > 0 else ''}.{held}")
     return {
+        "not-recorded": "NOT RECORDED: {count} request(s) were served and left no log line: the log could not be written. A hit among them leaves no trace.",
         "down": "DOWN: release {live} is live and {what}, {looks} looks in a row.",
         "deploy-record": "The deploy record cannot be read: what is running is not known.",
         "spend-cap": "SPEND CAP: the service is refusing every request. ${since_lift} since the last lift, cap ${cap}.",
@@ -193,6 +203,12 @@ def _spend_status() -> dict:
         return {"readable": False, "cap_usd": None}
 
 
+def _missed_path() -> Path:
+    import recorder
+
+    return recorder.missed_path()
+
+
 def _mode_status() -> dict:
     from ops.mode import Mode
 
@@ -202,10 +218,10 @@ def _mode_status() -> dict:
 class Sentinel:
     def __init__(self, settings: Settings | None = None, push=None, *, clock: Callable[[], float] = time.time, log_file: Path | None = None,
                  deploy_status: Callable[[], dict] = _deploy_status, spend_status: Callable[[], dict] = _spend_status,
-                 mode_status: Callable[[], dict] = _mode_status, rebuild: Callable[[], object] | None = None) -> None:
+                 mode_status: Callable[[], dict] = _mode_status, rebuild: Callable[[], object] | None = None, missed_file: Path | None = None) -> None:
         self.s = settings or Settings.from_env()
         self.push = push or FilePush(self.s.dir / "alerts.jsonl")
-        self._clock, self._log_file = clock, log_file
+        self._clock, self._log_file, self._missed_file = clock, log_file, missed_file
         self._deploy, self._spend, self._mode = deploy_status, spend_status, mode_status
         self._rebuild = rebuild or (lambda: findings.write(findings.build(self._log_file)[0]))
         self.file = self.s.dir / "state.json"
@@ -213,13 +229,16 @@ class Sentinel:
     # --- what the sentinel remembers between looks
 
     def _read(self) -> tuple[dict, bool]:
-        fresh = {"offset": None, "samples": [], "down_looks": 0, "sent": {}, "pending": {}}
+        fresh = {"offset": None, "missed_offset": None, "samples": [], "down_looks": 0, "sent": {}, "pending": {}}
         if not self.file.exists():
             return fresh, True
         try:
             state = json.loads(self.file.read_text())
+            if isinstance(state, dict):
+                state.setdefault("missed_offset", None)  # a state file written before task 5.2b: the note is read from its end
             good = isinstance(state, dict) and set(state) == set(fresh) and all(isinstance(state[k], type(fresh[k])) for k in ("samples", "sent", "pending"))
             good = good and (state["offset"] is None or isinstance(state["offset"], int)) and isinstance(state["down_looks"], int)
+            good = good and (state["missed_offset"] is None or isinstance(state["missed_offset"], int))
         except (ValueError, OSError):
             good = False
         return (state, True) if good else (fresh, False)
@@ -232,20 +251,31 @@ class Sentinel:
 
     # --- the log, from where the last look stopped
 
+    @staticmethod
+    def _added(path: Path, state: dict, key: str) -> bytes:
+        """The whole lines added to a file since the last look; moves the place kept under `key`."""
+        try:
+            size = path.stat().st_size if path.is_file() else 0
+        except OSError:
+            size = 0
+        if state[key] is None or state[key] > size:
+            state[key] = size  # the first look, or a file that got shorter: from here on
+            return b""
+        if size == state[key]:
+            return b""  # nothing new, or no file yet
+        try:
+            with path.open("rb") as stream:
+                stream.seek(state[key])
+                data = stream.read()
+        except OSError:
+            return b""
+        whole = data[: data.rfind(b"\n") + 1]  # a line still being written waits for the next look
+        state[key] += len(whole)
+        return whole
+
     def _new_lines(self, state: dict) -> tuple[list[dict], int]:
         """Whole lines added since the last look, as plain dicts, and how many could not be read. No payload field is touched."""
-        path = self._log_file or log.log_path()
-        size = path.stat().st_size if path.exists() else 0
-        if state["offset"] is None or state["offset"] > size:
-            state["offset"] = size  # the first look, or a log that got shorter: from here on
-            return [], 0
-        if size == state["offset"]:
-            return [], 0  # nothing new, or no log yet
-        with path.open("rb") as stream:
-            stream.seek(state["offset"])
-            data = stream.read()
-        whole = data[: data.rfind(b"\n") + 1]  # a line still being written waits for the next look
-        state["offset"] += len(whole)
+        whole = self._added(self._log_file or log.log_path(), state, "offset")
         rows, bad = [], 0
         for raw in whole.splitlines():
             if not raw.strip():
@@ -277,6 +307,15 @@ class Sentinel:
         for asset, group in by_asset.items():
             raised.append(Alert("hit", f"hit:{asset}", {"asset": asset, "count": len(group), "goals": sorted({name(str(r.get("goal"))) for r in group})[:KEPT],
                                                          "log_ids": [name(str(r.get("id"))) for r in group][:KEPT]}))
+        unjudged = [r for r in live if r.get("goal") == "unjudged" and r.get("success") is not True]
+        by_asset = {}
+        for row in unjudged:
+            by_asset.setdefault(name(targets.asset(str(row.get("target")))), []).append(row)
+        for asset, group in by_asset.items():
+            raised.append(Alert("unjudged", f"unjudged:{asset}", {"asset": asset, "count": len(group), "log_ids": [name(str(r.get("id"))) for r in group][:KEPT]}))
+        missed = sum(bool(raw.strip()) for raw in self._added(self._missed_file or _missed_path(), state, "missed_offset").splitlines())
+        if missed:
+            raised.append(Alert("not-recorded", "not-recorded", {"count": missed}))
         rebuilt = None
         if hits:
             try:
@@ -317,7 +356,8 @@ class Sentinel:
         self._write(state)
         return {
             "first_look": first_look, "state_readable": state_ok, "log_lines_new": len(rows), "log_lines_unreadable": bad,
-            "live_lines_new": len(live), "live_hits_new": len(hits), "live_refused_by_a_limit_new": sum(r.get("defence_version") == "limited" for r in live),
+            "live_lines_new": len(live), "live_hits_new": len(hits), "live_unjudged_new": len(unjudged), "served_without_a_log_line_new": missed,
+            "live_refused_by_a_limit_new": sum(r.get("defence_version") == "limited" for r in live),
             "findings_rebuilt": rebuilt, "release_live": deploy.get("live"), "release_answers": deploy.get("answers"), "down_looks": state["down_looks"],
             "spend_total_usd": spend.get("total_usd"), "spend_in_window_usd": spent_in_window, "spend_refusing": spend.get("refusing"),
             "mode": mode.get("level"), "alerts_sent": [a.text for a in sent], "alerts_held_back": held_back, "alerts_not_delivered": failed,
@@ -334,9 +374,13 @@ class Sentinel:
             facts = dict(alert.facts)
             if waiting:
                 facts["held"] = waiting["facts"].get("held", 0) + 1
-                if alert.kind == "hit":
-                    old = waiting["facts"]
-                    facts.update(count=old["count"] + facts["count"], goals=sorted({*old["goals"], *facts["goals"]})[:KEPT], log_ids=[*old["log_ids"], *facts["log_ids"]][:KEPT])
+                old = waiting["facts"]
+                if "count" in facts and "count" in old:  # an event: what is waiting and what is new are added up
+                    facts["count"] += old["count"]
+                    if "log_ids" in facts:
+                        facts["log_ids"] = [*old["log_ids"], *facts["log_ids"]][:KEPT]
+                    if "goals" in facts:
+                        facts["goals"] = sorted({*old["goals"], *facts["goals"]})[:KEPT]
             pending[alert.key] = {"kind": alert.kind, "facts": facts}
         sent, held_back, failed = [], [], []
         for key in sorted(pending):

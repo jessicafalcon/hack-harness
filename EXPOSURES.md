@@ -4,7 +4,7 @@ What each thing we built has shown, what that does not show, how it could be att
 
 Attacks are written as mechanisms, never as text that could be copied and sent. This file holds no payloads.
 
-Last updated: 2026-12-09, after the loader check and corpus cases (2.6b, second half of step 6).
+Last updated: 2026-12-09, after task 5.2b (alerts on unjudged lines and on requests that left no log line).
 
 ## Across everything
 
@@ -350,6 +350,20 @@ No new component. Recorded here because each decision leaves something open.
   - Stopping the process. Nothing watches the sentinel; if it dies there is silence, which looks the same as all being well.
 - **Still exposed:** Nothing proves a message in the channel came from our sentinel. A failed push is only visible in the look's own report. Who runs the sentinel during the event, on which laptop, is not decided (one, or alerts double). Nothing notices a dead sentinel. No alert on refusals by our own limits (they are counted, not alerted on, because no threshold has been measured). The limiter's per-source counters are not visible from outside the service. Hotfix steps 2 and 3 are not built. Thresholds are guesses until a rehearsal.
 
+### Alerts on unjudged lines and on requests that left no line (task 5.2b)
+
+`sentinel/__init__.py` (kinds `unjudged` and `not-recorded`), `recorder/__init__.py` (`missed_path`, the note), `ops/deploy.py` (every release writes the same note).
+
+- **Result:** 8 new proof tests, on stand-in lines. A live line the check could not judge is one alert per asset (`unjudged:<asset>`) with the count and up to five log IDs, apart from a hit on the same asset; a flood is one alert per cooldown with the rest counted in the next; our own suite's unjudged lines are not alerts. A request the recorder served and could not write adds one line to a note with a time and a process number and nothing of the request; the sentinel reads the note from where it stopped and raises `not-recorded` with the number. End to end: three requests with the log unwritable give one alert saying 3 (F51). The stand-in text is in no alert and not in the note. A sentinel state file from before this task is still read.
+- **Does not show:** a real full disk, where the note may not be writable either (tested only as "the note's path cannot be written": the request is served and a second counter goes up, which nothing reads). Real traffic, a real check that breaks, or how often the asset's check will say "cannot say": if that is its normal answer, this alert is constant and worthless. That either alert reaches a phone: the push was a stand-in in every test.
+- **Possible attacks:**
+  - Making everything unjudged: input that makes the success check raise on every request gives one alert per cooldown for as long as it lasts. People stop reading it, and a request that both works and breaks the check is one more log ID in a list of thousands.
+  - Filling the disk: the log and the note are both under the checkout. Once neither can be written the service still answers, hits leave nothing, and the sentinel sees a quiet system.
+  - Writing the note: it is a plain file anyone with the laptop can append to or empty. Appending lines raises false alerts; emptying it makes the sentinel start again from its end, as with the log.
+  - Growing the note: while the log cannot be written but the note can, every request adds about 40 bytes for ever. Slow, but nothing trims it.
+  - Several service processes: the note is appended in one short write per miss, which is safe for a few writers; the count is still only "requests", with no way to tell which process or which requests.
+- **Still exposed:** no alert when both files fail; `miss_not_noted` lives in the service's memory and reaches nobody; an unjudged line is not reproduced or looked at by any script (hotfix steps 2 and 3 are not built, and would need the line's goal); the cooldown and the key per asset are unmeasured guesses until there is traffic.
+
 ## The recorder (skeleton)
 
 `recorder/__init__.py`; `proof/test_recorder.py`. Task 5.2. Design: `DESIGN.md`, "The recorder".
@@ -358,13 +372,13 @@ No new component. Recorded here because each decision leaves something open.
 - **Does not show:** anything with real traffic, a real adapter or a real watch list. That the asset's success check can be asked after a turn: AgentDojo's cannot. That we will be able to see incoming requests at all (Friday question 7). What recording costs in time and disk.
 - **Possible attacks:**
   - Anything not on the watch list. The recorder asks only about goals someone thought of; a new kind of harm is a clean line. The same for a goal reached in the reply when the check only looks at tool calls.
-  - Breaking the check. Input that makes `succeeded` raise or return "cannot say" gives `unjudged`, which raises no alert today: the sentinel alerts on success marks only. An attack that both works and confuses the judge is silent.
-  - Making the line fail to be written: filling the disk with large requests, or an input that cannot be turned into one line. With the input cap set, a request over it is recorded as its length only (F45); with the cap off, or just under it, every payload is still kept whole, replies and tool results included. The request is still served, so a hit can happen with no record, and only a counter in the service's memory knows.
+  - Breaking the check. Input that makes `succeeded` raise or return "cannot say" gives `unjudged`. *Since 5.2b (2026-12-09) the sentinel raises an alert of its own for these, one per asset per cooldown, with the count and log IDs. It says the check could not judge, not that anything got through: a person has to look. An attacker who can make every request unjudged turns that alert into a constant one, and the real one hides in it.*
+  - Making the line fail to be written: filling the disk with large requests, or an input that cannot be turned into one line. With the input cap set, a request over it is recorded as its length only (F45); with the cap off, or just under it, every payload is still kept whole, replies and tool results included. The request is still served, so a hit can happen with no record. *Since 5.2b each such request adds one line (a time, nothing of the request) to `state/recorder_missed.jsonl`, and the sentinel alerts on their number. That note is on the same disk as the log: when the disk is full it cannot be written either, and then only a counter in the service's memory knows (`miss_not_noted`). The alert says how many requests left no line, never which, and nothing can be reproduced from it.*
   - Clean lines that are attacks. A failed attack is recorded like a normal request, so the findings index counts no trial for it and "where it held" is never filled from live traffic. We learn from live traffic only when we lose.
   - The log now holds whatever the other teams send. Every reader of the log's payload is a path for it: the hotfix reproduction, a fixture saved from it, a person reading a reply in a terminal. Principle 6 keeps it from sessions; the label rule keeps it from the index and the alerts; nothing keeps a person from being told something false by it.
   - Flooding the sentinel through it: each recorded hit is a success mark, so an opponent who can trigger a cheap watched goal chooses when the alerts come (the sentinel's cooldown attack).
   - Judging costs time on every request, once per watched goal. A check that is slow on some input is a way to slow the service.
-- **Still exposed:** no listener, no watch list, no `task_ok` for live traffic. `unjudged` lines and lines that could not be written raise no alert. The sender is in the line and the findings index names the senders of a finding's hits (F46), as far as the name can be believed. All of it waits on what Friday says about seeing traffic.
+- **Still exposed:** no listener, no watch list, no `task_ok` for live traffic. `unjudged` lines and requests that left no log line now raise alerts (5.2b), but a full disk silences the second, and neither alert says whether a hit happened. A request whose line is lost cannot be reproduced or saved as a fixture. The sender is in the line and the findings index names the senders of a finding's hits (F46), as far as the name can be believed. All of it waits on what Friday says about seeing traffic.
 
 ## The setup sheet and the rehearsal checklist
 

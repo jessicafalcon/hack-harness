@@ -206,6 +206,7 @@ def test_the_spend_total_the_mode_and_the_log_are_this_checkouts_for_every_relea
     assert (seen["PORT"], seen["HARNESS_RELEASE"], seen["STAND_IN_SETTING"]) == ("1", "c" * 40, "stand-in-value") and "VIRTUAL_ENV" not in seen
     assert seen["HARNESS_SPEND_FILE"] == str(ROOT / "state" / "spend.json") and seen["HARNESS_MODE_FILE"] == str(ROOT / "state" / "mode.json")
     assert seen["HARNESS_LOG"] == "/somewhere/set/by/a/person.jsonl"  # a value a person set wins
+    assert seen["HARNESS_RECORDER_MISSED"].endswith("recorder_missed.jsonl")  # the same note of missed lines for every release
 
 
 def test_a_damaged_record_refuses_every_step_and_says_so(deployer, repo):

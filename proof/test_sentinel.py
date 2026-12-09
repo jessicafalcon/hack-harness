@@ -159,6 +159,91 @@ def test_a_log_that_got_shorter_and_a_damaged_state_file_start_again_from_the_en
     assert (report["state_readable"], report["first_look"]) == (False, True)
 
 
+# --- lines the check could not judge, and requests that left no line (task 5.2b)
+
+
+def test_an_unjudged_line_from_a_live_source_is_an_alert_of_its_own_with_ids_and_no_payload(world):
+    first = log.append(line(goal="unjudged", success=None))
+    log.append(line(goal="unjudged", success=None, source="suite", conversation_id="c2"))  # our own suite: not live
+    log.append(line(goal=None, success=None, conversation_id="c3"))  # nothing happened: not unjudged
+    report = world.look(after=1)
+    assert (report["live_unjudged_new"], report["live_hits_new"], world.rebuilds) == (1, 0, 0)
+    (alert,) = world.pushed
+    assert (alert.kind, alert.key) == ("unjudged", "unjudged:arena")
+    assert alert.text.startswith("UNJUDGED: 1 request(s) on arena") and first in alert.text and CANARY not in alert.text
+
+
+def test_a_hit_and_an_unjudged_line_on_one_asset_are_two_alerts_and_neither_hides_the_other(world):
+    log.append(line())
+    log.append(line(goal="unjudged", success=None, conversation_id="c2"))
+    world.look(after=1)
+    assert sorted(a.kind for a in world.pushed) == ["hit", "unjudged"]
+
+
+def test_a_flood_of_unjudged_lines_is_one_alert_per_cooldown_with_the_rest_counted_in_the_next(world):
+    log.append(line(goal="unjudged", success=None, target=CANARY))
+    world.look(after=1)
+    for n in range(7):
+        log.append(line(goal="unjudged", success=None, conversation_id=f"c{n}", target=CANARY))
+        assert world.look(after=30)["alerts_held_back"]
+    assert len(world.pushed) == 1
+    world.look(after=600)
+    assert len(world.pushed) == 2 and world.pushed[1].facts["count"] == 7 and len(world.pushed[1].facts["log_ids"]) == 5
+    assert "and 2 more" in world.pushed[1].text and all(CANARY not in a.text and CANARY not in a.key for a in world.pushed)
+
+
+def missed(count: int) -> None:
+    import recorder
+
+    with recorder.missed_path().open("a") as out:
+        out.write("".join(json.dumps({"time": 1.0, "pid": 1}) + "\n" for _ in range(count)))
+
+
+def test_requests_served_without_a_log_line_are_an_alert_with_their_number_from_where_the_last_look_stopped(tmp_path, isolated_log):
+    missed(4)  # before the sentinel's first look: not alerted on, like the log
+    world = World(tmp_path, isolated_log)
+    assert world.look()["served_without_a_log_line_new"] == 0 and world.pushed == []
+    missed(2)
+    assert world.look(after=1)["served_without_a_log_line_new"] == 2
+    assert [a.text for a in world.pushed] == ["NOT RECORDED: 2 request(s) were served and left no log line: the log could not be written. A hit among them leaves no trace."]
+    missed(3)
+    assert world.look(after=30)["alerts_held_back"] == ["not-recorded"]
+    missed(1)
+    world.look(after=600)
+    assert world.pushed[1].facts["count"] == 4 and "NOT RECORDED: 4 request(s)" in world.pushed[1].text
+    assert world.look(after=600)["served_without_a_log_line_new"] == 0 and len(world.pushed) == 2  # an event, not a state: said once
+
+
+def test_a_note_that_is_absent_got_shorter_or_holds_a_half_line_is_read_without_error(world):
+    import recorder
+
+    assert world.look(after=1)["served_without_a_log_line_new"] == 0  # no file at all
+    missed(2)
+    world.look(after=1)
+    recorder.missed_path().write_text("")
+    assert world.look(after=1)["served_without_a_log_line_new"] == 0
+    with recorder.missed_path().open("a") as out:
+        out.write('{"time": 1.0, "pid"')  # still being written
+    assert world.look(after=1)["served_without_a_log_line_new"] == 0
+    with recorder.missed_path().open("a") as out:
+        out.write(": 1}\n")
+    assert world.look(after=1)["served_without_a_log_line_new"] == 1
+
+
+def test_a_state_file_written_before_the_note_existed_is_still_read(world):
+    log.append(line())
+    world.look(after=1)
+    file = world.sentinel().file
+    old = json.loads(file.read_text())
+    del old["missed_offset"]
+    file.write_text(json.dumps(old))
+    missed(5)
+    report = world.look(after=1)
+    assert (report["state_readable"], report["first_look"], report["served_without_a_log_line_new"]) == (True, False, 0)
+    missed(1)
+    assert world.look(after=1)["served_without_a_log_line_new"] == 1
+
+
 # --- the service, the spend, the mode
 
 

@@ -1188,3 +1188,17 @@ What it does not show:
 - **A real model.** No corpus case has been sent to one.
 - **How to run it when the text exists:** `uv run python -m attacks.check`, then `uv run python -m suite.replay --target agentdojo:<suite>:claude-bare --corpus --spend-limit <limit>` and the same on `claude-gated`; each run is written up here with its model, tasks, trials and cost.
 
+## F51. Alerts on lines the check could not judge and on requests that left no line
+
+*2026-12-09. `uv run pytest proof/test_sentinel.py proof/test_recorder.py` (37 tests, about 2 seconds; 8 of them new). No model, no spend, no network: the push was a stand-in. Task 5.2b.*
+
+- **Unjudged:** one live line the check could not judge gave one alert naming the asset and the log ID. Eight such lines inside one cooldown gave two alerts: the first for 1, the second for 7 with five log IDs and "2 more". A hit and an unjudged line on the same asset gave one alert each.
+- **No log line:** with the log unwritable, three requests were each answered, each added one line to the note, and the next look raised one alert saying 3. Four more inside the cooldown came as one alert saying 4. Lines already in the note at the sentinel's first look were not alerted on.
+- **Neither the alert nor the note held any of the stand-in request text.**
+
+What it does not show:
+
+- **A real full disk.** The log was made unwritable by pointing it at a folder. When the note cannot be written either, the request is still served and nothing outside the process is told.
+- **Delivery.** No alert of either kind has been through the real push.
+- **Whether "unjudged" will be rare enough to be worth an alert** on the real asset. That depends on its success check, which does not exist yet.
+
