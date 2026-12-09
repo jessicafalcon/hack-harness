@@ -369,7 +369,25 @@
     "suite/replay.py"
    ],
    "status": "released"
+  },
+  {
+   "id": "t49",
+   "owner": "jessica-1",
+   "scope": [
+    "CLAUDE.md",
+    "DESIGN.md",
+    "EXPOSURES.md",
+    "FINDINGS.md",
+    "PLAN.md",
+    "REHEARSAL.md",
+    "proof/test_hotfix.py",
+    "proof/test_sentinel.py",
+    "sentinel/__init__.py",
+    "suite/hotfix.py",
+    "suite/replay.py"
+   ],
+   "status": "open"
   }
  ],
- "version": 48
+ "version": 49
 }
