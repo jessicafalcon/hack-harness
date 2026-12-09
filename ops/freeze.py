@@ -49,6 +49,7 @@ ALLOWED = (
     "EXPOSURES.md",
     "PLAN.md",
     "DESIGN.md",
+    "notes/*",  # a task's own note (ops/notes.py), which is where a hotfix writes its four parts
     FILE,
 )
 

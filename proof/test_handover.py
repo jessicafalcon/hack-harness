@@ -43,6 +43,9 @@ def test_every_defence_module_has_its_section_in_the_exposures_register():
     for part in ("**Result:**", "**Does not show:**", "**Possible attacks:**", "**Still exposed:**"):
         assert text.count(part) >= 10, part
     modules = sorted(p.name for p in (root / "defence").glob("*.py") if p.name != "__init__.py")
+    from ops import notes
+
+    text += "".join((root / n.path).read_text() for n in notes.waiting(root))  # a note not yet gathered counts; a gathered one does not
     missing = [name for name in modules if f"defence/{name}" not in text]
-    assert not missing, f"add these to EXPOSURES.md: {missing}"
+    assert not missing, f"add these to EXPOSURES.md, or to the task's note under notes/: {missing}"
     assert "EXPOSURES.md" in (root / "CLAUDE.md").read_text()

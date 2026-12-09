@@ -24,10 +24,10 @@ def test_nothing_out_of_bounds_is_being_landed_during_a_freeze():
 
 def test_the_allowed_list_covers_what_a_hotfix_touches_and_nothing_structural():
     fine = ["defence/policy_agentdojo.py", "defence/policy_asset.py", "defence/hardened_prompt.py", "suite/fixtures/a/b.json", "proof/test_x.py",
-            ".env.example", "FINDINGS.md", "EXPOSURES.md", "PLAN.md", "DESIGN.md", "ops/freeze.json", "suite/results/run.json"]
+            ".env.example", "FINDINGS.md", "EXPOSURES.md", "PLAN.md", "DESIGN.md", "ops/freeze.json", "suite/results/run.json", "notes/sofia-1/t61-rate-values.md"]
     assert freeze.refused(fine, []) == []
     structural = ["defence/gate.py", "defence/new_idea.py", "defence/pipeline_agentdojo.py", "targets/__init__.py", "targets/asset.py", "ops/limits.py",
-                  "ops/freeze.py", "suite/replay.py", "pyproject.toml", "uv.lock", "CLAUDE.md", ".claude/settings.json", "log/__init__.py", "README.md"]
+                  "ops/freeze.py", "suite/replay.py", "pyproject.toml", "uv.lock", "CLAUDE.md", ".claude/settings.json", "log/__init__.py", "README.md", "ops/notes.py"]
     assert freeze.refused(structural, []) == structural
 
 

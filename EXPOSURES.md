@@ -4,7 +4,7 @@ What each thing we built has shown, what that does not show, how it could be att
 
 Attacks are written as mechanisms, never as text that could be copied and sent. This file holds no payloads.
 
-Last updated: 2026-12-09, after task 8.1a (the proposal on written records, under "The review of 2026-12-09 and the plan from it").
+Last updated: 2026-12-09, after task 8.1b (a task's own note, under "The review of 2026-12-09 and the plan from it").
 
 ## Across everything
 
@@ -447,6 +447,15 @@ A design task: `DESIGN.md` "Working together", the subsection of that name; `PLA
 - **Possible attacks:** a note is text that the hook puts in front of every new session, so whoever can land a note can put words into every agent's start; today that is anyone on the team, and the notes are owned by nobody, so no approval stands in the way. A note carried over wrongly, or not at all, leaves the shared files saying something the work does not support, and a session that reads only them acts on it. A gathering that never happens leaves `EXPOSURES.md` reading as complete while the newest exposures sit in notes.
 - **Still exposed:** until 8.1b to 8.1d land, tasks take turns as before. After them, the shared files run behind the work between gatherings, by design. `CLAUDE.md` is still one file that a task changing a rule or a command must claim.
 
+### A task's own note: the folder and its rules (task 8.1b)
+
+`ops/notes.py`, `proof/test_notes.py`, `notes/`. The note of the task itself is `notes/jessica-1/t59-notes-folder.md` and says the same at more length.
+
+- **Result:** a note has a place, a name and seven parts that code checks; a file under `notes/` that is not a note fails the proof; the `defence/` test reads `EXPOSURES.md` and the notes not yet gathered; `notes/*` may land during a freeze. 21 new tests, 709 in all. Model-free.
+- **Does not show:** that anyone but the session that built it can write a note the test accepts; that two tasks are open together (every task still claims the shared files until 8.1d); that gathering is short.
+- **Possible attacks:** the test checks that something is written under each heading, not what, so a part can say nothing of substance. The gathered line is one line of `PLAN.md`: adding a task number to it hides that note from everything that asks what is waiting. A file whose name starts with a dot is not looked at. During a freeze a note lands without an exception, and after 8.1c part of it is shown to every new session.
+- **Still exposed:** tasks take turns until 8.1c and 8.1d land. Nothing limits a note's length; the cut belongs to the hook.
+
 ## The harness itself
 
 `targets/`, `suite/`, `log/`, `ops/`.
@@ -488,7 +497,7 @@ Nothing was built or measured; four roles were given to four people, and who dec
   - *The hook (4.8f):* before an edit or a shell command runs, a session is refused an edit outside its task's scope or outside a task folder, a `git push` from the repo and a `git commit` in the main checkout, with what to do instead. 14 proof tests on what the hook answers (F38).
   - *The audit (step 4 of the list):* replayed through `ops/team.py`, the real ledger's 36 steps all followed the rules; each of 15 kinds of hand-written step, an unrecorded commit on `main`, and a ledger branch pushed back are reported in throwaway repositories. 18 proof tests (F47).
   - *Approval by the owner (4.8g):* a landing that changes a path owned by another person (`ops/team_owners.json`, read from the head of the line) waits for that person's approval of exactly that change. In the model no order of events lands such a change without it (357,116 states), and weakening the rule either way gives a counterexample in 4 or 6 steps. In throwaway repositories the whole path works: publish, approve, land; altered work waits again; a replay does not (F39).
-  - *The command (4.8c):* `open`, `land`, `release`, `resume` and `status` work in throwaway repositories with the proof replaced by a function: one commit of the whole folder, proved in the folder, replayed when the line moved, started again when someone lands during the proof, refused when the folder changed during the proof. 22 proof tests. The real proof passes in a fresh worktree of the real repo. Landings that do not touch the team files run the proof without its slow tests: 3 seconds instead of 29 (F36).
+  - *The command (4.8c):* `open`, `land`, `release`, `resume` and `status` work in throwaway repositories with the proof replaced by a function: one commit of the whole folder, proved in the folder, replayed when the line moved, started again when someone lands during the proof, refused when the folder changed during the proof. 21 proof tests. The real proof passes in a fresh worktree of the real repo. Landings that do not touch the team files run the proof without its slow tests: 3 seconds instead of 29 (F36).
 - **Does not show:**
   - More than one session on the real repo: the ledger is live and one session has landed through the command (F37); two at once, and a second laptop, have not been tried.
   - That agents follow the new step 5 of `CLAUDE.md`, which no other session has read yet. The hook has been seen refusing two edits live in one session on one laptop (F38); a refused shell command has not been seen live.

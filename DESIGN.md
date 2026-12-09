@@ -360,13 +360,13 @@ No server of ours, nothing listening on a laptop.
 
 **Not decided:** whether `proof/` should be owned after all, at the cost above; whether a session should be started inside its task folder, which lies outside the main checkout.
 
-### Written records that two open tasks do not both need (task 8.1a, a proposal of 2026-12-09, for Jessica to confirm)
+### Written records that two open tasks do not both need (proposed in task 8.1a; confirmed by Jessica 2026-12-09; the folder and its rules built in 8.1b)
 
-**The problem** (`FINDINGS.md` F53). A claim is exclusive, and every task must write in `EXPOSURES.md` and `PLAN.md`, often in `DESIGN.md` and `FINDINGS.md` too. So no two tasks can be open together, whatever code they change. Nothing is moved or built by this proposal; 8.1b to 8.1d do that after her yes.
+**The problem** (`FINDINGS.md` F53). A claim is exclusive, and every task must write in `EXPOSURES.md` and `PLAN.md`, often in `DESIGN.md` and `FINDINGS.md` too. So no two tasks can be open together, whatever code they change. Built in three steps: the folder and the rules a note is held to (8.1b, `ops/notes.py`), the hook at session start (8.1c), and the wording of `CLAUDE.md` and `SETUP.md` (8.1d). Until 8.1d a task still writes in the shared files as before.
 
-**Proposed: a note per task, and a gathering task.** The team rules (`ops/team*`) do not change, so nothing that was proved is touched.
+**A note per task, and a gathering task.** The team rules (`ops/team*`) do not change, so nothing that was proved is touched.
 
-- **Each task writes one new file of its own:** `records/<session>/t<number>-<short-name>.md`, for example `records/sofia-1/t61-rate-values.md`. The scope entry is the folder `records/<session>/`. No two sessions share a name, so these never overlap.
+- **Each task writes one new file of its own:** `notes/<session>/t<number>-<short-name>.md`, for example `notes/sofia-1/t61-rate-values.md`. The scope entry is the folder `notes/<session>/`. No two sessions share a name, so these never overlap.
 - **The note holds everything the task used to spread over four files,** under fixed headings so that the proof can hold it to them:
   1. *Task:* its number in `PLAN.md` and one sentence.
   2. *Built or measured:* what, with the command that reproduces it, and for a real-model run the model, effort, tasks, trials and cost.
@@ -374,10 +374,10 @@ No server of ours, nothing listening on a laptop.
   4. *Decisions:* each marked "confirmed by" with a name and date, or "for Jessica to confirm".
   5. *For the shared files:* which task to tick, what "Where we are" should now say, any line for `CLAUDE.md` "Commands", `SETUP.md` or `REHEARSAL.md` that the task makes untrue.
 - **A new finding is cited by its task:** `t61` (and `t61a`, `t61b` if a task has two). F1 to F53 keep their numbers. Two open tasks can then never choose the same number.
-- **The shared files are changed only by a gathering task:** `PLAN.md`, `DESIGN.md`, `EXPOSURES.md`, `FINDINGS.md`, and the three sheets when a note asks. Its scope is those files and nothing else; it carries each note not yet gathered into them (the tick, "Where we are", the component's section and "Across everything", "Current truths", the decision), and adds the note's task number to a line in `PLAN.md`, "Gathered up to". It is short, and it is the only kind of task that ever waits for another of its kind.
-- **Who gathers, and when:** the Defence lead's session, since `FINDINGS.md` "Current truths" is already hers to curate. At the start of a working day, before a rehearsal, before the freeze, and at once after a note that records a decision others must follow. During the arena a hotfix writes its note and nothing is gathered until afterwards.
-- **A new session still starts from the files alone.** The hook at session start gives "Where we are" as now, and under it the first lines of every note not yet gathered, so what the shared files do not say yet is in front of the session.
-- **The proof.** A test holds every file under `records/` to the headings and to the label rule for its name. The test that every `defence/` module is named in `EXPOSURES.md` accepts a module named in a note not yet gathered. `records/` goes on the freeze's allowed list beside the four records.
+- **The shared files are changed only by a gathering task:** `PLAN.md`, `DESIGN.md`, `EXPOSURES.md`, `FINDINGS.md`, and the three sheets when a note asks. Its scope is those files and nothing else; it carries each note not yet gathered into them (the tick, "Where we are", the component's section and "Across everything", "Current truths", the decision), and adds the note's task number to a line in `PLAN.md`, "Notes gathered" (a list, since tasks do not land in order). It is short, and it is the only kind of task that ever waits for another of its kind.
+- **Who gathers, and when:** any session, one at a time, when Jessica says. A gatherer carries a note's lines over; only Jessica rewords or removes an existing item of `FINDINGS.md` "Current truths" or `EXPOSURES.md` "Across everything". At the start of a working day, before a rehearsal, before the freeze, and at once after a note that records a decision others must follow. During the arena a hotfix writes its note and nothing is gathered until afterwards.
+- **A new session still starts from the files alone.** The hook at session start gives "Where we are" as now, and under it, for every note not yet gathered, only its first line and its "Still exposed" part, cut to length: a note is text that reaches every new session, so the hook does not pass on the whole of it (8.1c).
+- **The proof.** A test holds every file under `notes/` to the headings and to the label rule for its name. The test that every `defence/` module is named in `EXPOSURES.md` accepts a module named in a note not yet gathered. `notes/` goes on the freeze's allowed list beside the four records.
 - **Owned by nobody,** like the four records, so no note waits for an approval.
 
 **What stays as it is.** A task whose whole purpose is the records (a gathering task, or one like the review) claims the shared files directly. `CLAUDE.md` stays owned by Jessica and is changed by a task that claims it.
@@ -392,7 +392,17 @@ No server of ours, nothing listening on a laptop.
 
 **What the proposal costs.** The shared files run behind the work by however long it is since the last gathering, and a session that reads only them is out of date; the hook's list of notes is what covers that. One more step exists that someone must do. A note can say something the gatherer carries over wrongly: the note stays in the repo as what the task itself wrote.
 
-**For Jessica:** yes or no to the shape; the folder name (`records/`); whether the gatherer is her session only or any session; whether findings are cited as `t61` or keep an F number given at gathering.
+**Confirmed by Jessica 2026-12-09** ("yes to all four", and to the hook showing only two parts of a note): the shape; the folder `notes/`, not `records/`, because "the written records" already means the four shared files; any session gathers, as above; a new finding is cited by its task number (`t61`).
+
+**As built in 8.1b (`ops/notes.py`, `proof/test_notes.py`), for Jessica to confirm:**
+
+- **A note is exactly seven `## ` headings in this order:** Built or measured; Result; Does not show; Possible attacks; Still exposed; Decisions; For the shared files. Its first line is `# t<number>: <one sentence>` with the number of its file name. The task's number in `PLAN.md` is said under the first heading, not in a field of its own.
+- **Where and how named:** `notes/<session>/t<number>-<short-name>.md`, one folder deep; the session folder is a lower-case name and a number; the file name is lower case, at most 60 characters.
+- **A file under `notes/` that is not a note fails the proof.** It is not skipped. Nothing that looks like a key or a webhook address may be in one.
+- **The line "Notes gathered" is a list of task numbers** on one line of `PLAN.md`; every task number on that line counts. The proof holds it to tasks that have a note.
+- **The `defence/` test** accepts a module named in `EXPOSURES.md` or in a note not yet gathered; once a note is gathered its module must be in `EXPOSURES.md`.
+- **`notes/*` is on the freeze's allowed list.**
+- **No command.** The rules are functions that the proof and, from 8.1c, the hook call.
 
 ### The ledger audit (step 4 of the list, built 2026-12-07)
 
