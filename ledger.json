@@ -368,8 +368,8 @@
     "suite/hotfix.py",
     "suite/replay.py"
    ],
-   "status": "open"
+   "status": "released"
   }
  ],
- "version": 47
+ "version": 48
 }
