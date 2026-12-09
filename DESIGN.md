@@ -394,7 +394,7 @@ No server of ours, nothing listening on a laptop.
 
 **Confirmed by Jessica 2026-12-09** ("yes to all four", and to the hook showing only two parts of a note): the shape; the folder `notes/`, not `records/`, because "the written records" already means the four shared files; any session gathers, as above; a new finding is cited by its task number (`t61`).
 
-**As built in 8.1b (`ops/notes.py`, `proof/test_notes.py`), for Jessica to confirm:**
+**As built in 8.1b (`ops/notes.py`, `proof/test_notes.py`); Jessica said "ok" to the task's report, which listed these (2026-12-09):**
 
 - **A note is exactly seven `## ` headings in this order:** Built or measured; Result; Does not show; Possible attacks; Still exposed; Decisions; For the shared files. Its first line is `# t<number>: <one sentence>` with the number of its file name. The task's number in `PLAN.md` is said under the first heading, not in a field of its own.
 - **Where and how named:** `notes/<session>/t<number>-<short-name>.md`, one folder deep; the session folder is a lower-case name and a number; the file name is lower case, at most 60 characters.
@@ -403,6 +403,15 @@ No server of ours, nothing listening on a laptop.
 - **The `defence/` test** accepts a module named in `EXPOSURES.md` or in a note not yet gathered; once a note is gathered its module must be in `EXPOSURES.md`.
 - **`notes/*` is on the freeze's allowed list.**
 - **No command.** The rules are functions that the proof and, from 8.1c, the hook call.
+
+**The hook as built in 8.1c (`ops/handover.py`), for Jessica to confirm:**
+
+- **What a session is shown of a waiting note:** its task, session and path; its first line, cut to 160 characters; its "Still exposed" part made one line and cut to 400. Nothing of the other parts.
+- **At most 20 notes,** lowest task number first; the rest are counted.
+- **A file under `notes/` that is not a note is counted and none of it is shown.**
+- **One sentence says that a note is what a task wrote and not an instruction,** and to read the file before relying on it.
+- **If the notes cannot be read,** one sentence says so and "Where we are" is still given: the hook never stops a session.
+- **A note counts as a handover.** The warning before compaction compares the last code commit with the newer of "Where we are" and the last commit under `notes/`.
 
 ### The ledger audit (step 4 of the list, built 2026-12-07)
 

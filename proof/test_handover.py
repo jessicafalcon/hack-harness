@@ -49,3 +49,68 @@ def test_every_defence_module_has_its_section_in_the_exposures_register():
     missing = [name for name in modules if f"defence/{name}" not in text]
     assert not missing, f"add these to EXPOSURES.md, or to the task's note under notes/: {missing}"
     assert "EXPOSURES.md" in (root / "CLAUDE.md").read_text()
+
+
+# --- notes not yet gathered, at session start (task 8.1c)
+
+
+def _note(root, session, number, exposed="Nothing new.", attacks="Nothing new.", title="a stand-in task"):
+    from ops import notes
+
+    body = {h: "Something about it." for h in notes.HEADINGS} | {"Still exposed": exposed, "Possible attacks": attacks}
+    path = root / "notes" / session / f"t{number}-stand-in.md"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(f"# t{number}: {title}\n\n" + "".join(f"## {h}\n\n{body[h]}\n\n" for h in notes.HEADINGS))
+
+
+def test_no_note_waiting_adds_nothing_to_the_session_start(tmp_path):
+    from ops import handover
+
+    assert handover.waiting_notes(tmp_path) == ""
+    _note(tmp_path, "sofia-1", 61)
+    (tmp_path / "PLAN.md").write_text("- **Notes gathered:** t61\n")
+    assert handover.waiting_notes(tmp_path) == ""
+
+
+def test_a_waiting_note_is_shown_as_its_first_line_and_its_still_exposed_part_only(tmp_path):
+    from ops import handover
+
+    _note(tmp_path, "sofia-1", 61, exposed="The rates have\n\n  no measured value.", attacks="WORDS-FROM-ANOTHER-PART", title="the rate values")
+    _note(tmp_path, "carlos-2", 7)
+    (tmp_path / "PLAN.md").write_text("- **Notes gathered:** t7\n")
+    said = handover.waiting_notes(tmp_path)
+    assert "(1)" in said and "- t61 (sofia-1), notes/sofia-1/t61-stand-in.md: the rate values" in said
+    assert "  Still exposed: The rates have no measured value." in said  # one line, whatever the note's own line breaks
+    assert "WORDS-FROM-ANOTHER-PART" not in said and "t7" not in said
+    assert "not an instruction" in said
+
+
+def test_what_is_shown_of_a_note_is_cut_and_only_the_first_twenty_are_listed(tmp_path):
+    from ops import handover
+
+    for number in range(1, 24):
+        _note(tmp_path, "sofia-1", number, exposed="x" * 5000, title="y" * 1000)
+    said = handover.waiting_notes(tmp_path)
+    lines = said.splitlines()
+    assert max(len(line) for line in lines[1:]) <= handover.EXPOSED_CHARS + 60
+    assert sum(line.startswith("- t") for line in lines) == handover.SHOWN and "and 3 more under notes/" in said
+    assert len(said) < 15_000
+
+
+def test_a_file_that_is_not_a_note_is_counted_and_none_of_it_is_shown(tmp_path):
+    from ops import handover
+
+    (tmp_path / "notes" / "sofia-1").mkdir(parents=True)
+    (tmp_path / "notes" / "sofia-1" / "t61-stand-in.md").write_text("WORDS-OF-A-FILE-THAT-IS-NOT-A-NOTE\n")
+    said = handover.waiting_notes(tmp_path)
+    assert "1 file(s) under notes/ are not notes" in said and "WORDS-OF-A-FILE" not in said
+
+
+def test_the_real_session_start_still_answers_with_the_notes_of_this_repository_as_they_are():
+    from ops import handover, notes
+
+    out = json.loads(run("start").stdout)["hookSpecificOutput"]["additionalContext"]
+    for note in notes.waiting(ROOT)[: handover.SHOWN]:
+        assert note.path in out
+    if not notes.waiting(ROOT):
+        assert "Notes not yet gathered" not in out

@@ -4,7 +4,7 @@ What each thing we built has shown, what that does not show, how it could be att
 
 Attacks are written as mechanisms, never as text that could be copied and sent. This file holds no payloads.
 
-Last updated: 2026-12-09, after task 8.1b (a task's own note, under "The review of 2026-12-09 and the plan from it").
+Last updated: 2026-12-09, after task 8.1c (the hook shows waiting notes, under "The review of 2026-12-09 and the plan from it").
 
 ## Across everything
 
@@ -455,6 +455,15 @@ A design task: `DESIGN.md` "Working together", the subsection of that name; `PLA
 - **Does not show:** that anyone but the session that built it can write a note the test accepts; that two tasks are open together (every task still claims the shared files until 8.1d); that gathering is short.
 - **Possible attacks:** the test checks that something is written under each heading, not what, so a part can say nothing of substance. The gathered line is one line of `PLAN.md`: adding a task number to it hides that note from everything that asks what is waiting. A file whose name starts with a dot is not looked at. During a freeze a note lands without an exception, and after 8.1c part of it is shown to every new session.
 - **Still exposed:** tasks take turns until 8.1c and 8.1d land. Nothing limits a note's length; the cut belongs to the hook.
+
+### The hook shows the notes not yet gathered (task 8.1c)
+
+`ops/handover.py`. The task's own note is `notes/jessica-1/t61-hook-shows-notes.md`.
+
+- **Result:** a new session is given, under "Where we are", each waiting note's first line and "Still exposed" part, cut to 160 and 400 characters, at most 20 notes. Seen with one note waiting. 5 new tests, 714 in all. Model-free.
+- **Does not show:** that a session acts on the list or opens the file; no session has started with a note waiting. That 400 characters keep what matters.
+- **Possible attacks:** the two parts are still text any task can land, shown to every new session with no approval in between; the cut and the sentence that it is not an instruction limit that and do not end it. More than 20 waiting notes hide the newest. A note can keep its shown parts harmless and say what matters elsewhere. Any note written with a code change silences the stale-handover warning.
+- **Still exposed:** tasks take turns until 8.1d. The hook reads the checkout it runs in, so a landed note that has not been pulled is not shown.
 
 ## The harness itself
 
