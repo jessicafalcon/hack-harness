@@ -1,8 +1,8 @@
 {
  "approvals": [],
- "head": "ae57678ecbb8082ea7b83b30e841b6d9bcd2777e",
+ "head": "cc17d45c93e77747aac89afb58ded0fec33bdb69",
  "outside": [],
- "positions": 17,
+ "positions": 18,
  "tasks": [
   {
    "id": "t1",
@@ -300,8 +300,8 @@
     "SETUP.md",
     "proof/test_sheets.py"
    ],
-   "status": "open"
+   "status": "landed"
   }
  ],
- "version": 39
+ "version": 40
 }
