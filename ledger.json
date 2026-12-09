@@ -1,8 +1,8 @@
 {
  "approvals": [],
- "head": "321468cfc5bccaece7e74fef78d2b0c6db3221e8",
+ "head": "6f1b54483c360fc429839557c5ef5ef7dfd50c20",
  "outside": [],
- "positions": 22,
+ "positions": 23,
  "tasks": [
   {
    "id": "t1",
@@ -398,8 +398,8 @@
     "FINDINGS.md",
     "PLAN.md"
    ],
-   "status": "open"
+   "status": "landed"
   }
  ],
- "version": 51
+ "version": 52
 }
