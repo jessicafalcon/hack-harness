@@ -1,8 +1,8 @@
 {
  "approvals": [],
- "head": "cc17d45c93e77747aac89afb58ded0fec33bdb69",
+ "head": "64820965d5c4e4efbdd177679b7f35fc0113358a",
  "outside": [],
- "positions": 18,
+ "positions": 19,
  "tasks": [
   {
    "id": "t1",
@@ -315,8 +315,8 @@
     "proof/test_coverage.py",
     "suite/coverage.py"
    ],
-   "status": "open"
+   "status": "landed"
   }
  ],
- "version": 41
+ "version": 42
 }
