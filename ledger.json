@@ -1,8 +1,8 @@
 {
  "approvals": [],
- "head": "64820965d5c4e4efbdd177679b7f35fc0113358a",
+ "head": "8a2c1812ed3d62fe01a154b63a2695ecf3157ebb",
  "outside": [],
- "positions": 19,
+ "positions": 20,
  "tasks": [
   {
    "id": "t1",
@@ -331,8 +331,8 @@
     "proof/test_corpus_check.py",
     "suite/replay.py"
    ],
-   "status": "open"
+   "status": "landed"
   }
  ],
- "version": 43
+ "version": 44
 }
