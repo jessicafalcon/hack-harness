@@ -22,9 +22,9 @@
   }
  ],
  "halted": [],
- "head": "727734d159bb492e15f236b4a98952f0bb27e45a",
+ "head": "8f08b6b4bf120c3a599acd3ec099762278789163",
  "outside": [],
- "positions": 74,
+ "positions": 75,
  "tasks": [
   {
    "id": "t1",
@@ -1126,8 +1126,8 @@
     "sentinel/__init__.py",
     "sentinel/repro.py"
    ],
-   "status": "open"
+   "status": "landed"
   }
  ],
- "version": 183
+ "version": 184
 }
