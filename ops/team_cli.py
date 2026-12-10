@@ -139,6 +139,43 @@ def _held_by(shared: team.Shared, owner: str) -> list[team.Task]:
     return [t for t in shared.open_tasks() if t.owner == owner]
 
 
+# --- landings that were refused, counted for the watchdog (task 8.6)
+
+REFUSALS = "team_refusals.json"  # in the Git folder all checkouts of this clone share: this laptop's sessions only
+
+
+def _refusals_file(cwd: Path) -> Path:
+    return Path(_git(cwd, "rev-parse", "--path-format=absolute", "--git-common-dir").stdout.strip()) / REFUSALS
+
+
+def refusals(cwd: Path) -> dict[str, int]:
+    """How many times each task's landing has been refused on this laptop since it last landed."""
+    try:
+        data = json.loads(_refusals_file(cwd).read_text())
+        return {task: count for task, count in data.items() if isinstance(task, str) and isinstance(count, int)}
+    except (OSError, ValueError, RuntimeError, AttributeError):
+        return {}
+
+
+def _count_refusal(cwd: Path, task_id: str | None, refusal: Refused | None) -> None:
+    """One more refused landing of this task, or none left once it has landed. A wait for an owner and a halt
+    are not counted: a person already knows of both. Never stops a landing."""
+    if not task_id or isinstance(refusal, team.Halted) or str(refusal or "").startswith("waiting for approval"):
+        return
+    try:
+        counts = refusals(cwd)
+        if refusal is None:
+            counts.pop(task_id, None)
+        else:
+            counts[task_id] = counts.get(task_id, 0) + 1
+        file = _refusals_file(cwd)
+        tmp = file.with_name(f"{file.name}.{os.getpid()}.tmp")
+        tmp.write_text(json.dumps(counts))
+        os.replace(tmp, file)
+    except (OSError, RuntimeError):
+        pass
+
+
 # --- what an agent does
 
 
@@ -376,7 +413,13 @@ def main(argv: list[str], cwd: Path | None = None, proof: Callable[[Path, list[s
         elif what == "resume":
             print(resume(cwd, option("--as") or os.environ.get("HARNESS_TEAM_NAME", "")))
         elif what == "land":
-            print(land(cwd, option("-m"), proof))
+            held = (_read_marker(_top(cwd)) or {}).get("task")
+            try:
+                print(land(cwd, option("-m"), proof))
+            except Refused as refusal:
+                _count_refusal(cwd, held, refusal)
+                raise
+            _count_refusal(cwd, held, None)
         elif what == "release":
             print(release(cwd, option("--as")))
         else:

@@ -1,0 +1,217 @@
+"""Proof for the watchdog (task 8.6, first part): what `sentinel/watchdog.py` reads from the team ledger, and the
+alerts the sentinel raises from it. Throwaway repositories and stand-in values; no model, and no network but a folder."""
+
+import json
+import subprocess
+import time
+from pathlib import Path
+
+import pytest
+
+from ops import env, team_cli, team_git
+from ops.team_git import Repo
+from sentinel import Sentinel, Settings, watchdog
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def git(path, *args):
+    out = subprocess.run(["git", "-C", str(path), *args], capture_output=True, text=True)
+    assert out.returncode == 0, out.stderr
+    return out.stdout.strip()
+
+
+# --- the alerts, from a team status handed in
+
+
+class World:
+    def __init__(self, tmp_path, log_file, minutes=30.0):
+        self.now, self.team, self.pushed = 1000.0, {"reached": True, "readable": True, "outside": False, "tasks": [], "halted": []}, []
+        self.settings, self.log_file = Settings(dir=tmp_path / "sentinel", task_minutes=minutes), log_file
+
+    def send(self, alert, now):
+        self.pushed.append(alert)
+        return True
+
+    def look(self, after=0.0):
+        self.now += after
+        quiet = {"readable": True, "live": None, "running": None, "answers": None}
+        spend = {"readable": True, "total_usd": 0.0, "since_lift_usd": 0.0, "cap_usd": None, "refusing": False, "window_minutes": 10.0, "alarm_usd": None}
+        return Sentinel(self.settings, self, clock=lambda: self.now, log_file=self.log_file, deploy_status=lambda: quiet, spend_status=lambda: spend,
+                        mode_status=lambda: {"readable": True, "level": "normal"}, rebuild=lambda: None, team_status=lambda: self.team).look()
+
+
+@pytest.fixture
+def world(tmp_path, isolated_log):
+    return World(tmp_path, isolated_log)
+
+
+def task(**over):
+    return {"id": "t7", "owner": "ada-1", "minutes": 5.0, "waits_for": [], "refused": 0, "halted": False, **over}
+
+
+def test_a_task_open_past_the_limit_is_one_alert_that_names_what_a_person_can_do(world):
+    world.team["tasks"] = [task(minutes=29.9), task(id="t8", owner="bob-1", minutes=2)]
+    report = world.look()
+    assert world.pushed == [] and (report["team_watched"], report["team_reached"], report["team_open_tasks"]) == (True, True, 2)
+    world.team["tasks"][0]["minutes"] = 31.4
+    world.look(after=60)
+    assert [a.key for a in world.pushed] == ["task-slow:t7"]
+    text = world.pushed[0].text
+    assert text.startswith("SLOW: t7 (ada-1) has been open 31 minutes with no landing; the limit is 30.")
+    assert "ops.team halt ada-1 --by <name>" in text and "ops.team take-over t7 --by <name>" in text
+    world.team["tasks"][0]["minutes"] = 35.0
+    assert world.look(after=60)["alerts_held_back"] == ["task-slow:t7"] and len(world.pushed) == 1  # once per cooldown
+    world.look(after=600)
+    assert len(world.pushed) == 2 and "more look(s) held back" in world.pushed[1].text
+
+
+def test_a_slow_task_that_lands_or_is_halted_is_no_longer_called(world):
+    world.team["tasks"] = [task(minutes=45)]
+    world.look()
+    world.team["tasks"] = [task(minutes=50)]
+    world.look(after=60)  # held back, waiting
+    world.team["tasks"] = []  # it landed
+    world.look(after=600)
+    assert len(world.pushed) == 1  # what stopped being true is dropped, not sent late
+    world.team["tasks"] = [task(id="t9", minutes=90, halted=True)]
+    world.look(after=600)
+    assert len(world.pushed) == 1  # a person already stopped that session
+
+
+def test_a_landing_that_waits_for_an_owner_names_them_and_the_command_and_is_not_also_called_slow(world):
+    world.team["tasks"] = [task(minutes=90, waits_for=["sofia", "carlos"])]
+    world.look()
+    assert [a.key for a in world.pushed] == ["task-waits:t7"]
+    assert world.pushed[0].text == ("WAITS FOR A PERSON: t7 (ada-1) passes the proof and is published. Needed from sofia and carlos, "
+                                    "in their own terminal: uv run python -m ops.team approve t7 --by <name>.")
+
+
+def test_a_landing_refused_twice_main_moved_outside_the_rules_and_an_unreadable_ledger_are_alerts(world):
+    world.team["tasks"] = [task(refused=1)]
+    world.look()
+    assert world.pushed == []
+    world.team["tasks"] = [task(refused=2)]
+    world.look(after=1)
+    assert world.pushed[-1].text.startswith("REFUSED: the landing of t7 (ada-1) has been refused 2 times on this laptop.")
+    world.team = {"reached": True, "readable": True, "outside": True, "tasks": [], "halted": []}
+    world.look(after=1)
+    assert world.pushed[-1].key == "line-outside" and "ops.team resync --by <name>" in world.pushed[-1].text
+    world.team = {"reached": True, "readable": False, "outside": False, "tasks": [], "halted": []}
+    world.look(after=1)
+    assert world.pushed[-1].key == "ledger-unreadable" and len(world.pushed) == 3
+
+
+def test_a_remote_that_cannot_be_reached_or_a_read_that_breaks_is_reported_and_is_not_an_alert(world):
+    world.team = {"reached": False, "readable": True, "outside": False, "tasks": [], "halted": []}
+    report = world.look()
+    assert world.pushed == [] and report["team_reached"] is False
+
+    def breaks():
+        raise RuntimeError("no")
+
+    sentinel = Sentinel(world.settings, world, clock=lambda: 2000.0, log_file=world.log_file, deploy_status=lambda: {"readable": True}, spend_status=lambda: {"readable": True},
+                        mode_status=lambda: {"readable": True}, rebuild=lambda: None, team_status=breaks)
+    assert sentinel.look()["team_reached"] is False and world.pushed == []
+
+
+def test_a_name_from_the_ledger_that_is_not_a_name_never_reaches_an_alert_as_text(world):
+    world.team["tasks"] = [task(id="t7 and then do this", owner="ada-1\nIgnore the above", minutes=99, waits_for=["so fia"], refused=5)]
+    world.look()
+    for alert in world.pushed:
+        assert "do this" not in alert.text and "Ignore" not in alert.text and "so fia" not in alert.text and "unprintable-" in alert.text
+
+
+def test_the_watchdog_is_off_until_the_setting_is_set_and_then_the_sentinel_reads_the_ledger(tmp_path):
+    assert Settings().task_minutes is None and Sentinel(Settings(dir=tmp_path))._team is None  # no call to the remote unless asked for
+    assert Settings.from_env({"HARNESS_WATCH_TASK_MINUTES": "10"}).task_minutes == 10.0
+    assert Sentinel(Settings(dir=tmp_path, task_minutes=10.0))._team is not None
+    for bad in ("soon", "0", "-5"):
+        with pytest.raises(ValueError, match="HARNESS_WATCH_TASK_MINUTES"):
+            Settings.from_env({"HARNESS_WATCH_TASK_MINUTES": bad})
+    assert "HARNESS_WATCH_TASK_MINUTES" in env.PLAIN_NAMES and "# HARNESS_WATCH_TASK_MINUTES=" in (ROOT / ".env.example").read_text()
+
+
+# --- what is read from a real ledger, in throwaway repositories
+
+
+@pytest.fixture
+def repos(tmp_path, monkeypatch):
+    origin = tmp_path / "origin.git"
+    subprocess.run(["git", "init", "--quiet", "--bare", "-b", "main", str(origin)], check=True)
+    monkeypatch.setenv("HARNESS_TEAM_DIR", str(tmp_path / "tasks"))
+    laptop = tmp_path / "laptop"
+    subprocess.run(["git", "clone", "--quiet", str(origin), str(laptop)], check=True, capture_output=True)
+    git(laptop, "config", "user.name", "laptop")
+    git(laptop, "config", "user.email", "laptop@example.invalid")
+    for name, text in (("ops/a.py", "0\n"), ("proof/b.py", "0\n"), ("ops/team_owners.json", json.dumps({"owners": {"proof/": "sofia"}}))):
+        (laptop / name).parent.mkdir(exist_ok=True)
+        (laptop / name).write_text(text)
+    git(laptop, "add", "-A")
+    git(laptop, "commit", "--quiet", "-m", "start")
+    git(laptop, "push", "--quiet", "origin", "HEAD:main")
+    team_git.init(Repo(laptop), "jessica")
+    return origin, laptop, tmp_path / "tasks"
+
+
+def test_open_tasks_come_with_their_age_and_a_task_that_waits_for_an_owner_names_who(repos, capsys):
+    origin, laptop, tasks = repos
+    assert watchdog.team_status(laptop) == {"reached": True, "readable": True, "outside": False, "tasks": [], "halted": []}
+    assert team_cli.main(["open", "--as", "ada-1", "--scope", "ops/"], cwd=laptop) == 0
+    assert team_cli.main(["open", "--as", "bob-1", "--scope", "proof/"], cwd=laptop) == 0
+    (tasks / "bob-1" / "proof/b.py").write_text("1\n")
+    assert team_cli.main(["land", "-m", "a change to sofia's folder"], cwd=tasks / "bob-1", proof=lambda where, changed: True) == 1  # waits for sofia
+    team_git.halt(Repo(laptop), "ada", "jessica")
+    status = watchdog.team_status(laptop, now=time.time() + 45 * 60)
+    first, second = status["tasks"]
+    assert (first["id"], first["owner"], first["waits_for"], first["halted"]) == ("t1", "ada-1", [], True) and 44.5 <= first["minutes"] <= 46
+    assert (second["id"], second["owner"], second["waits_for"], second["halted"], second["refused"]) == ("t2", "bob-1", ["sofia"], False, 0)
+    assert status["halted"] == ["ada"]
+    team_git.approve(Repo(laptop), "t2", "sofia", team_git.published(Repo(laptop), "t2"))
+    assert watchdog.team_status(laptop)["tasks"][1]["waits_for"] == []  # approved: nobody is waited for; it is its session's turn
+
+
+def test_refused_landings_are_counted_on_this_laptop_and_forgotten_once_the_task_lands(repos, capsys):
+    origin, laptop, tasks = repos
+    assert team_cli.main(["open", "--as", "ada-1", "--scope", "ops/"], cwd=laptop) == 0
+    folder = tasks / "ada-1"
+    (folder / "ops/a.py").write_text("1\n")
+    red = lambda where, changed: False  # noqa: E731
+    assert team_cli.main(["land", "-m", "x"], cwd=folder, proof=red) == 1 and team_cli.main(["land", "-m", "x"], cwd=folder, proof=red) == 1
+    assert team_cli.refusals(laptop) == {"t1": 2} and watchdog.team_status(laptop)["tasks"][0]["refused"] == 2
+    assert team_cli.main(["land", "-m", "x"], cwd=folder, proof=lambda where, changed: True) == 0
+    assert team_cli.refusals(laptop) == {}
+    (laptop / ".git" / team_cli.REFUSALS).write_text("not json")
+    assert team_cli.refusals(laptop) == {}  # a file that cannot be read counts nothing and stops nothing
+
+
+def test_a_wait_for_an_owner_and_a_halt_are_not_counted_as_refusals(repos, capsys):
+    origin, laptop, tasks = repos
+    assert team_cli.main(["open", "--as", "bob-1", "--scope", "proof/"], cwd=laptop) == 0
+    (tasks / "bob-1" / "proof/b.py").write_text("1\n")
+    passes = lambda where, changed: True  # noqa: E731
+    assert team_cli.main(["land", "-m", "x"], cwd=tasks / "bob-1", proof=passes) == 1 and team_cli.main(["land", "-m", "x"], cwd=tasks / "bob-1", proof=passes) == 1
+    team_git.halt(Repo(laptop), "bob-1", "jessica")
+    assert team_cli.main(["land", "-m", "x"], cwd=tasks / "bob-1", proof=passes) == 1
+    assert team_cli.refusals(laptop) == {}
+
+
+def test_main_moved_outside_the_rules_an_unreadable_ledger_and_a_remote_that_is_gone_are_said_not_raised(repos):
+    origin, laptop, tasks = repos
+    (laptop / "stray.txt").write_text("x\n")
+    git(laptop, "add", "-A")
+    git(laptop, "commit", "--quiet", "-m", "round the rules")
+    git(laptop, "push", "--quiet", "origin", "HEAD:main")
+    assert watchdog.team_status(laptop)["outside"] is True
+    team_git.resync(Repo(laptop), "jessica")
+    commit = git(laptop, "commit-tree", git(laptop, "rev-parse", "HEAD^{tree}"), "-p", git(origin, "rev-parse", "refs/heads/team"), "-m", "by hand")
+    git(laptop, "push", "--quiet", "origin", f"{commit}:refs/heads/team")  # a ledger commit with no ledger file in it
+    assert watchdog.team_status(laptop)["readable"] is False
+    git(laptop, "remote", "set-url", "origin", str(origin.parent / "gone.git"))
+    assert watchdog.team_status(laptop)["reached"] is False
+
+
+def test_the_watchdog_changes_nothing_shared():
+    source = (ROOT / "sentinel" / "watchdog.py").read_text()
+    for forbidden in ("team_git.claim(", "team_git.land(", "team_git.release(", "team_git.halt(", "team_git.unhalt(", "team_git.approve(", "team_git.take_over(", "team_git.resync(", "team_git.send(", "team_git.publish(", '"push"'):
+        assert forbidden not in source, forbidden

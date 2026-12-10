@@ -22,6 +22,13 @@ One look reads:
   `HARNESS_SPEND_ALARM_WINDOW_MINUTES`, measured from the sentinel's own samples
   of the total (the service's alarm window lives in the service's memory).
 - **the mode file** (ops/mode.py): unreadable, which the service treats as off.
+- **the team ledger** (task 8.6; only when `HARNESS_WATCH_TASK_MINUTES` is set, and
+  then over the network, as `python -m ops.team status` reads it): an open task
+  with no landing for longer than that many minutes; a task whose published work
+  waits for an owner's `approve`; a landing refused twice on this laptop; `main`
+  moved outside the rules; a ledger that cannot be read. What is read is in
+  sentinel/watchdog.py. A remote that cannot be reached is in the report and is
+  not an alert.
 
 Alerts are deduplicated by key (`hit:<asset>`, `down`, `spend-cap`, ...) and each
 key is sent at most once per cooldown (`HARNESS_SENTINEL_COOLDOWN_MINUTES`,
@@ -62,10 +69,11 @@ from log import findings
 from log.findings import name
 
 ROOT = Path(__file__).resolve().parent.parent
-NAMES = ("HARNESS_SENTINEL_SOURCES", "HARNESS_SENTINEL_COOLDOWN_MINUTES", "HARNESS_SENTINEL_DIR")
+NAMES = ("HARNESS_SENTINEL_SOURCES", "HARNESS_SENTINEL_COOLDOWN_MINUTES", "HARNESS_SENTINEL_DIR", "HARNESS_WATCH_TASK_MINUTES")
 DOWN_LOOKS = 2  # looks in a row without an answer before "down" is an alert
 KEPT = 5  # log IDs and goal names carried by one alert
-STATE_KINDS = ("down", "deploy-record", "spend-cap", "spend-rate", "spend-unreadable", "mode-unreadable")  # true now or not
+STATE_KINDS = ("down", "deploy-record", "spend-cap", "spend-rate", "spend-unreadable", "mode-unreadable",
+               "task-slow", "task-waits", "task-refused", "line-outside", "ledger-unreadable")  # true now or not
 # The rest are events and are never dropped: "hit", "unjudged", "not-recorded".
 
 
@@ -74,6 +82,7 @@ class Settings:
     sources: tuple[str, ...] = ("recorder",)
     cooldown_minutes: float = 10.0
     dir: Path = ROOT / "state" / "sentinel"
+    task_minutes: float | None = None  # the watchdog: off until set; then also how long a task may be open with no landing
 
     @classmethod
     def from_env(cls, environ=None) -> Settings:
@@ -86,6 +95,12 @@ class Settings:
                 made["cooldown_minutes"] = float(environ["HARNESS_SENTINEL_COOLDOWN_MINUTES"])
             except ValueError:
                 raise ValueError("HARNESS_SENTINEL_COOLDOWN_MINUTES must be a number") from None
+        if (environ.get("HARNESS_WATCH_TASK_MINUTES") or "").strip():
+            try:
+                made["task_minutes"] = float(environ["HARNESS_WATCH_TASK_MINUTES"])
+                assert made["task_minutes"] > 0
+            except (ValueError, AssertionError):
+                raise ValueError("HARNESS_WATCH_TASK_MINUTES must be a number of minutes above 0") from None
         if (environ.get("HARNESS_SENTINEL_DIR") or "").strip():
             made["dir"] = Path(environ["HARNESS_SENTINEL_DIR"])
         return cls(**made)
@@ -122,6 +137,12 @@ def words(kind: str, facts: dict) -> str:
         "spend-rate": "SPEND RATE: ${spent} in the last {minutes:g} minutes; the alarm is ${alarm}.",
         "spend-unreadable": "The spend file cannot be read: with a cap set, the service refuses every request.",
         "mode-unreadable": "The safe-mode file cannot be read: the service treats that as off and refuses every request.",
+        "task-slow": "SLOW: {task} ({owner}) has been open {minutes} minutes with no landing; the limit is {limit:g}. Its session may be stuck. "
+                     "To stop the session (a person): uv run python -m ops.team halt {owner} --by <name>. To free its paths: uv run python -m ops.team take-over {task} --by <name>.",
+        "task-waits": "WAITS FOR A PERSON: {task} ({owner}) passes the proof and is published. Needed from {people}, in their own terminal: uv run python -m ops.team approve {task} --by <name>.",
+        "task-refused": "REFUSED: the landing of {task} ({owner}) has been refused {times} times on this laptop. Its session may be going round in circles.",
+        "line-outside": "MAIN MOVED OUTSIDE THE RULES: a commit reached main without a landing. Every claim and landing is stopped until a person has looked at it and run: uv run python -m ops.team resync --by <name>.",
+        "ledger-unreadable": "The team ledger cannot be read: nothing can be claimed or landed until a person has looked.",
         "test": "Test alert from the sentinel. Nothing is wrong.",
     }[kind].format(**facts) + held
 
@@ -217,14 +238,26 @@ def _mode_status() -> dict:
     return Mode().status()
 
 
+def _team_status() -> dict:
+    from sentinel import watchdog
+
+    return watchdog.team_status()
+
+
+REFUSED_TIMES = 2  # refused landings of one task before a person is called
+
+
 class Sentinel:
     def __init__(self, settings: Settings | None = None, push=None, *, clock: Callable[[], float] = time.time, log_file: Path | None = None,
                  deploy_status: Callable[[], dict] = _deploy_status, spend_status: Callable[[], dict] = _spend_status,
-                 mode_status: Callable[[], dict] = _mode_status, rebuild: Callable[[], object] | None = None, missed_file: Path | None = None) -> None:
+                 mode_status: Callable[[], dict] = _mode_status, rebuild: Callable[[], object] | None = None, missed_file: Path | None = None,
+                 team_status: Callable[[], dict] | None = None) -> None:
         self.s = settings or Settings.from_env()
         self.push = push or FilePush(self.s.dir / "alerts.jsonl")
         self._clock, self._log_file, self._missed_file = clock, log_file, missed_file
         self._deploy, self._spend, self._mode = deploy_status, spend_status, mode_status
+        # The ledger is only read when the watchdog is switched on: a sentinel made without the setting never calls the remote.
+        self._team = team_status or (_team_status if self.s.task_minutes is not None else None)
         self._rebuild = rebuild or (lambda: findings.write(findings.build(self._log_file)[0]))
         self.file = self.s.dir / "state.json"
 
@@ -354,6 +387,26 @@ class Sentinel:
         if mode.get("readable") is False:
             raised.append(Alert("mode-unreadable", "mode-unreadable"))
 
+        team = None
+        if self._team is not None:
+            try:
+                team = self._team()
+            except Exception:  # noqa: BLE001 - a ledger that cannot be asked must not stop the look
+                team = {"reached": False}
+            if team.get("outside"):
+                raised.append(Alert("line-outside", "line-outside"))
+            elif team.get("readable") is False:
+                raised.append(Alert("ledger-unreadable", "ledger-unreadable"))
+            for task in team.get("tasks") or []:
+                who = {"task": name(str(task.get("id"))), "owner": name(str(task.get("owner")))}
+                minutes, limit = task.get("minutes"), self.s.task_minutes
+                if task.get("waits_for"):
+                    raised.append(Alert("task-waits", f"task-waits:{who['task']}", {**who, "people": " and ".join(name(str(p)) for p in task["waits_for"][:KEPT])}))
+                elif not task.get("halted") and limit is not None and isinstance(minutes, (int, float)) and minutes >= limit:
+                    raised.append(Alert("task-slow", f"task-slow:{who['task']}", {**who, "minutes": int(minutes), "limit": limit}))
+                if isinstance(task.get("refused"), int) and task["refused"] >= REFUSED_TIMES:
+                    raised.append(Alert("task-refused", f"task-refused:{who['task']}", {**who, "times": task["refused"]}))
+
         sent, held_back, failed = self._deliver(state, raised, now)
         self._write(state)
         return {
@@ -362,7 +415,8 @@ class Sentinel:
             "live_refused_by_a_limit_new": sum(r.get("defence_version") == "limited" for r in live),
             "findings_rebuilt": rebuilt, "release_live": deploy.get("live"), "release_answers": deploy.get("answers"), "down_looks": state["down_looks"],
             "spend_total_usd": spend.get("total_usd"), "spend_in_window_usd": spent_in_window, "spend_refusing": spend.get("refusing"),
-            "mode": mode.get("level"), "alerts_sent": [a.text for a in sent], "alerts_held_back": held_back, "alerts_not_delivered": failed,
+            "mode": mode.get("level"), "team_watched": team is not None, "team_reached": None if team is None else team.get("reached", True),
+            "team_open_tasks": None if team is None else len(team.get("tasks") or []), "alerts_sent": [a.text for a in sent], "alerts_held_back": held_back, "alerts_not_delivered": failed,
         }
 
     def _deliver(self, state: dict, raised: list[Alert], now: float) -> tuple[list[Alert], list[str], list[str]]:

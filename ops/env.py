@@ -47,6 +47,8 @@ PLAIN_NAMES = (
     "HARNESS_SENTINEL_SOURCES",
     "HARNESS_SENTINEL_COOLDOWN_MINUTES",
     "HARNESS_SENTINEL_DIR",
+    # sentinel/watchdog.py: switches the watchdog on, and is how many minutes a task may be open with no landing
+    "HARNESS_WATCH_TASK_MINUTES",
     # recorder/: where a request that left no log line is noted
     "HARNESS_RECORDER_MISSED",
 )
