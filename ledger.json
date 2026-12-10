@@ -830,7 +830,7 @@
     "notes/jessica-11/",
     "proof/test_fanout_allow.py"
    ],
-   "status": "open"
+   "status": "released"
   },
   {
    "id": "t131",
@@ -847,5 +847,5 @@
    "status": "landed"
   }
  ],
- "version": 133
+ "version": 134
 }
