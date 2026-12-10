@@ -11,9 +11,9 @@
    "task": "t78"
   }
  ],
- "head": "91a22f609c3dec553db6fa64e147f99ef65051d9",
+ "head": "1873fdab37ef8609ccec1bfaf61811eb30e80a3f",
  "outside": [],
- "positions": 35,
+ "positions": 36,
  "tasks": [
   {
    "id": "t1",
@@ -566,8 +566,8 @@
     "FINDINGS.md",
     "PLAN.md"
    ],
-   "status": "open"
+   "status": "landed"
   }
  ],
- "version": 81
+ "version": 82
 }
