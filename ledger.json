@@ -1265,8 +1265,8 @@
     "ops/team_cli.py",
     "proof/test_team_cli.py"
    ],
-   "status": "open"
+   "status": "released"
   }
  ],
- "version": 207
+ "version": 208
 }
