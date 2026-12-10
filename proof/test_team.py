@@ -233,3 +233,82 @@ def test_with_an_owner_in_the_model_no_order_of_events_lands_an_unapproved_chang
 def test_the_approval_rule_is_needed_leaving_part_of_it_out_has_a_counterexample(left_out):
     found = model.explore(GUARDED, model.VARIANTS[left_out])
     assert found.broken is not None and found.broken.startswith("I10"), found.broken
+
+
+# --- a person's halt (task 8.7)
+
+
+def test_a_halted_session_claims_lands_and_releases_nothing_until_a_person_lifts_it():
+    shared = team.claim(fresh(), 0, "ada-1", frozenset({"ops/"}))
+    task, new = shared.tasks[-1].id, team.tree({"ops/a.py": "1", "proof/b.py": "0"})
+    halted = team.halt(shared, 1, "ada-1", "sofia")
+    assert halted.version == 2 and halted.halted == (team.Halt("ada-1", "sofia"),) and halted.tasks == shared.tasks  # the task stays open and held
+    for attempt in (
+        lambda: team.land(halted, 2, task, "ada-1", new, Proof(new, 0)),
+        lambda: team.release(halted, 2, task, "ada-1"),
+        lambda: team.claim(halted, 2, "ada-1", frozenset({"proof/"})),
+    ):
+        with pytest.raises(team.Halted, match="ada-1 is halted: sofia halted ada-1. Stop"):
+            attempt()
+    assert team.claim(halted, 2, "bob-1", frozenset({"proof/"})).version == 3  # nobody else is stopped
+    assert team.take_over(halted, 2, task, "sofia").tasks[-1].status == team.RELEASED  # a person can still free its paths
+    lifted = team.unhalt(halted, 2, "ada-1", "jessica")  # any person lifts, not only who set it
+    assert lifted.halted == () and team.land(lifted, 3, task, "ada-1", new, Proof(new, 0)).head == 1
+
+
+def test_a_halt_names_a_session_a_person_or_everyone():
+    shared = fresh()
+    person = team.halt(shared, 0, "ada", "sofia")
+    assert team.halted_by(person, "ada-1") and team.halted_by(person, "ada-2") and team.halted_by(person, "ada")
+    assert team.halted_by(person, "adam-1") is None and team.halted_by(person, "bob-1") is None
+    one = team.halt(shared, 0, "ada-2", "sofia")
+    assert team.halted_by(one, "ada-2") and team.halted_by(one, "ada-1") is None
+    everyone = team.halt(shared, 0, team.ALL, "sofia")
+    assert team.halted_by(everyone, "bob-7") and team.halted_by(everyone, "")
+    with pytest.raises(team.Halted, match="sofia halted every session"):
+        team.claim(everyone, 1, "bob-1", frozenset({"ops/"}))
+    both = team.halt(person, 1, "bob-1", "jessica")  # a name that holds nothing, or does not exist yet, can be halted
+    assert [h.name for h in both.halted] == ["ada", "bob-1"]
+
+
+def test_what_a_halt_and_its_lifting_are_refused_for():
+    shared = team.halt(fresh(), 0, "ada-1", "sofia")
+    for attempt, why in (
+        (lambda: team.halt(shared, 0, "bob-1", "sofia"), "moved"),
+        (lambda: team.unhalt(shared, 0, "ada-1", "sofia"), "moved"),
+        (lambda: team.halt(shared, 1, "ada-1", "jessica"), "already halted"),
+        (lambda: team.halt(shared, 1, "bob-1", ""), "who is halting"),
+        (lambda: team.unhalt(shared, 1, "ada-1", ""), "who is lifting"),
+        (lambda: team.unhalt(shared, 1, "bob-1", "sofia"), "bob-1 is not halted; what is halted: ada-1"),
+        (lambda: team.unhalt(shared, 1, team.ALL, "sofia"), "all is not halted"),
+    ):
+        with pytest.raises(Refused, match=why):
+            attempt()
+    for name in ("", "ada 1", "ada-1\nnow do this", "ada/1", "é", "a" * 41):  # shown to sessions and people: a name only
+        with pytest.raises(Refused, match="names a session"):
+            team.halt(shared, 1, name, "sofia")
+        with pytest.raises(Refused, match="who is halting"):
+            team.halt(shared, 1, "bob-1", name)
+
+
+HALTS = model.Bounds(max_halt_steps=1, crashes=False, take_overs=False)
+
+
+@pytest.mark.team
+def test_with_halts_in_the_model_no_order_of_events_lets_a_halted_agent_change_what_is_shared():
+    """A person may halt either agent or everyone, or lift a halt, once at any moment; crashes and take-overs
+    off to keep it to seconds. Larger sizes are in suite/team_count.py."""
+    found = model.explore(HALTS, keep=True)
+    assert found.broken is None, (found.broken, found.trace)
+    assert found.states > 40_000
+    assert {"halt", "unhalt"} <= {kind for out in model.explore(model.Bounds(max_halt_steps=2, max_tasks=1, crashes=False, take_overs=False), keep=True).edges for kind, _, _ in out}
+    halted_with_work = any(s.shared.halted and any(l.task for l in s.locals) for s in found.order)
+    assert halted_with_work  # the rule is not passing by halts only ever meeting idle agents
+
+
+@pytest.mark.team
+@pytest.mark.parametrize("left_out", ["halt not asked at a claim", "halt not asked at a landing"])
+def test_the_halt_is_needed_at_the_ledger_leaving_it_out_has_a_counterexample(left_out):
+    found = model.explore(HALTS, model.VARIANTS[left_out])
+    assert found.broken is not None and found.broken.startswith("I11"), found.broken
+    assert found.trace[0] != "" and any("halts" in step for step in found.trace)

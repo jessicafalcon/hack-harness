@@ -49,6 +49,10 @@ def main() -> None:
 
     run("2 agents, 2 paths, 2 tasks, path a owned by B, one approval", model.Bounds(guards=(("a", "B"),), max_approvals=1), keep=True)
 
+    run("2 agents, 2 paths, 2 tasks, a person halts or lifts once, no crash, no take-over", model.Bounds(max_halt_steps=1, crashes=False, take_overs=False))
+    run("the same, twice", model.Bounds(max_halt_steps=2, crashes=False, take_overs=False))
+    run("2 agents, 2 paths, 2 tasks, a person halts or lifts once, crashes and take-overs on", model.Bounds(max_halt_steps=1))
+
     verdicts = model.predicates(small)
     began, states, broke = time.time(), 0, []
     for name, green in verdicts:
@@ -60,7 +64,15 @@ def main() -> None:
 
     print("\nOne rule left out each time.\n")
     guarded = model.Bounds(guards=(("a", "B"),), max_approvals=1)
+    halts = model.Bounds(max_halt_steps=1, crashes=False, take_overs=False)
     for name, rules in model.VARIANTS.items():
+        if "halt" in name:
+            found = model.explore(halts, rules)
+            print(f"**{name}** (a person may halt once; {found.states:,} states visited): {found.broken}")
+            for n, step in enumerate(found.trace, 1):
+                print(f"  {n}. {step}")
+            print()
+            continue
         if "approval" in name or "owner" in name:
             found = model.explore(guarded, rules)
             print(f"**{name}** (path a owned by B; {found.states:,} states visited): {found.broken}")

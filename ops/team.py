@@ -21,6 +21,10 @@ Every change to what is shared carries the version the caller last saw. If
 it is not the current one, the change is refused and the caller looks again.
 That one rule is what makes "check, then write" safe with several writers.
 
+A person can also halt a session (task 8.7): from then on it can claim, land and
+release nothing, until a person lifts the halt. A halt names one session
+(`jessica-2`), every session of a person (`jessica`), or everyone (`all`).
+
 Not here: who approves a guarded path, and the proof itself. A `Proof` is
 made by whoever ran `uv run pytest` and saw it pass on that exact tree.
 """
@@ -31,12 +35,25 @@ import hashlib
 from dataclasses import dataclass, replace
 
 OPEN, LANDED, RELEASED = "open", "landed", "released"
+ALL = "all"  # the name that halts every session
 
 Tree = tuple[tuple[str, str], ...]  # (path, content id), sorted by path; a missing path is a missing file
 
 
 class Refused(Exception):
     """A claim, landing or release that the rules do not accept. The message says why."""
+
+
+class Halted(Refused):
+    """A person has halted this session. Nothing it sends is accepted until a person lifts the halt."""
+
+    def __init__(self, session: str, halt: "Halt"):
+        self.session, self.halt = session, halt
+        whom = "every session" if halt.name == ALL else halt.name
+        super().__init__(
+            f"{session} is halted: {halt.by} halted {whom}. Stop, change nothing more, and tell the person what you were doing. "
+            "Only a person lifts a halt"
+        )
 
 
 class NeedsApproval(Refused):
@@ -73,6 +90,14 @@ class Approval:
 
 
 @dataclass(frozen=True)
+class Halt:
+    """A person's stop. `name` is a session (`jessica-2`), a person (`jessica`: every session of theirs) or `all`."""
+
+    name: str
+    by: str
+
+
+@dataclass(frozen=True)
 class Shared:
     """What everyone shares: the line and the ledger, and the version of the pair."""
 
@@ -80,6 +105,7 @@ class Shared:
     tasks: tuple[Task, ...] = ()
     version: int = 0
     approvals: tuple[Approval, ...] = ()
+    halted: tuple[Halt, ...] = ()
 
     @property
     def head(self) -> int:
@@ -180,7 +206,27 @@ def approvers_needed(guards: Guards, touched: frozenset[str], session: str) -> f
     return frozenset(owner for path in touched if (owner := owner_of(guards, path)) and owner != me)
 
 
-# --- the three changes an agent can make to what is shared, and the one a person can
+# --- halts
+
+
+def plain(name: str) -> bool:
+    """A name that is only a name: letters, digits and `-`. What a halt names, and who set it, are shown to
+    sessions and people, so neither may carry text."""
+    return isinstance(name, str) and 0 < len(name) <= 40 and name.isascii() and name.replace("-", "").isalnum()
+
+
+def halted_by(shared: Shared, session: str) -> Halt | None:
+    """The halt that stops this session, if one does: its own name, its person's, or everyone's."""
+    return next((h for h in shared.halted if h.name in (ALL, session, person_of(session))), None)
+
+
+def _running(shared: Shared, session: str) -> None:
+    stop = halted_by(shared, session)
+    if stop is not None:
+        raise Halted(session, stop)
+
+
+# --- the three changes an agent can make to what is shared, and the ones a person can
 
 
 def _fresh(shared: Shared, seen_version: int) -> None:
@@ -195,6 +241,7 @@ def claim(shared: Shared, seen_version: int, owner: str, scope: frozenset[str]) 
     _fresh(shared, seen_version)
     if not owner:
         raise Refused("a task needs an owner")
+    _running(shared, owner)
     if not scope or not all(entry_ok(e) for e in scope):
         raise Refused("a scope is one or more repo paths; a folder ends in /")
     for other in shared.open_tasks():
@@ -209,8 +256,9 @@ def land(shared: Shared, seen_version: int, task_id: str, owner: str, new: Tree,
     the caller saw the current version; the task is open and theirs; the proof
     passed on exactly this tree, laid out on the current head; the tree
     differs from the head only inside the task's scope, and does differ; and
-    every other person who owns a path it changes has approved this exact change."""
+    every other person who owns a path it changes has approved this exact change; and the session is not halted."""
     _fresh(shared, seen_version)
+    _running(shared, owner)
     task = shared.task(task_id)
     if task is None or task.status != OPEN:
         raise Refused(f"{task_id} is not open")
@@ -235,6 +283,7 @@ def land(shared: Shared, seen_version: int, task_id: str, owner: str, new: Tree,
         tasks=_set_status(shared.tasks, task_id, LANDED),
         version=shared.version + 1,
         approvals=shared.approvals,
+        halted=shared.halted,
     )
 
 
@@ -254,8 +303,10 @@ def approve(shared: Shared, seen_version: int, task_id: str, by: str, change: st
 
 
 def release(shared: Shared, seen_version: int, task_id: str, owner: str) -> Shared:
-    """Give a task up without landing it. Only its owner."""
+    """Give a task up without landing it. Only its owner, and not while halted: a halted session changes
+    nothing shared, and a person frees its task with a take-over if the paths are needed."""
     _fresh(shared, seen_version)
+    _running(shared, owner)
     task = shared.task(task_id)
     if task is None or task.status != OPEN:
         raise Refused(f"{task_id} is not open")
@@ -274,6 +325,30 @@ def take_over(shared: Shared, seen_version: int, task_id: str, by: str) -> Share
     if not by:
         raise Refused("say who is taking it over")
     return replace(shared, tasks=_set_status(shared.tasks, task_id, RELEASED), version=shared.version + 1)
+
+
+def halt(shared: Shared, seen_version: int, name: str, by: str) -> Shared:
+    """A person stops a session, every session of a person, or everyone (`all`). The name need not hold a
+    task, or exist yet. Open tasks stay open and held: a halt stops the session, it does not free its paths."""
+    _fresh(shared, seen_version)
+    if not plain(by):
+        raise Refused("say who is halting: a plain name")
+    if not plain(name):
+        raise Refused("a halt names a session (jessica-2), a person (jessica) or all")
+    if any(h.name == name for h in shared.halted):
+        raise Refused(f"{name} is already halted")
+    return replace(shared, halted=shared.halted + (Halt(name, by),), version=shared.version + 1)
+
+
+def unhalt(shared: Shared, seen_version: int, name: str, by: str) -> Shared:
+    """A person lifts one halt, by the name it was set with. Any person may; it need not be who set it."""
+    _fresh(shared, seen_version)
+    if not plain(by):
+        raise Refused("say who is lifting the halt: a plain name")
+    if not any(h.name == name for h in shared.halted):
+        held = ", ".join(h.name for h in shared.halted)
+        raise Refused(f"{name} is not halted" + (f"; what is halted: {held}" if held else ""))
+    return replace(shared, halted=tuple(h for h in shared.halted if h.name != name), version=shared.version + 1)
 
 
 def replay(base: Tree, work: Tree, head: Tree) -> Tree:

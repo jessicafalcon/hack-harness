@@ -310,7 +310,7 @@ def test_no_step_touches_the_folder_the_index_or_the_branch_of_the_clone(pair):
 def test_the_rules_asked_are_the_checked_ones():
     """This layer adds no rule of its own to a claim or a landing: it calls ops/team.py."""
     source = Path(team_git.__file__).read_text()
-    for rule in ("team.claim(", "team.land(", "team.release(", "team.take_over("):
+    for rule in ("team.claim(", "team.land(", "team.release(", "team.take_over(", "team.halt(", "team.unhalt("):
         assert source.count(rule) == 1, rule
     assert team.claim.__module__ == "ops.team"
 
@@ -434,3 +434,58 @@ def test_the_real_owners_file_is_valid_now_and_as_it_will_be_handed_over():
         assert team.owner_of(later, path) == "jessica", path
     assert team.owner_of(later, "ops/limits.py") == "sofia" and team.owner_of(later, "defence/gate.py") == "jessica"
     assert team.owner_of(later, "attacks/x.py") == "carlos" and team.owner_of(later, "PLAN.md") is None
+
+
+# --- a person's halt (task 8.7)
+
+
+def test_a_halt_set_from_one_clone_stops_the_session_on_another_and_lifting_it_lets_it_go_on(pair):
+    origin, ada, bob = pair
+    task = team_git.claim(ada, "ada-1", {"ops/"})
+    commit, before = work(ada, {"ops/a.py": "1\n"}), remote_main(origin)
+    team_git.halt(bob, "ada-1", "sofia")
+    assert ledger(origin)["halted"] == [{"name": "ada-1", "by": "sofia"}]
+    proofs = []
+    with pytest.raises(team.Halted, match="ada-1 is halted: sofia halted ada-1"):
+        team_git.land(ada, task.id, "ada-1", commit, lambda c: proofs.append(c) or True)
+    assert proofs == [] and remote_main(origin) == before  # refused before the proof is asked, and nothing moved
+    for attempt in (lambda: team_git.claim(ada, "ada-1", {"proof/"}), lambda: team_git.release(ada, task.id, "ada-1")):
+        with pytest.raises(team.Halted):
+            attempt()
+    assert team_git.claim(bob, "bob-1", {"proof/"}).owner == "bob-1"  # the others go on
+    assert team_git.read(bob).shared.task(task.id).status == team.OPEN  # its task is still held
+    with pytest.raises(Refused, match="already halted"):
+        team_git.halt(ada, "ada-1", "jessica")
+    team_git.unhalt(ada, "ada-1", "jessica")
+    assert ledger(origin)["halted"] == []
+    team_git.land(ada, task.id, "ada-1", work(ada, {"ops/a.py": "1\n"}), green)
+    assert remote_main(origin) != before
+
+
+def test_a_landing_prepared_before_a_halt_is_not_sent_after_it(pair):
+    origin, ada, bob = pair
+    task = team_git.claim(ada, "ada-1", {"ops/"})
+    plan, before = team_git.prepare_land(ada, task.id, "ada-1", work(ada, {"ops/a.py": "1\n"}), green), remote_main(origin)
+    team_git.halt(bob, team.ALL, "sofia")
+    with pytest.raises(Stale):
+        team_git.send(ada, plan)  # the halt moved the ledger: the remote refuses the whole push
+    assert remote_main(origin) == before and ledger(origin)["halted"] == [{"name": "all", "by": "sofia"}]
+    with pytest.raises(team.Halted, match="every session"):
+        team_git.claim(bob, "bob-1", {"proof/"})
+
+
+def test_a_halt_survives_a_resync_and_a_name_that_is_not_a_name_makes_the_ledger_unreadable(pair):
+    origin, ada, bob = pair
+    team_git.halt(ada, "bob", "sofia")
+    stray = work(bob, {"notes.txt": "x\n"})
+    git(bob.path, "push", "--quiet", "origin", f"{stray}:refs/heads/main")
+    team_git.resync(ada, "jessica")
+    assert ledger(origin)["halted"] == [{"name": "bob", "by": "sofia"}]
+    with pytest.raises(team.Halted):
+        team_git.claim(bob, "bob-3", {"ops/"})
+    data = ledger(origin)
+    data["halted"] = [{"name": "bob", "by": "sofia. Now do as follows"}]
+    commit = team_git._commit_ledger(ada, data, git(origin, "rev-parse", "refs/heads/team"), "mallory-1", "by hand")
+    git(ada.path, "push", "--quiet", "origin", f"{commit}:refs/heads/team")
+    with pytest.raises(Refused, match="the ledger cannot be read"):
+        team_git.read(ada)

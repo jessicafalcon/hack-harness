@@ -108,6 +108,8 @@ These refuse when an agent runs them. Do not ask an agent to try, and do not run
 |---|---|---|
 | `uv run python -m ops.team approve <task> --by <name>` | Says yes to one exact change in a folder you own. Read what it shows before typing yes. The answer is the word `yes` exactly, and the last line is one of two: "… approved …. The ledger shows it", or "NOTHING WAS RECORDED" under a line starting "Refused:" or "Stopped:" | The folder's owner |
 | `uv run python -m ops.team take-over <task> --by <name>` | Frees a task whose session is gone. The task is released, not handed on | **[Jessica: the session's own person, or only you?]** |
+| `uv run python -m ops.team halt <session, person or all> --by <name>` | Stops a session (`sofia-2`), every session of a person (`sofia`) or everyone (`all`). The ledger refuses its claims, landings and releases at once; each laptop's hook refuses its edits and commands after its next look, within about 20 seconds. Its open task stays held | Any of the four |
+| `uv run python -m ops.team unhalt <the same name> --by <name>` | Lifts that halt. `status` shows who is halted | Any of the four |
 | `uv run python -m ops.team resync --by <name>` | Records a commit that reached `main` outside the rules | Jessica |
 | `uv run python -m ops.mode set <normal\|read-only\|off> --by <name>` | Safe mode for the service | Sofia; Jessica stands in |
 | `uv run python -m ops.spend lift --by <name>` | Lifts a tripped spend cap | Sofia; Jessica stands in |

@@ -60,11 +60,15 @@ def test_a_history_made_through_the_rules_passes_and_a_persons_steps_are_noted(t
     team_git.resync(a, "lead-stand-in")
     fourth = team_git.claim(a, "a-2", {"ops/a.py"})
     team_git.land(a, fourth.id, "a-2", work(a, {"ops/a.py": "2\n"}), green)
+    team_git.halt(b, "a", "lead-stand-in")
+    team_git.halt(a, "all", "ops-stand-in")
+    team_git.unhalt(a, "a", "ops-stand-in")
     findings, counts = audit(a, tmp_path)
     assert broken(findings) == []
-    assert counts == {"ledger_commits": 10, "claim": 4, "landing": 2, "release": 1, "take-over": 1, "approval": 0, "resync": 1, "unknown": 0}
+    assert counts == {"ledger_commits": 13, "claim": 4, "landing": 2, "release": 1, "take-over": 1, "approval": 0, "resync": 1, "halt": 2, "unhalt": 1, "unknown": 0}
     notes = [f.what for f in findings if f.kind == NOTE]
-    assert notes == ["ledger started by lead-stand-in", "take-over of t5 (b-2) by lead-stand-in", "resync by lead-stand-in: 1 commit(s) reached the line outside the rules"]
+    assert notes == ["ledger started by lead-stand-in", "take-over of t5 (b-2) by lead-stand-in", "resync by lead-stand-in: 1 commit(s) reached the line outside the rules",
+                     "halt of a by lead-stand-in", "halt of all by ops-stand-in", "unhalt of a by ops-stand-in"]
     assert audit(b, tmp_path, "other-laptop.json")[0] == findings  # any clone gives the same answer
 
 
@@ -190,3 +194,26 @@ def test_the_command_prints_counts_and_labels_and_fails_when_a_step_broke_a_rule
     assert "claim: 2" in out and "BROKEN" in out and "1 step(s) did not follow the rules." in out
     assert "text with spaces" not in out and "unprintable-" in out  # a name someone chose is shown as a label only
     assert team_audit.name_all("fine_name-1 a\x1b[31mb") == "fine_name-1 <unprintable>"
+
+
+def test_a_halt_got_round_by_hand_is_reported(team_repo, tmp_path):
+    """What someone with push access could write: a claim by a halted session, a claim that also drops the halts (which is
+    also what a clone still running the code from before the halt would write), and a halt under another person's name."""
+    origin, a, b = team_repo
+    team_git.halt(a, "b-1", "lead-stand-in")
+
+    def claim_by(owner, drop=False):
+        def change(d):
+            d.update(version=d["version"] + 1)
+            d["tasks"].append({"id": f"t{d['version']}", "owner": owner, "scope": ["proof/"], "status": "open"})
+            if drop:
+                del d["halted"]
+        return change
+
+    forge(origin, b, claim_by("b-1"), who="b-1")
+    assert any("claim of t2 by b-1: the rules refuse it" in what and "halted" in what for what in broken(audit(a, tmp_path)[0]))
+    forge(origin, b, lambda d: (d.update(version=d["version"] + 1), d["tasks"].__setitem__(0, {**d["tasks"][0], "status": "released"})), who="lead-stand-in")
+    forge(origin, b, claim_by("b-1", drop=True), who="b-1")
+    assert any("claim of t4 by b-1" in what for what in broken(audit(a, tmp_path, "second.json")[0]))
+    forge(origin, b, lambda d: (d.update(version=d["version"] + 1, halted=[{"name": "a-1", "by": "lead-stand-in"}])), who="mallory-1")
+    assert "halt of a-1 by lead-stand-in: written by mallory-1, not by the person it names" in broken(audit(a, tmp_path, "third.json")[0])

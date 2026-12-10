@@ -242,7 +242,8 @@ def test_resume_gives_the_folder_back_as_it_was_or_a_fresh_one_if_it_is_gone(wor
 # --- a person's commands
 
 
-@pytest.mark.parametrize("argv", [["init", "--by", "x"], ["take-over", "t1", "--by", "x"], ["resync", "--by", "x"], ["approve", "t1", "--by", "x"]])
+@pytest.mark.parametrize("argv", [["init", "--by", "x"], ["take-over", "t1", "--by", "x"], ["resync", "--by", "x"], ["approve", "t1", "--by", "x"],
+                                  ["halt", "ada-1", "--by", "x"], ["unhalt", "ada-1", "--by", "x"], ["halt", "all", "--by", "x"]])
 def test_starting_taking_over_and_resync_are_refused_when_nobody_is_at_a_terminal(world, capsys, argv):
     origin, laptop, tasks = world
     opened(capsys, laptop)
@@ -378,3 +379,45 @@ def test_every_slow_test_depends_only_on_files_that_bring_the_whole_proof_back()
     assert json.dumps(sorted(p.relative_to(ROOT).as_posix() for p in seen if p not in marked)) == json.dumps(
         ["ops/team.py", "ops/team_audit.py", "ops/team_cli.py", "ops/team_git.py", "ops/team_hook.py", "suite/team_model.py"]
     )
+
+
+# --- a person's halt (task 8.7)
+
+
+def test_a_person_halts_a_session_it_can_open_and_land_nothing_and_goes_on_after_the_halt_is_lifted(world, capsys, monkeypatch):
+    origin, laptop, tasks = world
+    folder = opened(capsys, laptop)
+    (folder / "ops/a.py").write_text("changed\n")
+    code, out = run(capsys, ["halt", "ada-1", "--by", "sofia"], laptop)
+    assert code == 1 and "a person in their own terminal" in out  # a session cannot halt, or lift
+    monkeypatch.setattr(team_cli, "at_terminal", lambda: True)
+    code, out = run(capsys, ["halt", "ada-1", "--by", "sofia"], laptop)
+    assert code == 0 and "ada-1 is halted. The ledger shows it" in out and "unhalt ada-1" in out
+    assert "HALTED: ada-1 (by sofia)" in run(capsys, ["status"], laptop)[1]
+    before = git(origin, "rev-parse", "main")
+    ran = []
+    code, out = run(capsys, ["land", "-m", "a change"], folder, proof=lambda where, changed: ran.append(1) or True)
+    assert code == 1 and "Refused: ada-1 is halted: sofia halted ada-1. Stop" in out and "Only a person lifts a halt" in out
+    assert ran == [] and git(origin, "rev-parse", "main") == before
+    assert run(capsys, ["release"], folder)[0] == 1 and run(capsys, ["open", "--as", "ada-1", "--scope", "proof/"], laptop)[0] == 1
+    assert run(capsys, ["open", "--as", "bob-1", "--scope", "proof/"], laptop)[0] == 0  # the others go on
+    for argv, why in ((["halt", "ada-1", "--by", "sofia"], "already halted"), (["unhalt", "bob-1", "--by", "sofia"], "bob-1 is not halted"),
+                      (["halt", "--by", "sofia"], "say whom and who"), (["halt", "ada-1"], "say whom and who"), (["halt", "ada 1", "--by", "sofia"], "names a session")):
+        code, out = run(capsys, argv, laptop)
+        assert code == 1 and why in out, (argv, out)
+    code, out = run(capsys, ["unhalt", "ada-1", "--by", "jessica"], laptop)
+    assert code == 0 and "The halt of ada-1 is lifted. The ledger shows it." in out and "HALTED" not in run(capsys, ["status"], laptop)[1]
+    code, out = run(capsys, ["land", "-m", "a change"], folder)
+    assert code == 0 and "landed as position 1" in out and (folder / "ops/a.py").read_text() == "changed\n"  # the work waited in the folder
+
+
+def test_all_halts_everyone_and_is_not_a_sessions_name(world, capsys, monkeypatch):
+    origin, laptop, tasks = world
+    code, out = run(capsys, ["open", "--as", "all", "--scope", "ops/"], laptop)
+    assert code == 1 and "not a session's" in out
+    monkeypatch.setattr(team_cli, "at_terminal", lambda: True)
+    code, out = run(capsys, ["halt", "all", "--by", "sofia"], laptop)
+    assert code == 0 and "every session" in out
+    code, out = run(capsys, ["open", "--as", "ada-1", "--scope", "ops/"], laptop)
+    assert code == 1 and "sofia halted every session" in out
+    assert run(capsys, ["unhalt", "all", "--by", "sofia"], laptop)[0] == 0 and run(capsys, ["open", "--as", "ada-1", "--scope", "ops/"], laptop)[0] == 0

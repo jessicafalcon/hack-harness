@@ -10,6 +10,8 @@
     uv run python -m ops.team take-over <task> --by <name>          # likewise: free a task whose agent is gone
     uv run python -m ops.team resync --by <name>                    # likewise: after a push that went round the rules
     uv run python -m ops.team approve <task> --by <name>            # likewise: yes to a change to paths you own
+    uv run python -m ops.team halt <session|person|all> --by <name> # likewise: stop a session, a person's sessions, or everyone
+    uv run python -m ops.team unhalt <the same name> --by <name>    # likewise: lift that halt
 
 A session is one agent at work, with a name of its own (`jessica-1`, `jessica-2`): one name per
 session, not per person (decided by Jessica 2026-12-07). A session holds one task at a time and
@@ -40,7 +42,7 @@ from ops import team, team_git
 from ops.team import OPEN, Refused
 from ops.team_git import Repo, Stale
 
-PERSON_ONLY = ("init", "take-over", "resync", "approve")
+PERSON_ONLY = ("init", "take-over", "resync", "approve", "halt", "unhalt")
 NAME = re.compile(r"[a-z0-9][a-z0-9-]{1,30}")
 TRIES = 3
 
@@ -128,6 +130,8 @@ def _check_folder_free(cwd: Path, owner: str) -> None:
 def _name(owner: str) -> str:
     if not NAME.fullmatch(owner or ""):
         raise Refused("give the session's name with --as: lower-case letters, digits and -, such as jessica-1")
+    if owner == team.ALL:
+        raise Refused(f"{team.ALL} is the name that halts everyone, not a session's")
     return owner
 
 
@@ -268,6 +272,31 @@ def approve(cwd: Path, task_id: str, by: str, yes: Callable[[str], bool]) -> str
     return f"{by} approved {task_id} as published ({commit[:10]}). The ledger shows it: status says (approved by {by}). Its session runs land again."
 
 
+def halt(cwd: Path, name: str, by: str, lift: bool = False) -> str:
+    """A person stops a session, a person's sessions or everyone, or lifts that stop. Says "halted" or "lifted"
+    only of what the ledger holds when read again."""
+    repo = Repo(_top(cwd))
+    if not name or not by:
+        raise Refused(f"say whom and who: {'unhalt' if lift else 'halt'} <session, person or all> --by <name>")
+    (team_git.unhalt if lift else team_git.halt)(repo, name, by)
+    shown = any(h.name == name for h in team_git.read(repo).shared.halted)
+    if shown == lift:
+        raise RuntimeError(f"the {'lifting' if lift else 'halt'} of {name} was sent and the ledger does not show it")
+    try:
+        from ops import team_hook
+
+        team_hook.refresh(_main_checkout(cwd))  # this laptop's hook knows at once; the others within its next look
+    except Exception:  # noqa: BLE001 - the ledger holds it either way
+        pass
+    if lift:
+        return f"The halt of {name} is lifted. The ledger shows it."
+    return (
+        f"{name} is halted. The ledger shows it: from now on it refuses every claim, landing and release of "
+        f"{'every session' if name == team.ALL else name}, and each laptop's hook refuses its edits and commands "
+        f"once it has looked (see status). Its open tasks stay held; take-over frees one. To lift: unhalt {name} --by <name>"
+    )
+
+
 def at_terminal() -> bool:
     return sys.stdin.isatty() and sys.stdout.isatty()
 
@@ -291,6 +320,8 @@ def not_recorded(task_id: str) -> str:
 def status(cwd: Path) -> str:
     seen = team_git.read(Repo(_top(cwd)))
     rows = [f"version {seen.shared.version}, {seen.shared.head} position(s) landed, head {seen.line_commit[:10]}"]
+    if seen.shared.halted:
+        rows.append("HALTED: " + ", ".join(f"{h.name} (by {h.by})" for h in seen.shared.halted))
     tasks = seen.shared.open_tasks()
     rows.append("open tasks:" if tasks else "no open task")
     for t in tasks:
@@ -321,7 +352,7 @@ def main(argv: list[str], cwd: Path | None = None, proof: Callable[[Path, list[s
     try:
         if what in PERSON_ONLY:
             if not at_terminal():
-                # Starting the ledger, freeing someone's task and accepting an unproved commit are a person's decisions.
+                # Starting the ledger, freeing someone's task, accepting an unproved commit and stopping a session are a person's decisions.
                 print(f"Refused: {what} is done by a person in their own terminal.")
                 return 1
             repo = Repo(_top(cwd))
@@ -330,6 +361,8 @@ def main(argv: list[str], cwd: Path | None = None, proof: Callable[[Path, list[s
                 print("The ledger is started. From now on changes land with: python -m ops.team open, then land.")
             elif what == "approve":
                 print(approve(cwd, approving, option("--by"), typed_yes))
+            elif what in ("halt", "unhalt"):
+                print(halt(cwd, argv[1] if len(argv) > 1 and not argv[1].startswith("-") else "", option("--by"), lift=what == "unhalt"))
             elif what == "take-over":
                 team_git.take_over(repo, argv[1] if len(argv) > 1 else "", option("--by"))
                 print(f"{argv[1]} is released. Its paths can be claimed again.")

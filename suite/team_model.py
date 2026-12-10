@@ -6,7 +6,8 @@ everything around them: each agent's own stale copy of what is shared, its
 work folder, its proof, and the order in which things happen. An agent may
 look again or not, write any path (inside its scope or not), crash and lose
 its folder at any moment, come back and pick its task up again; a person may
-take any open task over at any moment.
+take any open task over at any moment, and (task 8.7, when the bounds allow it)
+halt any agent or everyone and lift a halt at any moment.
 
 `explore` visits every state that can be reached within the bounds, breadth
 first, checks every invariant on every state and on every step, and stops at
@@ -25,7 +26,7 @@ from itertools import combinations
 from typing import Callable, Iterator
 
 from ops import team
-from ops.team import LANDED, OPEN, RELEASED, Proof, Refused, Shared, Tree
+from ops.team import ALL, LANDED, OPEN, RELEASED, Proof, Refused, Shared, Tree
 
 # --- the state of the world
 
@@ -45,6 +46,7 @@ class Local:
 class State:
     shared: Shared
     locals: tuple[Local, ...]
+    halt_steps: int = 0  # how many halts and lifts a person has made so far: what keeps the search finite
 
 
 @dataclass(frozen=True)
@@ -57,6 +59,7 @@ class Bounds:
     take_overs: bool = True
     guards: team.Guards = ()  # (path, the person who owns it); agents' names are also the people here
     max_approvals: int = 0  # how many approvals may be given in one history
+    max_halt_steps: int = 0  # how many times a person may halt or lift a halt in one history
 
     def first(self) -> State:
         shared = team.start(team.tree({p: self.values[0] for p in self.paths}))
@@ -136,6 +139,16 @@ def _land_without_asking_the_owner(shared, seen, task_id, owner, base_tree, work
     return team.land(shared, seen.version, task_id, owner, work, proof, ())
 
 
+def _claim_though_halted(shared, seen, owner, scope):
+    """Left out: asking at a claim whether the session is halted."""
+    return replace(team.claim(replace(shared, halted=()), seen.version, owner, scope), halted=shared.halted)
+
+
+def _land_though_halted(shared, seen, task_id, owner, base_tree, work, proof, guards=()):
+    """Left out: asking at a landing whether the session is halted (as if the hook in the editor were enough)."""
+    return replace(team.land(replace(shared, halted=()), seen.version, task_id, owner, work, proof, guards), halted=shared.halted)
+
+
 SOUND = Rules(_claim, _land)
 VARIANTS = {
     "claims not compared": Rules(_claim_checked_against_own_copy, _land),
@@ -145,6 +158,8 @@ VARIANTS = {
     "base not checked at landing": Rules(_claim, _land_without_base),
     "approval not tied to the change": Rules(_claim, _land_with_an_approval_of_anything),
     "owner not asked": Rules(_claim, _land_without_asking_the_owner),
+    "halt not asked at a claim": Rules(_claim_though_halted, _land),
+    "halt not asked at a landing": Rules(_claim, _land_though_halted),
 }
 
 
@@ -158,7 +173,7 @@ def steps(state: State, bounds: Bounds, rules: Rules, green: Callable[[Tree], bo
     shared = state.shared
 
     def put(i: int, local: Local, new_shared: Shared | None = None) -> State:
-        return State(new_shared or shared, state.locals[:i] + (local,) + state.locals[i + 1 :])
+        return State(new_shared or shared, state.locals[:i] + (local,) + state.locals[i + 1 :], state.halt_steps)
 
     for i, name in enumerate(bounds.agents):
         me = state.locals[i]
@@ -230,12 +245,23 @@ def steps(state: State, bounds: Bounds, rules: Rules, green: Callable[[Tree], bo
                     after = team.approve(shared, shared.version, me.task, person, change)
                 except Refused:
                     continue
-                yield "approve", f"{person} approves what {name} has for {me.task} now", None, State(after, state.locals)
+                yield "approve", f"{person} approves what {name} has for {me.task} now", None, State(after, state.locals, state.halt_steps)
 
     if bounds.take_overs:
         for task in shared.open_tasks():
             after = team.take_over(shared, shared.version, task.id, "a person")
-            yield "take over", f"a person takes {task.id} over", None, State(after, state.locals)
+            yield "take over", f"a person takes {task.id} over", None, State(after, state.locals, state.halt_steps)
+
+    if state.halt_steps < bounds.max_halt_steps:
+        for name in (*dict.fromkeys(bounds.agents), ALL):
+            try:
+                after = team.halt(shared, shared.version, name, "person")
+            except Refused:
+                continue
+            yield "halt", f"a person halts {name}", None, State(after, state.locals, state.halt_steps + 1)
+        for stop in shared.halted:
+            after = team.unhalt(shared, shared.version, stop.name, "person")
+            yield "unhalt", f"a person lifts the halt of {stop.name}", None, State(after, state.locals, state.halt_steps + 1)
 
 
 # --- the invariants
@@ -262,6 +288,9 @@ def broken_in(state: State, bounds: Bounds, green: Callable[[Tree], bool]) -> st
             return f"I5 {task_id} is on the line and the ledger does not say landed"
     if sum(t.status == LANDED for t in shared.tasks) != len(landed):
         return "I5 the ledger says landed for a task that is not on the line"
+    stops = [h.name for h in shared.halted]
+    if len(set(stops)) != len(stops):
+        return "I11 one name is halted twice"
     for name, local in zip(bounds.agents, state.locals):
         if local.task is not None:
             task = shared.task(local.task)
@@ -279,7 +308,14 @@ def broken_by(before: State, actor: int | None, after: State, bounds: Bounds) ->
     old, new = before.shared, after.shared
     if new.line[: len(old.line)] != old.line or len(new.line) > len(old.line) + 1:
         return "I3 the line lost or rewrote a position"
-    same = (old.line, old.tasks, old.approvals) == (new.line, new.tasks, new.approvals)
+    same = (old.line, old.tasks, old.approvals, old.halted) == (new.line, new.tasks, new.approvals, new.halted)
+    if actor is not None and new != old and team.halted_by(old, bounds.agents[actor]) is not None:
+        return f"I11 {bounds.agents[actor]} changed what is shared while halted"
+    if new.halted != old.halted:
+        if actor is not None:
+            return "I11 an agent's step changed who is halted"
+        if len(set(new.halted) ^ set(old.halted)) != 1:
+            return "I11 more than one halt was set or lifted in one step"
     if new.approvals[: len(old.approvals)] != old.approvals:
         return "I10 an approval was removed or altered"
     if same != (old.version == new.version) or new.version not in (old.version, old.version + 1):

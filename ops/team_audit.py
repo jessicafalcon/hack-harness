@@ -19,6 +19,11 @@ For each ledger commit, in order, the step must be exactly one of:
     approval   one approval added; `team.approve` accepts it; written by the approver
     resync     the head moves forward over commits nobody landed, recorded with who looked (a note: these are
                the commits that reached the line outside the rules)
+    halt       one halt added, written by the person it names (a note: a person's step); `team.halt` accepts it
+    unhalt     one halt removed (a note likewise); `team.unhalt` accepts it
+
+A claim, landing or release by a session that was halted at the time is refused by the same rules, and so
+reported. So is a step that drops the halts, as a clone still running the code from before task 8.7 would.
 
 and the version goes up by one, on a single parent. Anything else is reported.
 Then: `main` must be where the last ledger commit says, and the ledger this
@@ -40,7 +45,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from ops import team, team_git
-from ops.team import LANDED, OPEN, RELEASED, Approval, Position, Proof, Refused, Shared, Task
+from ops.team import LANDED, OPEN, RELEASED, Approval, Halt, Position, Proof, Refused, Shared, Task
 from ops.team_git import Repo
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -75,7 +80,8 @@ def _shared(repo: Repo, data: dict, with_tree: bool) -> Shared:
     tasks = tuple(Task(t["id"], t["owner"], frozenset(t["scope"]), t["status"]) for t in data["tasks"])
     approvals = tuple(Approval(a["task"], a["by"], a["change"]) for a in data.get("approvals", []))
     last = Position(tree=team_git.tree_of(repo, data["head"]) if with_tree else ())
-    return Shared(line=(Position(tree=()),) * data["positions"] + (last,), tasks=tasks, version=data["version"], approvals=approvals)
+    halted = tuple(Halt(h["name"], h["by"]) for h in data.get("halted", []))
+    return Shared(line=(Position(tree=()),) * data["positions"] + (last,), tasks=tasks, version=data["version"], approvals=approvals, halted=halted)
 
 
 def _tasks(data: dict) -> list[tuple]:
@@ -84,7 +90,7 @@ def _tasks(data: dict) -> list[tuple]:
 
 def _same(a: Shared, data: dict) -> bool:
     b = _shared(None, data, with_tree=False)  # type: ignore[arg-type]
-    return (a.version, a.tasks, a.approvals, a.head) == (b.version, b.tasks, b.approvals, b.head)
+    return (a.version, a.tasks, a.approvals, a.head, a.halted) == (b.version, b.tasks, b.approvals, b.head, b.halted)
 
 
 def step(repo: Repo, before: dict, after: dict, author: str) -> tuple[str, str | None]:
@@ -92,6 +98,8 @@ def step(repo: Repo, before: dict, after: dict, author: str) -> tuple[str, str |
     old_tasks, new_tasks = _tasks(before), _tasks(after)
     old_approvals, new_approvals = before.get("approvals", []), after.get("approvals", [])
     old_outside, new_outside = before.get("outside", []), after.get("outside", [])
+    old_halted, new_halted = before.get("halted", []), after.get("halted", [])
+    same_halted = old_halted == new_halted
     changed_status = [(o, n) for o, n in zip(old_tasks, new_tasks) if o != n]
     same_tasks, same_approvals, same_outside = old_tasks == new_tasks, old_approvals == new_approvals, old_outside == new_outside
     same_head = (before["head"], before["positions"]) == (after["head"], after["positions"])
@@ -135,7 +143,22 @@ def step(repo: Repo, before: dict, after: dict, author: str) -> tuple[str, str |
             expected = team.approve(_shared(repo, before, False), before["version"], added["task"], added["by"], added["change"])
             return what, None if _same(expected, after) else "not what an approval would have written"
 
-        if same_tasks and same_approvals and len(new_outside) == len(old_outside) + 1 and new_outside[:-1] == old_outside and after["positions"] == before["positions"] + 1:
+        if same_tasks and same_approvals and same_outside and same_head and len(new_halted) == len(old_halted) + 1 and new_halted[:-1] == old_halted:
+            added = new_halted[-1]
+            what = f"halt of {name(added['name'])} by {name(added['by'])}"
+            if author != added["by"]:
+                return what, f"written by {name(author)}, not by the person it names"
+            expected = team.halt(_shared(repo, before, False), before["version"], added["name"], added["by"])
+            return what, None if _same(expected, after) else "not what a halt would have written"
+
+        if same_tasks and same_approvals and same_outside and same_head and len(new_halted) == len(old_halted) - 1:
+            gone = [h for h in old_halted if h not in new_halted]
+            if len(gone) == 1:
+                what = f"unhalt of {name(gone[0]['name'])} by {name(author)}"
+                expected = team.unhalt(_shared(repo, before, False), before["version"], gone[0]["name"], author)
+                return what, None if _same(expected, after) else "not what lifting a halt would have written"
+
+        if same_tasks and same_approvals and same_halted and len(new_outside) == len(old_outside) + 1 and new_outside[:-1] == old_outside and after["positions"] == before["positions"] + 1:
             noted = new_outside[-1]
             what = f"resync by {name(str(noted.get('by')))}: {noted.get('commits')} commit(s) reached the line outside the rules"
             if noted.get("commit") != after["head"] or noted.get("version") != after["version"] or not noted.get("by"):
@@ -147,7 +170,7 @@ def step(repo: Repo, before: dict, after: dict, author: str) -> tuple[str, str |
     except Refused as refusal:
         return locals().get("what", "unknown"), f"the rules refuse it: {name_all(str(refusal))}"
 
-    differs = [label for label, same in (("tasks", same_tasks), ("approvals", same_approvals), ("outside", same_outside), ("head", same_head)) if not same]
+    differs = [label for label, same in (("tasks", same_tasks), ("approvals", same_approvals), ("outside", same_outside), ("head", same_head), ("halted", same_halted)) if not same]
     return "unknown", f"none of the rules' changes (what differs: {', '.join(differs) or 'nothing'})"
 
 
@@ -166,7 +189,7 @@ def audit(repo: Repo, memory: Path | None = None, fetch: bool = True) -> tuple[l
     if not tip or not line_tip:
         raise Refused("this clone does not have the line and the ledger branch: is the ledger started?")
     findings: list[Finding] = []
-    counts = {"ledger_commits": 0, "claim": 0, "landing": 0, "release": 0, "take-over": 0, "approval": 0, "resync": 0, "unknown": 0}
+    counts = {"ledger_commits": 0, "claim": 0, "landing": 0, "release": 0, "take-over": 0, "approval": 0, "resync": 0, "halt": 0, "unhalt": 0, "unknown": 0}
 
     rows = [row.split() for row in _git(repo, "rev-list", "--reverse", "--parents", tip).stdout.splitlines()]
     counts["ledger_commits"] = len(rows)
@@ -193,7 +216,7 @@ def audit(repo: Repo, memory: Path | None = None, fetch: bool = True) -> tuple[l
             counts[what.split(" ")[0] if what.split(" ")[0] in counts else "unknown"] += 1
             if wrong:
                 findings.append(Finding(BROKEN, commit, version, f"{what}: {wrong}"))
-            elif what.startswith(("take-over", "resync")):
+            elif what.startswith(("take-over", "resync", "halt", "unhalt")):
                 findings.append(Finding(NOTE, commit, version, what))
         before, previous = data, commit
 

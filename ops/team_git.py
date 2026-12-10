@@ -6,7 +6,8 @@ ours: the remote is the only shared thing.
 
     the line     the branch `main` on the remote
     the ledger   the file `ledger.json` on the branch `team`: the version,
-                 the commit of `main` it belongs to, and every task
+                 the commit of `main` it belongs to, every task, and
+                 who is halted
 
 Every change is one new commit on the ledger branch whose parent is the
 ledger commit the sender read. A landing also moves `main` to a commit whose
@@ -35,7 +36,7 @@ from pathlib import Path
 from typing import Callable
 
 from ops import team
-from ops.team import Approval, Position, Proof, Refused, Shared, Task
+from ops.team import Approval, Halt, Position, Proof, Refused, Shared, Task
 
 FILE = "ledger.json"
 OWNERS = "ops/team_owners.json"  # who owns which paths; read from the head of the line, never from the work being landed
@@ -151,6 +152,8 @@ def _ledger(repo: Repo, commit: str) -> dict:
         assert isinstance(data.get("outside", []), list)
         for a in data.get("approvals", []):
             assert all(isinstance(a[key], str) and a[key] for key in ("task", "by", "change"))
+        for h in data.get("halted", []):
+            assert team.plain(h["name"]) and team.plain(h["by"])  # shown to sessions and people: names only
     except (RuntimeError, ValueError, KeyError, TypeError, AssertionError) as error:
         raise Refused(f"the ledger cannot be read ({type(error).__name__}): a person must look before anything lands") from None
     return data
@@ -176,7 +179,8 @@ def read(repo: Repo) -> Read:
     tasks = tuple(Task(t["id"], t["owner"], frozenset(t["scope"]), t["status"]) for t in data["tasks"])
     line = (Position(tree=()),) * data["positions"] + (Position(tree=tree_of(repo, line_commit)),)
     approvals = tuple(Approval(a["task"], a["by"], a["change"]) for a in data.get("approvals", []))
-    shared = Shared(line=line, tasks=tasks, version=data["version"], approvals=approvals)
+    halted = tuple(Halt(h["name"], h["by"]) for h in data.get("halted", []))
+    shared = Shared(line=line, tasks=tasks, version=data["version"], approvals=approvals, halted=halted)
     return Read(shared, line_commit, ledger_commit, tuple(data.get("outside", [])), guards_at(repo, line_commit))
 
 
@@ -213,6 +217,7 @@ def _plan(repo: Repo, seen: Read, after: Shared, who: str, message: str, line_co
         "tasks": [{"id": t.id, "owner": t.owner, "scope": sorted(t.scope), "status": t.status} for t in after.tasks],
         "outside": list(seen.outside if outside is None else outside),
         "approvals": [{"task": a.task, "by": a.by, "change": a.change} for a in after.approvals],
+        "halted": [{"name": h.name, "by": h.by} for h in after.halted],
     }
     commit = _commit_ledger(repo, data, seen.ledger_commit, who, message)
     return Plan(after=after, ledger_commit=commit, line_commit=line_commit)
@@ -312,6 +317,30 @@ def prepare_take_over(repo: Repo, task_id: str, by: str) -> Plan:
 def take_over(repo: Repo, task_id: str, by: str) -> None:
     """A person frees a task whose agent is gone or stuck."""
     _retry(lambda: prepare_take_over(repo, task_id, by), repo)
+
+
+# --- a person's stop
+
+
+def prepare_halt(repo: Repo, name: str, by: str) -> Plan:
+    seen = read(repo)
+    after = team.halt(seen.shared, seen.shared.version, name, by)
+    return _plan(repo, seen, after, by, f"{name} halted by {by}")
+
+
+def halt(repo: Repo, name: str, by: str) -> None:
+    """A person stops a session, a person's sessions, or everyone. From this push on, the remote's ledger refuses them."""
+    _retry(lambda: prepare_halt(repo, name, by), repo)
+
+
+def prepare_unhalt(repo: Repo, name: str, by: str) -> Plan:
+    seen = read(repo)
+    after = team.unhalt(seen.shared, seen.shared.version, name, by)
+    return _plan(repo, seen, after, by, f"halt of {name} lifted by {by}")
+
+
+def unhalt(repo: Repo, name: str, by: str) -> None:
+    _retry(lambda: prepare_unhalt(repo, name, by), repo)
 
 
 # --- approval by the owner of a path
