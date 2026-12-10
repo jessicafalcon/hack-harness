@@ -16,9 +16,9 @@
    "task": "t91"
   }
  ],
- "head": "db49212b527dabf4e536b7a4244f93079a3c5c8c",
+ "head": "df7e15c3067b401fc526e4e31024dde475bab088",
  "outside": [],
- "positions": 46,
+ "positions": 47,
  "tasks": [
   {
    "id": "t1",
@@ -686,8 +686,8 @@
     "notes/jessica-1/t100-fanout-infrastructure.md",
     "notes/jessica-1/t98-fanout-review.md"
    ],
-   "status": "open"
+   "status": "landed"
   }
  ],
- "version": 104
+ "version": 105
 }
