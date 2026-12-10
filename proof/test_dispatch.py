@@ -64,7 +64,7 @@ class World:
         self.now, self.started, self.behave = 1000.0, [], {}
         self.settings = Settings(command=("agent", "--headless"), slots=2)
 
-    def start(self, argv, folder, name):
+    def start(self, argv, folder, name, out=None):
         """What the session does, decided by the test per entry: "lands", "nothing" (ends without landing) or "runs"."""
         self.started.append((argv, folder, name))
         what = self.behave.get(self.entry_of(argv), "runs")
@@ -73,6 +73,12 @@ class World:
         made = next(e for e in QUEUE if e["id"] == self.entry_of(argv))["done"][0]
         (folder / made).parent.mkdir(parents=True, exist_ok=True)
         (folder / made).write_text("built\n")
+        if what == "commits":  # what a refused `land` leaves: the work as one commit in the folder, and a last line that says why
+            git(folder, "add", "-A")
+            git(folder, "commit", "--quiet", "-m", "the work, not landed")
+            out.parent.mkdir(parents=True, exist_ok=True)
+            out.write_text("working\n\nStopped: land was refused twice, the proof fails\x1b[0m\n\n")
+            return Session(1)
         if what == "lands":
             assert team_cli.main(["land", "-m", "the stand-in session's work"], cwd=folder, proof=lambda where, changed: True) == 0
             return Session(0)
@@ -167,6 +173,41 @@ def test_a_session_that_ends_without_landing_has_its_work_kept_its_task_released
     assert d.tried() == {}
 
 
+def test_work_a_refused_landing_left_as_a_commit_is_kept_as_a_branch_and_the_sessions_last_line_is_printed(world):
+    world.behave = {"1.1": "commits", "1.2": "runs", "1.3": "runs"}
+    d = world.dispatcher()
+    d.tick()
+    said = d.tick()
+    assert said[:4] == ["jessica-11 ended on 1.1 without landing t1 (try 1 of 2)", "its last line: Stopped: land was refused twice, the proof fails [0m",
+                        "the commit jessica-11 tried to land is kept as the branch aside/t1", "t1 released"]
+    assert "ops/one.py" in git(world.laptop, "show", "--name-only", "--format=", "aside/t1")
+    d.tick()  # the second try is kept under its own task's name; the first is still there
+    assert git(world.laptop, "rev-parse", "--verify", "aside/t1") and git(world.laptop, "rev-parse", "--verify", "aside/t4")
+
+
+def test_a_session_inherits_no_secret_and_no_setting_of_the_harness_only_its_name(monkeypatch):
+    given = {"PATH": "/bin", "HOME": "/home/x", "VIRTUAL_ENV": "/somewhere", "HARNESS_DISPATCH_SLOTS": "1", "HARNESS_WATCH_TASK_MINUTES": "30", "HARNESS_LOG": "/x", **{name: "stand-in" for name in env.SECRET_NAMES}}
+    assert dispatch.session_env("jessica-11", given) == {"PATH": "/bin", "HOME": "/home/x", "HARNESS_TEAM_NAME": "jessica-11"}
+    for name in env.SECRET_NAMES:
+        monkeypatch.setenv(name, "stand-in")
+    assert not set(env.SECRET_NAMES) & set(dispatch.session_env("jessica-11"))
+
+
+def test_the_proof_does_not_see_the_settings_of_whoever_runs_it():
+    import os
+
+    from proof import conftest
+
+    assert set(dispatch.NAMES) | {"HARNESS_TEAM_NAME", "HARNESS_WATCH_TASK_MINUTES"} <= set(conftest.RUNNER_ONLY)
+    assert not any(os.environ.get(name) for name in conftest.RUNNER_ONLY)
+
+
+def test_the_last_line_is_one_printable_line_cut_to_length(tmp_path):
+    (tmp_path / "s.out").write_bytes(b"first\n" + b"x" * 500 + b"\x07\xff\n \n")
+    line = dispatch.last_line(tmp_path / "s.out")
+    assert len(line) == 200 and set(line) == {"x"} and dispatch.last_line(tmp_path / "none.out") == ""
+
+
 def test_a_halted_session_is_closed_its_task_stays_held_and_its_slot_is_not_filled_until_the_halt_is_lifted(world):
     d = world.dispatcher()
     d.tick()
@@ -233,8 +274,8 @@ def test_without_run_it_says_what_it_would_do_and_starts_nothing(world, monkeypa
 def test_run_keeps_going_round_by_round_and_says_what_is_still_running_when_stopped(world, monkeypatch, capsys):
     monkeypatch.setattr(env, "load", lambda: None)
     monkeypatch.setenv("HARNESS_DISPATCH_CMD", "true")
-    monkeypatch.setattr(dispatch, "_start", lambda argv, folder, name: Session(None))
-    monkeypatch.setattr(Dispatcher, "start", staticmethod(lambda argv, folder, name: Session(None)))
+    monkeypatch.setattr(dispatch, "_start", lambda argv, folder, name, out=None: Session(None))
+    monkeypatch.setattr(Dispatcher, "start", staticmethod(lambda argv, folder, name, out=None: Session(None)))
     assert dispatch.main(["run", "--as", "jessica", "--every", "5"], root=world.laptop, at_terminal=lambda: True, sleep=lambda s: None, rounds=2) == 0
     out = capsys.readouterr().out
     assert "jessica-11 started on 1.1 as t1" in out and "Still running: jessica-11 jessica-12" in out and "ops.team halt <name>" in out

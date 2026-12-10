@@ -16,13 +16,23 @@ Each round (`tick`):
 3. **Look at what it started.** A session that is still running is left alone, unless a person has halted it, or
    it has run past `HARNESS_DISPATCH_MINUTES` (no limit unless set): then the dispatcher closes the process it
    started, which is the only thing it ever stops. A session that has ended and still holds its task did not
-   land: what it wrote is put aside (`git stash`, in its folder, never deleted), the task is released, and the
-   entry counts one failed try. After `TRIES` failed tries an entry is left for a person.
+   land: what it wrote is put aside (`git stash` for files, and the branch `aside/<task>` for work that a refused
+   `land` had already made into a commit; never deleted), the task is released, and the entry counts one failed try. After `TRIES` failed tries an entry is left for a person.
 4. **Fill the free slots.** A slot is free when the dispatcher runs nothing under its name, the name is not
    halted, and the name holds no open task. For each, the first ready entry is opened through `ops.team open`
    (the entry's scope and the slot's own notes folder) and the session command is started in the task folder
    with `HARNESS_TEAM_NAME` set to the slot's name, so that a halt reaches it everywhere. A refused claim means
    the next entry, not a person.
+
+**What a session is given of the environment** (`session_env`, after the first real run, t131): everything the
+dispatcher has except every secret `ops/env.py` lists and every `HARNESS_` setting. The dispatcher reads `.env`
+for its own settings, and a session that inherited them had the API keys in its hands and ran the proof under the
+dispatcher's settings, where it failed: three sessions did their work and none could land. A task folder has no
+`.env`, so a session started this way sees the settings a fresh clone would.
+
+**What a session said** goes to a file per task in the Git folder the clone's checkouts share
+(`team_sessions/<name>-<task>.out`). When a session ends without landing, the dispatcher prints its last line,
+cut and made printable: that line is where the session says why it stopped.
 
 **The session command** is a setting, `HARNESS_DISPATCH_CMD`: the command that runs one headless agent session,
 split as a shell would; the brief is added as its last argument. There is no default: which agent, with which
@@ -113,10 +123,35 @@ def brief(entry: queue.Entry, name: str, task_id: str, folder: Path) -> str:
     )
 
 
-def _start(argv: list[str], folder: Path, name: str):
+def session_env(name: str, environ=None) -> dict[str, str]:
+    """What a session inherits: no secret, no setting of the harness, and its own name."""
+    from ops import env
+
+    environ = os.environ if environ is None else environ
+    kept = {k: v for k, v in environ.items() if k not in env.SECRET_NAMES and not k.startswith("HARNESS_") and k != "VIRTUAL_ENV"}
+    return {**kept, "HARNESS_TEAM_NAME": name}
+
+
+def said_file(root: Path, name: str, task_id: str) -> Path:
+    common = Path(team_cli._git(root, "rev-parse", "--path-format=absolute", "--git-common-dir").stdout.strip())
+    return common / "team_sessions" / f"{name}-{task_id}.out"
+
+
+def last_line(path: Path) -> str:
+    """The last line a session wrote that has anything in it, one line, printable, cut to 200 characters."""
+    try:
+        rows = [row.strip() for row in path.read_text(errors="replace")[-4000:].splitlines() if row.strip()]
+    except OSError:
+        return ""
+    return "".join(ch if ch.isprintable() else " " for ch in rows[-1])[:200] if rows else ""
+
+
+def _start(argv: list[str], folder: Path, name: str, out: Path | None = None):
     """One session, in a process group of its own so that stopping the dispatcher does not stop it."""
-    return subprocess.Popen(argv, cwd=str(folder), env={**os.environ, "HARNESS_TEAM_NAME": name}, stdin=subprocess.DEVNULL,
-                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    if out is not None:
+        out.parent.mkdir(parents=True, exist_ok=True)
+    with (out.open("wb") if out is not None else open(os.devnull, "wb")) as stream:
+        return subprocess.Popen(argv, cwd=str(folder), env=session_env(name), stdin=subprocess.DEVNULL, stdout=stream, stderr=subprocess.STDOUT, start_new_session=True)
 
 
 def _pull(root: Path) -> bool:
@@ -202,6 +237,9 @@ class Dispatcher:
                 continue
             self._note_try(run.entry)
             said.append(f"{name} ended on {run.entry} without landing {run.task} (try {self.tried().get(run.entry, 0)} of {TRIES})")
+            line = last_line(said_file(self.root, name, run.task))
+            if line:
+                said.append(f"its last line: {line}")
             said.extend(self._put_aside(name, run))
 
         try:
@@ -219,7 +257,7 @@ class Dispatcher:
                     said.append(f"{entry.id} not opened for {name}: {type(refusal).__name__}; trying the next entry")
                     continue
                 task_id, folder = opened.split(" ", 1)[0], team_cli.folder_of(self.root, name)
-                process = self.start([*self.settings.command, brief(entry, name, task_id, folder)], folder, name)
+                process = self.start([*self.settings.command, brief(entry, name, task_id, folder)], folder, name, said_file(self.root, name, task_id))
                 self.running[name] = Running(name, entry.id, task_id, process, now)
                 said.append(f"{name} started on {entry.id} as {task_id}")
                 break
@@ -237,6 +275,12 @@ class Dispatcher:
         """A session ended and did not land: keep what it wrote, and give the paths back."""
         folder, said = team_cli.folder_of(self.root, name), []
         try:
+            if folder.exists():
+                head = team_cli._git(folder, "rev-parse", "HEAD").stdout.strip()
+                on_main = team_cli._git(folder, "merge-base", "--is-ancestor", head, "refs/remotes/origin/main", ok=(0, 1)).returncode == 0
+                if not on_main:  # a refused `land` leaves the work as one commit in the folder, which the next task would leave behind
+                    team_cli._git(folder, "branch", "--force", f"aside/{run.task}", head)
+                    said.append(f"the commit {name} tried to land is kept as the branch aside/{run.task}")
             if folder.exists() and team_cli._git(folder, "status", "--porcelain").stdout.strip():
                 team_cli._git(folder, "stash", "push", "--include-untracked", "--quiet", "-m", f"dispatch: {run.entry} by {name}, {run.task}, not landed")
                 said.append(f"what {name} wrote is kept as a stash in its folder (git stash list)")

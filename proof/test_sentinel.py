@@ -333,7 +333,8 @@ def test_settings_and_the_command(tmp_path, isolated_log):
     with pytest.raises(ValueError, match="must be a number"):
         Settings.from_env({"HARNESS_SENTINEL_COOLDOWN_MINUTES": "soon"})
     assert set(sentinel_module.NAMES) <= set(env.PLAIN_NAMES) and all(n in (ROOT / ".env.example").read_text() for n in sentinel_module.NAMES)
-    environment = {**os.environ, "HARNESS_SENTINEL_DISCORD_WEBHOOK": "off", "HARNESS_SENTINEL_DIR": str(tmp_path / "s"), "HARNESS_LOG": str(isolated_log), "HARNESS_DEPLOY_DIR": str(tmp_path / "d"),
+    environment = {**os.environ, "HARNESS_SENTINEL_DISCORD_WEBHOOK": "off", "HARNESS_WATCH_TASK_MINUTES": "off",  # nor ever reads the real ledger
+                   "HARNESS_SENTINEL_DIR": str(tmp_path / "s"), "HARNESS_LOG": str(isolated_log), "HARNESS_DEPLOY_DIR": str(tmp_path / "d"),
                    "HARNESS_SPEND_FILE": str(tmp_path / "spend.json"), "HARNESS_MODE_FILE": str(tmp_path / "mode.json"), "HARNESS_FINDINGS": str(tmp_path / "f.jsonl")}
     run = lambda *args: subprocess.run([sys.executable, "-m", "sentinel", *args], cwd=ROOT, env=environment, capture_output=True, text=True)  # noqa: E731
     looked = run()

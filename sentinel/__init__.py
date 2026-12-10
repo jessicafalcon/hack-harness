@@ -95,7 +95,7 @@ class Settings:
                 made["cooldown_minutes"] = float(environ["HARNESS_SENTINEL_COOLDOWN_MINUTES"])
             except ValueError:
                 raise ValueError("HARNESS_SENTINEL_COOLDOWN_MINUTES must be a number") from None
-        if (environ.get("HARNESS_WATCH_TASK_MINUTES") or "").strip():
+        if (environ.get("HARNESS_WATCH_TASK_MINUTES") or "").strip().lower() not in ("", "off"):  # "off" switches it off whatever .env holds
             try:
                 made["task_minutes"] = float(environ["HARNESS_WATCH_TASK_MINUTES"])
                 assert made["task_minutes"] > 0
