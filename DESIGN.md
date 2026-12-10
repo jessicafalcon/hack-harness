@@ -25,6 +25,17 @@ Last updated: 2026-12-06 (checks restated as enforceable rules, provenance check
 - **The asset of a target** (`targets.asset(name)`) is the name without its defence variant: the suite for AgentDojo, the first part elsewhere. Friday's adapters fit that or change the one function.
 - **Not committed.** The log is per laptop and not in Git, so the index is too. How four laptops' logs meet is open (below, and Friday question on seeing traffic).
 
+**Other laptops' findings files (task 8.3a, t87; note `notes/jessica-1/t87-findings-of-several-laptops.md`).** `python -m log.findings --with <label>=<file> ...` prints one table over this laptop's findings and the files named. Another laptop's file is read as untrusted data: every label goes through `name` again, counts must be whole numbers, and a line that is not a finding is skipped and counted. Nothing of it is written to this laptop's `findings.jsonl`. For Jessica to confirm, chosen in the task:
+
+- **An option on the existing command** (`--with`), not a new command or module.
+- **Labels given as `sofia=<file>`,** and `this` for this laptop.
+- **Merging by finding ID,** and leaving out an ID that two files use for different things.
+- **Sums of hits and trials across laptops in one column,** with each laptop's own beside it.
+- **Nothing of another laptop's file written to disk here,** and the table not saved.
+- **The limits:** 5 MB a file, 20,000 characters a line, 50 places a finding.
+- **No finding times in the table.**
+- **No way built to move a file between laptops,** since that is 8.3b.
+
 ### The recorder (task 5.2, a skeleton, built 2026-12-07)
 
 `recorder.handle(conversation, input, watch=GOALS)` is the one call the live service makes for an incoming request in place of `targets.send`. Chosen in the task; confirmed by Jessica as built ("ok", 2026-12-07):
@@ -427,7 +438,7 @@ No server of ours, nothing listening on a laptop.
 - **In `SETUP.md`:** a teammate's first landing claims `SETUP.md` and their notes folder and writes a note, as practice of the real flow; the proof count "about 620" became "about 700".
 - **In the hook:** the count line says "older ones", and the heading line says the newest task is first.
 
-**The trial of 8.2 (2026-12-10; notes `notes/jessica-1/t67-owners-handed-over.md`, `notes/sofia-1/t70-claude-md-names-owners.md`, `notes/jessica-1/t69-two-sessions-at-once.md`, `notes/jessica-1/t74-first-approve-reviewed.md`).** The owners table was handed over on 2026-12-10 (t67): `owners` in `ops/team_owners.json` is the split that was kept as `from_thursday`, so where this file says Jessica holds every owned folder, that ended then. Confirmed by Jessica 2026-12-10: do 8.2, whose text has the hand-over first; she approved t70 as `approve` showed it. Told by Jessica 2026-12-10: she answered yes at the first run of `approve`, of which the ledger holds nothing (t74). For Jessica to confirm, chosen in these tasks:
+**The trial of 8.2 (what was chosen in t67 to t83 below was confirmed by Jessica 2026-12-10, "ok to the choices"; 2026-12-10; notes `notes/jessica-1/t67-owners-handed-over.md`, `notes/sofia-1/t70-claude-md-names-owners.md`, `notes/jessica-1/t69-two-sessions-at-once.md`, `notes/jessica-1/t74-first-approve-reviewed.md`).** The owners table was handed over on 2026-12-10 (t67): `owners` in `ops/team_owners.json` is the split that was kept as `from_thursday`, so where this file says Jessica holds every owned folder, that ended then. Confirmed by Jessica 2026-12-10: do 8.2, whose text has the hand-over first; she approved t70 as `approve` showed it. Told by Jessica 2026-12-10: she answered yes at the first run of `approve`, of which the ledger holds nothing (t74). For Jessica to confirm, chosen in these tasks:
 
 - **8.2 done as three tasks:** the hand-over, the change as `sofia-1`, the account.
 - **`from_thursday` kept in the owners file,** equal to `owners`, so that no test changes.

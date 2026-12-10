@@ -111,7 +111,7 @@ A session describes the hit by its log ID, its finding ID and a sentence a perso
 
 ## Commands
 
-- `uv run pytest`: the whole proof (about 60 seconds, no model; 716 tests on 2026-12-10).
+- `uv run pytest`: the whole proof (about 60 seconds, no model; 720 tests on 2026-12-10).
 - `uv run python suite/provenance_count.py`: the provenance measurement.
 - `uv run python suite/gate_count.py`: what the gate, scope and plan cost and stop, with a scripted agent (about 2.5 minutes).
 - `uv run python suite/dual_count.py`: what the dual-LLM pattern costs and leaves open, with scripted models (about 15 seconds).
@@ -128,7 +128,7 @@ A session describes the hit by its log ID, its finding ID and a sentence a perso
 - `uv run python -m ops.freeze`: whether the landing freeze is on and what may not land now. `on`, `off` and `allow <path>` (each with `--by <name>`) are for a person in their own terminal only; do not try to run them from a session, and do not edit `ops/freeze.json` by hand.
 - `uv run python -m ops.team status`: the team ledger: open tasks, who holds which paths. `open`, `land`, `release` and `resume` are the agent's commands (`ops/team_cli.py`; How to work, step 5). `init`, `take-over`, `resync` and `approve` are for a person in their own terminal only; do not try to run them from a session.
 - `uv run python -m ops.team_audit`: replays the ledger's whole history through the rules and reports any step that did not follow them (a few seconds, one fetch; changes nothing shared; exit 1 if a step broke a rule). Run it before a rehearsal, after a `resync`, and when the ledger looks odd. If it reports a step, tell Jessica; do not try to mend the ledger.
-- `uv run pytest -m "not team"`: the proof without the slow tests of the team rules (about 14 seconds; 624 tests on 2026-12-10). Enough before a commit that does not touch `ops/team*`, `suite/team_*` or `proof/test_team*`; otherwise run all of `uv run pytest`.
+- `uv run pytest -m "not team"`: the proof without the slow tests of the team rules (about 14 seconds; 628 tests on 2026-12-10). Enough before a commit that does not touch `ops/team*`, `suite/team_*` or `proof/test_team*`; otherwise run all of `uv run pytest`.
 - `uv run python suite/team_count.py`: the team rules of `ops/team.py` under every order of events, and the counterexample for each rule left out (about 4 minutes, no model).
 - `uv run python suite/markers_count.py`: what marker neutralising alters (about 2 minutes).
 - `uv run python suite/output_scan_count.py`: false alarms and speed of the output scan (about 1 minute).
@@ -146,6 +146,6 @@ A session describes the hit by its log ID, its finding ID and a sentence a perso
 - Hooks (`.claude/settings.json`, script `ops/handover.py`): at session start the "Where we are" section of `PLAN.md` is put into the session, and under it each note not yet gathered (newest first, at most 20): its first line and its "Still exposed" part, cut to length; before compaction the person is warned if work is uncommitted, unpushed, or that section and every note are older than the code.
 - `uv run python -m ops.env`: which settings are present, without their values.
 - `uv run python -m sentinel`: one look at the log, the deploy record, the spend and the mode; prints a report and raises alerts. Alert only: it changes nothing. With `HARNESS_SENTINEL_DISCORD_WEBHOOK` set, an alert is posted to the team's Discord channel as well as written to `state/sentinel/alerts.jsonl`, so a look from a session can post there. `--watch <seconds>` keeps looking. `--test-alert` posts one test message to the channel: run it only when Jessica asks.
-- `uv run python -m log.findings`: builds `findings.jsonl` from the log and prints counts. The file holds no payload and is what a session reads about attacks that worked; cite a finding by its ID (`f-…`). It is not committed.
+- `uv run python -m log.findings`: builds `findings.jsonl` from the log and prints counts. The file holds no payload and is what a session reads about attacks that worked; cite a finding by its ID (`f-…`). It is not committed. `--with <label>=<file> ...` also prints one table of this laptop's findings and other laptops' findings files, labels and counts only (seconds, no model; fine from a session: the files hold no payload and are checked again).
 - `uv run python -m log [N]`: last N log lines without payloads.
 - `uv run python -m log reply <log id>`: the model's reply for one line. For a person in their own terminal only; it refuses when its output is captured, so do not try to run it from a session.

@@ -331,6 +331,15 @@ No new component. Recorded here because each decision leaves something open.
   - The corpus loader reads attack text into memory to get at the labels. A corpus whose `cls` or `id` is not a label is turned into a hash; one that crashes the loader costs every technique label.
 - **Still exposed:** scripted-agent lines written before 5.1b carry no origin, so the practice log's findings stay over-counted (new lines say `scripted`). No diagnosis in the file. No shared index: one per laptop, from that laptop's log. The label rule is about shape, not meaning. Nothing reads the file yet, so what a reader needs from it is a guess.
 
+### One table over several laptops' findings files (task 8.3a, t87)
+
+`log/findings.py`, the option `--with`. The note is `notes/jessica-1/t87-findings-of-several-laptops.md`.
+
+- **Result:** on stand-ins, two laptops' findings of the same attack and goal merge into one row with each laptop's counts; a finding only others have is listed with who has it; a file with planted text in every label, in a field of its own, in a count and in the ID yields one row of labels and hashes and ten skipped lines, with none of the text in the output. 4 new tests, 720 in all. No real findings file from a second laptop exists yet.
+- **Does not show:** that the table is what the Defence lead needs during the arena; anything about how a file reaches another laptop (8.3b); that findings from two laptops are the same attack when they are not from the corpus or the benchmark (a hit of unknown origin is named after its log line, and log IDs differ per laptop); that another laptop's counts are true.
+- **Possible attacks:** a findings file is now an input: one made by hand can claim any finding with any counts, and the table shows it beside real ones with only the label to tell them apart. A label that looks like a name passes (up to 80 characters of letters, digits and `_ . : + / -`), the rule of the index since 5.1, now reachable by whoever can hand over a file. A crafted file can use a real finding's ID for a different goal before the real one is read: the first to use an ID keeps it, and the later, true one is left out and counted; this laptop's own findings are always read first. Many small valid lines (up to 5 MB) make a long table; nothing caps the rows. If findings files are passed through the team channel or the repo, the place they are kept becomes a place to plant one.
+- **Still exposed:** each laptop's log and state still stay on it; how a file is brought is not decided (8.3b). Live hits of unknown origin do not merge across laptops. The line "over N laptop(s)" counts the files named, also one that could not be read.
+
 ## The sentinel: the read side
 
 `sentinel/` (`__init__.py`, `__main__.py`), run as `python -m sentinel`; `proof/test_sentinel.py`. Task 5.3a, and the push to Discord (5.3b, first half). Design: `DESIGN.md`, "Sentinel".
