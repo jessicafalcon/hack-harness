@@ -1245,7 +1245,18 @@
     "notes/jessica-3/"
    ],
    "status": "landed"
+  },
+  {
+   "id": "t205",
+   "owner": "jessica-3",
+   "scope": [
+    "DESIGN.md",
+    "EXPOSURES.md",
+    "FINDINGS.md",
+    "PLAN.md"
+   ],
+   "status": "open"
   }
  ],
- "version": 204
+ "version": 205
 }
