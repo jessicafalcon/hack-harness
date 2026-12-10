@@ -57,7 +57,7 @@ It shows each setting as set or missing, never the value.
 
 - **The stand-ins are a proposal.** Say on Thursday if yours does not suit you.
 - **A session name is you and a number,** one per agent session you have open. The part before the number is how the rules know whose session it is.
-- **Until Jessica hands the folders over** (`ops/team_owners.json`), every owned folder is hers and a landing of yours there waits for her yes. **[Jessica: hand over before or after the first landings below?]**
+- **The folders were handed over on 2026-12-10** (`ops/team_owners.json`): a landing in a folder that is another person's waits for that person's yes, and a landing in your own does not.
 - **`proof/`, the notes under `notes/` and the four written records** (`PLAN.md`, `DESIGN.md`, `FINDINGS.md`, `EXPOSURES.md`) belong to nobody, so no task waits for an approval to add its tests or its note.
 
 ## 5. What to read, and what your agent reads
@@ -106,7 +106,7 @@ These refuse when an agent runs them. Do not ask an agent to try, and do not run
 
 | Command | What it does | Whose call |
 |---|---|---|
-| `uv run python -m ops.team approve <task> --by <name>` | Says yes to one exact change in a folder you own. Read what it shows before typing yes | The folder's owner |
+| `uv run python -m ops.team approve <task> --by <name>` | Says yes to one exact change in a folder you own. Read what it shows before typing yes. The answer is the word `yes` exactly, and the last line must say "approved": a line starting "Refused:" or "Stopped:" means nothing was recorded | The folder's owner |
 | `uv run python -m ops.team take-over <task> --by <name>` | Frees a task whose session is gone. The task is released, not handed on | **[Jessica: the session's own person, or only you?]** |
 | `uv run python -m ops.team resync --by <name>` | Records a commit that reached `main` outside the rules | Jessica |
 | `uv run python -m ops.mode set <normal\|read-only\|off> --by <name>` | Safe mode for the service | Sofia; Jessica stands in |

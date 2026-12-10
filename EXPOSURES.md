@@ -553,3 +553,30 @@ Nothing was built or measured; four roles were given to four people, and who dec
   - The login: the command now hands every call to the remote to the GitHub CLI's stored login. Whoever can run a command as the person can land as them, with no prompt; the keychain's prompt, annoying as it was, was the only moment a person was asked. A `gh` earlier on the PATH than the real one would be handed the request for the login.
   - Availability of GitHub: every claim and landing needs it. If it is unreachable or the account is locked, nothing lands; each laptop still has a full clone and plain Git.
 - **Still exposed:** everything above. No enforcement on GitHub's side, no identity behind a session name, a check of the ledger's history that runs only when someone runs it and that believes names and proofs (F47), approvals that rest on a typed name and on the lander's own copy of the code, `proof/` and the records owned by nobody, the proof run trusted to each laptop, and one shared repo whose loss stops all landings. Since the switch, a direct push to `main` halts the team until a person runs `resync`. The instruction in `CLAUDE.md` and the hook stand in the way of a session doing it by mistake; neither stops a person, a session without the hook, or a push hidden from the hook.
+
+### The owners table handed over (task 8.2, t67)
+
+`ops/team_owners.json`. The task's own note is `notes/jessica-1/t67-owners-handed-over.md`.
+
+- **Result:** a change under `targets/`, `recorder/`, `sentinel/` or `ops/` (but for the five team files) by a session that is not Sofia's waits for `approve --by sofia`; under `attacks/` or `fanout/` by a session that is not Carlos's, for `approve --by carlos`. Jessica keeps `defence/`, `suite/`, `skills/`, `.claude/`, `CLAUDE.md`, `AGENTS.md`, `proof/conftest.py`, `pyproject.toml`, `uv.lock` and the team files. The hand-over itself did not wait.
+- **Does not show:** that Sofia or Carlos can run `approve` on their own laptops; that the split suits the work.
+- **Possible attacks:** `--by` takes any name, so anyone at a terminal can type `--by sofia`; only the terminal stands between a session and an approval. `ops/handover.py`, `ops/notes.py` and `ops/freeze.py` are now Sofia's though they hold rules Jessica set (what reaches every session start, what a note is, what a freeze allows): a change to them needs Sofia's yes and not Jessica's.
+- **Still exposed:** a `jessica-1` task on Sofia's or Carlos's paths waits for their `approve` whether or not their laptop is set up; if one is not there, the work waits or Jessica types their name. Gabe owns nothing.
+
+### Two tasks open together, and a landing that waited for approval (task 8.2, t69 and t70)
+
+Nothing built. The notes are `notes/jessica-1/t69-two-sessions-at-once.md` and `notes/sofia-1/t70-claude-md-names-owners.md`.
+
+- **Result:** t69 (`jessica-1`) and t70 (`sofia-1`, from a second clone on Jessica's laptop) were open at once; an overlapping claim was refused across clones; t70 changed one sentence of `CLAUDE.md`, passed the proof, was published as `review/t70`, waited, was approved by Jessica at a terminal and landed with the same work; t69 then landed replayed over it. `uv run python -m ops.team_audit`: every step followed the rules, one approval. One sitting, one run of each step.
+- **Does not show:** two people, two laptops or two logins (one session typed for both names, one command after another); two landings racing for the line; an approval by Sofia or Carlos; a change to the work after an approval; what the first proof costs a teammate in time.
+- **Possible attacks:** a session can open a task under any person's name, and the name decides whose paths land without waiting: a session that calls itself `jessica-2` lands on Jessica's paths with no approval, and nothing ties a name to a person or a login. An owner who types yes on a session's word, without reading what `approve` shows, approves whatever is on the review branch. A session told "approved" that finds no approval is under pressure to get the work in another way; that it stopped and asked is `CLAUDE.md` being followed, not a check. The sentence t70 added to `CLAUDE.md` repeats the owners file and no test holds the two together; the file is what the command reads.
+- **Still exposed:** the second clone and its task folder are still on the laptop. A session name is not tied to a person.
+
+### The approve that was not found (t74)
+
+Nothing built. The note is `notes/jessica-1/t74-first-approve-reviewed.md`.
+
+- **Result:** one approval of t70 reached the ledger, committed at 11:56:32 on 2026-12-10; Jessica says she answered yes at an earlier run, of which the ledger holds nothing. `status` and `land` read GitHub each time, so the session's looks that found no approval were true when made.
+- **Does not show:** what the first run printed. That the first answer was not the exact word is the likeliest of four ways and is not shown.
+- **Possible attacks:** a person who believes they approved and a session that finds no approval disagree with nothing to settle it; the easy way out is to tell the session to get the work in anyway. A refusal by `approve` is one line after a screen of the change and can be missed.
+- **Still exposed:** a run of `approve` that records nothing leaves no trace, on the ledger or in a file. The answer must be exactly `yes`. Sofia and Carlos will meet this on their first approval.

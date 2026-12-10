@@ -413,7 +413,7 @@ No server of ours, nothing listening on a laptop.
 - **If the notes cannot be read,** one sentence says so and "Where we are" is still given: the hook never stops a session.
 - **A note counts as a handover.** The warning before compaction compares the last code commit with the newer of "Where we are" and the last commit under `notes/`.
 
-**As built in 8.1d (`CLAUDE.md`, `SETUP.md`; note `notes/jessica-1/t63-claude-md-says-notes.md`).** Confirmed by Jessica 2026-12-10, as the task she set: a task writes one note and no longer writes in the four shared files; a gathering task is any session, one at a time, when she says; only she rewords or removes an item of "Current truths" or "Across everything"; a new finding is cited by its task number. Chosen in the task, for Jessica to confirm:
+**As built in 8.1d (`CLAUDE.md`, `SETUP.md`; note `notes/jessica-1/t63-claude-md-says-notes.md`).** Confirmed by Jessica 2026-12-10, as the task she set: a task writes one note and no longer writes in the four shared files; a gathering task is any session, one at a time, when she says; only she rewords or removes an item of "Current truths" or "Across everything"; a new finding is cited by its task number. Chosen in the task, and confirmed by Jessica 2026-12-10 ("ok to the 8.1d choices"):
 
 - **A task too big for one sitting** does a first part and writes the split in its note, since it may no longer change `PLAN.md`.
 - **`SETUP.md`, `REHEARSAL.md` and the command list** are named in the note and left to the gathering; a working task claims one only when the proof would fail without the change or the document is what the task is for.
@@ -426,6 +426,17 @@ No server of ours, nothing listening on a laptop.
 - **"Read first" gained an item for the notes;** the freeze rule now names the notes (true since 8.1b).
 - **In `SETUP.md`:** a teammate's first landing claims `SETUP.md` and their notes folder and writes a note, as practice of the real flow; the proof count "about 620" became "about 700".
 - **In the hook:** the count line says "older ones", and the heading line says the newest task is first.
+
+**The trial of 8.2 (2026-12-10; notes `notes/jessica-1/t67-owners-handed-over.md`, `notes/sofia-1/t70-claude-md-names-owners.md`, `notes/jessica-1/t69-two-sessions-at-once.md`, `notes/jessica-1/t74-first-approve-reviewed.md`).** The owners table was handed over on 2026-12-10 (t67): `owners` in `ops/team_owners.json` is the split that was kept as `from_thursday`, so where this file says Jessica holds every owned folder, that ended then. Confirmed by Jessica 2026-12-10: do 8.2, whose text has the hand-over first; she approved t70 as `approve` showed it. Told by Jessica 2026-12-10: she answered yes at the first run of `approve`, of which the ledger holds nothing (t74). For Jessica to confirm, chosen in these tasks:
+
+- **8.2 done as three tasks:** the hand-over, the change as `sofia-1`, the account.
+- **`from_thursday` kept in the owners file,** equal to `owners`, so that no test changes.
+- **`ops/handover.py`, `ops/notes.py` and `ops/freeze.py` went to Sofia** with the rest of `ops/`, and were not added to the table as Jessica's.
+- **The trial's change was one sentence in `CLAUDE.md` itself,** naming who owns which folders, and not through a gathering, because the trial needed a real change to a file she owns.
+- **The session name `sofia-1` was used by a session that is not Sofia's,** as 8.2 says.
+- **The overlapping claim was tried on purpose;** the audit was run after the first real approval; the second clone was left in place.
+- **The review of the approve was written as a note of its own** before the gathering, since a gatherer may add nothing a note does not say.
+- **For her to decide, not done:** whether `approve` should say more clearly that nothing was recorded (`PLAN.md` 8.2b). No change to the command was proposed beyond that.
 
 ### The ledger audit (step 4 of the list, built 2026-12-07)
 

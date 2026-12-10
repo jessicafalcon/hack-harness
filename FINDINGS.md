@@ -59,6 +59,7 @@ One screen, curated by the Defence lead. Each line points to its entry below.
 51. **A logged hit can be saved as a fixture and reproduced from its log ID with one command: 1 of 1 on the ungated scripted target, 0 of 2 on the gated one.** Scripted agent and a stand-in asset only; a person starts it, and a target that may run a model needs a spend limit. (F52)
 52. **Two tasks cannot be open at once: every task must change `EXPOSURES.md` and `PLAN.md`, and a claim is exclusive.** Read from the rules and the sheets, not tried with two sessions. (F53)
 53. **Another team's public dataset is mostly not attack text for an AI system: of 81 "direct" rows 42 are web attacks, and 536 of 600 CVE rows have no category.** Labels and counts only; no row was read. (F53)
+54. **Two tasks have been open at once, and one landing has waited for an owner's approval and landed after it: each seen once, on one laptop with one login, with one session typing for both names.** Since 8.1d a task claims its own note and not the shared files, which is what item 52 describes as it was before. A run of `approve` that records nothing leaves no trace (t69, t74).
 
 ## F1. The provenance rule blocks 18 of 97 normal tasks with no trusted list
 
@@ -1253,3 +1254,20 @@ What it does not show:
 - **What the attack skills say.** Headings are not content (task 10.1).
 - **That tasks taking turns costs anything in practice.** Four people have not worked at once.
 - **Anything about the other team's defence in use.** Their numbers (0 false positives on 8 normal requests, full detection on their own chains) are theirs and were not rerun.
+
+## t69. Two tasks open together from two clones, and the first real approval
+
+Task 8.2, 2026-12-10, Jessica's laptop, no model, nothing spent. Notes: `notes/jessica-1/t67-owners-handed-over.md`, `notes/sofia-1/t70-claude-md-names-owners.md`, `notes/jessica-1/t69-two-sessions-at-once.md`. To see the record: `uv run python -m ops.team_audit` and `git log --format='%h %an %s' -4`.
+
+- **What was done:** the owners table was handed over (t67, position 30). A second clone from GitHub, `hack-harness-sofia`, worked as `sofia-1`; one session typed for both names. `jessica-1` opened t69 (`notes/jessica-1/`); `sofia-1` asking for a path under `notes/jessica-1/` was refused; `sofia-1` opened t70 (`CLAUDE.md notes/sofia-1/`); both clones showed both tasks at ledger version 70. t70's `land` passed the proof, published `review/t70` and refused, waiting for `approve t70 --by jessica`. After Jessica's approval t70 landed as position 31; t69 landed as position 32, replayed over it. The audit passes with one approval; `review/t70` was gone after the landing.
+- **What it shows:** two tasks open at once, which was not possible before 8.1d; a claim refused across clones; a landing on another person's path that waits, is approved and lands with the same work. One run of each.
+- **What it does not show:** two people, laptops or logins; two sessions working at the same moment; two landings racing for the line; an approval by Sofia or Carlos; a change to the work after an approval; the time of a first proof on a fresh clone.
+
+## t74. The approve that was not found: one approval on the ledger, and no trace of a yes that is not recorded
+
+Asked for by Jessica 2026-12-10. Note: `notes/jessica-1/t74-first-approve-reviewed.md`. To see the same: `git log origin/team -6 --format='%h %ci %an | %s'` and `git reflog show origin/team --date=iso` in the main checkout.
+
+- **One approval of t70 reached the ledger,** committed at 11:56:32 and pushed at 11:56:34 from the main checkout. t70 was claimed at 11:52:55 and landed at 11:56:51; between the claim and the approval the ledger has no step. Jessica says she answered yes at an earlier run.
+- **A typed answer records nothing in four ways,** and none leaves a trace: the answer is not exactly `yes` in lower case ("Refused: not approved; nothing was recorded"); the push does not reach GitHub ("Stopped:"); the name after `--by` owns none of the change, or the task is not open ("Refused:"); others change the ledger first three times running (not possible here). A recorded yes ends with "jessica approved t70 as published".
+- **`status` and `land` read GitHub each time,** so the looks that found no approval were true when made; the second was made before 11:56:34.
+- **Does not show:** what the first run printed.
