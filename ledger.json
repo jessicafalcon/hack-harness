@@ -836,7 +836,21 @@
     "proof/test_fanout_allow.py"
    ],
    "status": "open"
+  },
+  {
+   "id": "t131",
+   "owner": "jessica-1",
+   "scope": [
+    ".env.example",
+    "notes/jessica-1/",
+    "ops/dispatch.py",
+    "proof/conftest.py",
+    "proof/test_dispatch.py",
+    "proof/test_sentinel.py",
+    "sentinel/__init__.py"
+   ],
+   "status": "open"
   }
  ],
- "version": 130
+ "version": 131
 }
