@@ -22,9 +22,9 @@
   }
  ],
  "halted": [],
- "head": "0e9372abdb3b970f2a057d7bfb80bc4557dfca6b",
+ "head": "92cda665e7b224457622b2dd15c976d039edd3ac",
  "outside": [],
- "positions": 53,
+ "positions": 54,
  "tasks": [
   {
    "id": "t1",
@@ -781,8 +781,8 @@
     "ops/env.py",
     "proof/test_dispatch.py"
    ],
-   "status": "open"
+   "status": "landed"
   }
  ],
- "version": 119
+ "version": 120
 }
