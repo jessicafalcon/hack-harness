@@ -11,9 +11,9 @@
    "task": "t78"
   }
  ],
- "head": "1c9041760750f7e26d6dc55cd31921b2c9ed15e4",
+ "head": "2a0d855accd8b69b56d86ea438bfca16dcb20f44",
  "outside": [],
- "positions": 39,
+ "positions": 40,
  "tasks": [
   {
    "id": "t1",
@@ -611,8 +611,8 @@
     "PLAN.md",
     "REHEARSAL.md"
    ],
-   "status": "open"
+   "status": "landed"
   }
  ],
- "version": 89
+ "version": 90
 }
