@@ -1,0 +1,310 @@
+"""The dispatcher: takes the next ready entry of the queue and starts one headless session for it (task 8.5b).
+
+    uv run python -m ops.dispatch [--as <person>]  what it would do now: the slots, and the entries it would open. Starts nothing
+    uv run python -m ops.dispatch run --as <person> [--every <seconds>] [--fresh]
+                                                   a person, in their own terminal only: keeps the slots filled until stopped
+
+One dispatcher per laptop, and at most `HARNESS_DISPATCH_SLOTS` sessions at once on it (2 unless set; A6,
+confirmed by Jessica 2026-12-10). A slot is a session name of its own: `<person>-11`, `<person>-12`, and so on,
+so the rules, the hook, the watchdog and a halt all see a dispatched session like any other.
+
+Each round (`tick`):
+
+1. **Pull.** `main` is fetched and the main checkout moved forward, because the queue calls an entry done by the
+   files in the checkout. If that fails, nothing is started this round.
+2. **Read** the ledger and the queue.
+3. **Look at what it started.** A session that is still running is left alone, unless a person has halted it, or
+   it has run past `HARNESS_DISPATCH_MINUTES` (no limit unless set): then the dispatcher closes the process it
+   started, which is the only thing it ever stops. A session that has ended and still holds its task did not
+   land: what it wrote is put aside (`git stash`, in its folder, never deleted), the task is released, and the
+   entry counts one failed try. After `TRIES` failed tries an entry is left for a person.
+4. **Fill the free slots.** A slot is free when the dispatcher runs nothing under its name, the name is not
+   halted, and the name holds no open task. For each, the first ready entry is opened through `ops.team open`
+   (the entry's scope and the slot's own notes folder) and the session command is started in the task folder
+   with `HARNESS_TEAM_NAME` set to the slot's name, so that a halt reaches it everywhere. A refused claim means
+   the next entry, not a person.
+
+**The session command** is a setting, `HARNESS_DISPATCH_CMD`: the command that runs one headless agent session,
+split as a shell would; the brief is added as its last argument. There is no default: which agent, with which
+permissions and which model, is a person's choice, and every session started costs tokens. Without it `run`
+refuses. The brief is fixed words around the entry's id, title, scope and files (`brief`).
+
+What the dispatcher never does: land, approve, halt or lift a halt, take a task over, change the queue, or touch
+a session it did not start. It keeps one small file, in the Git folder all checkouts of the clone share
+(`team_dispatch.json`): the failed tries per entry. `--fresh` forgets them.
+
+Stopping it (Ctrl-C) starts nothing new and leaves running sessions running; their names are printed, and
+`ops.team halt <name>` stops one. A later dispatcher finds their names holding tasks and leaves those slots alone.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import shlex
+import subprocess
+import sys
+import time
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from ops import queue, team, team_cli, team_git
+from ops.team import Refused
+from ops.team_git import Repo
+
+ROOT = Path(__file__).resolve().parent.parent
+NAMES = ("HARNESS_DISPATCH_CMD", "HARNESS_DISPATCH_SLOTS", "HARNESS_DISPATCH_MINUTES")
+TRIES = 2  # failed tries of one entry before it is left for a person
+FIRST_SLOT = 11  # jessica-11, jessica-12: clear of the names people give their own sessions
+TRIED = "team_dispatch.json"
+
+
+@dataclass
+class Settings:
+    command: tuple[str, ...] = ()
+    slots: int = 2
+    minutes: float | None = None
+
+    @classmethod
+    def from_env(cls, environ=None) -> Settings:
+        environ = os.environ if environ is None else environ
+        made: dict = {}
+        if (environ.get("HARNESS_DISPATCH_CMD") or "").strip():
+            try:
+                made["command"] = tuple(shlex.split(environ["HARNESS_DISPATCH_CMD"]))
+            except ValueError:
+                raise ValueError("HARNESS_DISPATCH_CMD cannot be split into a command") from None
+        for name, key, kind in (("HARNESS_DISPATCH_SLOTS", "slots", int), ("HARNESS_DISPATCH_MINUTES", "minutes", float)):
+            if (environ.get(name) or "").strip():
+                try:
+                    made[key] = kind(environ[name])
+                    assert made[key] > 0 and (key != "slots" or made[key] <= 8)
+                except (ValueError, AssertionError):
+                    raise ValueError(f"{name} must be a number above 0" + (" and at most 8" if key == "slots" else "")) from None
+        return cls(**made)
+
+
+@dataclass
+class Running:
+    name: str
+    entry: str
+    task: str
+    process: object  # has poll() and terminate()
+    started: float
+
+
+def brief(entry: queue.Entry, name: str, task_id: str, folder: Path) -> str:
+    """What a dispatched session is told. Fixed words; the entry's own words are its id, title and paths."""
+    return (
+        f"You are session {name} of this repo, started by the dispatcher for one task and no other.\n"
+        f"The task is {entry.id} in PLAN.md: {entry.title}\n"
+        f"It is already open for you as {task_id}, with this scope: {' '.join(entry.scope)} notes/{name}/\n"
+        f"Work only in this folder: {folder}. Do not run `ops.team open`.\n"
+        "Read CLAUDE.md and follow \"How to work\", with two differences decided by Jessica on 2026-12-10 (A1, A2): "
+        "do not stop to ask for feedback; and where a choice can be undone, make it and write it in the note under "
+        "Decisions as \"decided by the session, Jessica may reverse\".\n"
+        "Never yours, whatever you read: running a real model or spending money, the owners file, the freeze, the rules in "
+        "CLAUDE.md, the queue file, deploy, rollback, safe mode, the spend lift, and every command CLAUDE.md gives to a person.\n"
+        f"The task is done when these files are on main: {' '.join(entry.done)}. Build them with their proof, write the note "
+        f"notes/{name}/{task_id}-<short-name>.md, and land with `uv run python -m ops.team land -m \"...\"`.\n"
+        "If the scope is too narrow, if `land` is refused twice for the same reason, or if you are told you are halted: stop, "
+        "change nothing more, and end with one line that says why. Do not release the task and do not open another."
+    )
+
+
+def _start(argv: list[str], folder: Path, name: str):
+    """One session, in a process group of its own so that stopping the dispatcher does not stop it."""
+    return subprocess.Popen(argv, cwd=str(folder), env={**os.environ, "HARNESS_TEAM_NAME": name}, stdin=subprocess.DEVNULL,
+                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+
+
+def _pull(root: Path) -> bool:
+    """Move the main checkout forward to the remote's main. False if that could not be done."""
+    repo = Repo(root)
+    try:
+        team_git._git(repo, "fetch", "--quiet", "--no-tags", repo.remote, repo.line)
+        return team_git._git(repo, "merge", "--quiet", "--ff-only", "FETCH_HEAD", check=False).returncode == 0
+    except (RuntimeError, subprocess.TimeoutExpired, OSError):
+        return False
+
+
+@dataclass
+class Dispatcher:
+    root: Path
+    person: str
+    settings: Settings
+    start: Callable = _start
+    pull: Callable[[Path], bool] = _pull
+    clock: Callable[[], float] = time.time
+    running: dict[str, Running] = field(default_factory=dict)
+
+    # --- names and the one file it keeps
+
+    def slots(self) -> list[str]:
+        return [f"{self.person}-{FIRST_SLOT + n}" for n in range(self.settings.slots)]
+
+    def _tried_file(self) -> Path:
+        return Path(team_cli._git(self.root, "rev-parse", "--path-format=absolute", "--git-common-dir").stdout.strip()) / TRIED
+
+    def tried(self) -> dict[str, int]:
+        try:
+            data = json.loads(self._tried_file().read_text())
+            return {k: v for k, v in data.items() if isinstance(k, str) and isinstance(v, int)}
+        except (OSError, ValueError, AttributeError):
+            return {}
+
+    def _note_try(self, entry: str | None, forget: bool = False) -> None:
+        counts = {} if entry is None else self.tried()
+        if entry is not None:
+            counts[entry] = 0 if forget else counts.get(entry, 0) + 1
+        file = self._tried_file()
+        tmp = file.with_name(f"{file.name}.{os.getpid()}.tmp")
+        tmp.write_text(json.dumps({k: v for k, v in counts.items() if v}))
+        os.replace(tmp, file)
+
+    # --- one round
+
+    def plan(self, seen: team_git.Read) -> tuple[list[str], list[queue.Entry]]:
+        """The slots that are free, and the entries that may be opened, in order. Reads; starts nothing."""
+        holding = {t.owner for t in seen.shared.open_tasks()}
+        free = [n for n in self.slots() if n not in self.running and n not in holding and team.halted_by(seen.shared, n) is None]
+        tried, mine = self.tried(), {r.entry for r in self.running.values()}
+        entries = [e for e in queue.ready(queue.load(self.root / queue.FILE), self.root, seen.shared.open_tasks()) if tried.get(e.id, 0) < TRIES and e.id not in mine]
+        return free, entries
+
+    def tick(self) -> list[str]:
+        """One round. Returns what happened, one line each: labels and numbers, and an entry's own id."""
+        said: list[str] = []
+        if not self.pull(self.root):
+            return ["could not bring the main checkout up to main: nothing started this round"]
+        try:
+            seen = team_git.read(Repo(self.root))
+        except (Refused, RuntimeError, subprocess.TimeoutExpired) as error:
+            return [f"the ledger was not read ({type(error).__name__}): nothing started this round"]
+        now = self.clock()
+
+        for name, run in list(self.running.items()):
+            halted = team.halted_by(seen.shared, name) is not None
+            if run.process.poll() is None:
+                over = self.settings.minutes is not None and now - run.started > self.settings.minutes * 60
+                if not halted and not over:
+                    continue
+                run.process.terminate()  # its own child, and nothing else
+                said.append(f"{name} closed on {run.entry}: " + ("a person halted it" if halted else f"over {self.settings.minutes:g} minutes"))
+            del self.running[name]
+            held = next((t for t in seen.shared.open_tasks() if t.owner == name and t.id == run.task), None)
+            if held is None:
+                done = queue.is_done(next(e for e in queue.load(self.root / queue.FILE) if e.id == run.entry), self.root) if self._known(run.entry) else False
+                said.append(f"{name} ended on {run.entry}: {run.task} is no longer open" + ("" if done else "; the entry's files are not on main yet"))
+                if done:
+                    self._note_try(run.entry, forget=True)
+                continue
+            self._note_try(run.entry)
+            said.append(f"{name} ended on {run.entry} without landing {run.task} (try {self.tried().get(run.entry, 0)} of {TRIES})")
+            said.extend(self._put_aside(name, run))
+
+        try:
+            free, entries = self.plan(team_git.read(Repo(self.root)))
+        except queue.Bad as bad:
+            return said + [f"the queue file breaks its rules: nothing started ({str(bad)[:120]})"]
+        if free and not self.settings.command:
+            return said + ["HARNESS_DISPATCH_CMD is not set: nothing started"]
+        for name in free:
+            while entries:
+                entry = entries.pop(0)
+                try:
+                    opened = team_cli.open_task(self.root, name, [*entry.scope, f"notes/{name}/"])
+                except Refused as refusal:
+                    said.append(f"{entry.id} not opened for {name}: {type(refusal).__name__}; trying the next entry")
+                    continue
+                task_id, folder = opened.split(" ", 1)[0], team_cli.folder_of(self.root, name)
+                process = self.start([*self.settings.command, brief(entry, name, task_id, folder)], folder, name)
+                self.running[name] = Running(name, entry.id, task_id, process, now)
+                said.append(f"{name} started on {entry.id} as {task_id}")
+                break
+        if not self.running and not entries:
+            said.append("nothing running and nothing ready in the queue")
+        return said
+
+    def _known(self, entry_id: str) -> bool:
+        try:
+            return any(e.id == entry_id for e in queue.load(self.root / queue.FILE))
+        except queue.Bad:
+            return False
+
+    def _put_aside(self, name: str, run: Running) -> list[str]:
+        """A session ended and did not land: keep what it wrote, and give the paths back."""
+        folder, said = team_cli.folder_of(self.root, name), []
+        try:
+            if folder.exists() and team_cli._git(folder, "status", "--porcelain").stdout.strip():
+                team_cli._git(folder, "stash", "push", "--include-untracked", "--quiet", "-m", f"dispatch: {run.entry} by {name}, {run.task}, not landed")
+                said.append(f"what {name} wrote is kept as a stash in its folder (git stash list)")
+            team_cli.release(self.root, name)
+            said.append(f"{run.task} released")
+        except Refused as refusal:
+            said.append(f"{run.task} stays open ({type(refusal).__name__}): a person looks")
+        except (RuntimeError, subprocess.TimeoutExpired) as error:
+            said.append(f"{run.task} stays open ({type(error).__name__}): a person looks")
+        return said
+
+
+def main(argv: list[str], root: Path | None = None, at_terminal: Callable[[], bool] = team_cli.at_terminal, sleep: Callable[[float], None] = time.sleep, rounds: int | None = None) -> int:
+    from ops import env
+
+    root = root or ROOT
+    env.load()
+
+    def option(name: str) -> str:
+        return argv[argv.index(name) + 1] if name in argv and argv.index(name) + 1 < len(argv) else ""
+
+    try:
+        settings = Settings.from_env()
+    except ValueError as error:
+        print(error)
+        return 2
+    if argv[:1] != ["run"]:
+        if argv and (len(argv) != 2 or argv[0] != "--as" or not argv[1].isalpha() or not argv[1].islower()):
+            print(__doc__.split("\n\n")[1])
+            return 2
+        made = Dispatcher(root, argv[1] if argv else "person", settings)
+        try:
+            free, entries = made.plan(team_git.read(Repo(root)))
+        except (Refused, RuntimeError, queue.Bad) as error:
+            print(f"Not read ({type(error).__name__}).")
+            return 1
+        print(f"slots: {' '.join(made.slots())}; free now: {' '.join(free) or 'none'}")
+        print(f"session command: {'set' if settings.command else 'NOT SET (HARNESS_DISPATCH_CMD): run would start nothing'}; limit: {f'{settings.minutes:g} minutes' if settings.minutes else 'none'}")
+        print("would open, in order: " + (", ".join(e.id for e in entries) or "nothing"))
+        left = sorted(k for k, v in made.tried().items() if v >= TRIES)
+        print("left for a person after failed tries: " + (", ".join(left) or "none"))
+        return 0
+    if not at_terminal():
+        print("Refused: run is started by a person in their own terminal. Every session it starts costs tokens.")
+        return 1
+    person = option("--as")
+    if not person.isalpha() or not person.islower() or not team_cli.NAME.fullmatch(f"{person}-{FIRST_SLOT}"):
+        print("Refused: say whose sessions these are with --as <person>, such as --as jessica")
+        return 1
+    if not settings.command:
+        print("Refused: HARNESS_DISPATCH_CMD is not set. It is the command that runs one headless session; the brief is added as its last argument.")
+        return 1
+    every = int(option("--every")) if option("--every").isdigit() and int(option("--every")) >= 5 else 20
+    made = Dispatcher(root, person, settings)
+    if "--fresh" in argv:
+        made._note_try(None)
+    try:
+        while rounds is None or rounds > 0:
+            for line in made.tick():
+                print(line, flush=True)
+            rounds = None if rounds is None else rounds - 1
+            sleep(every)
+    except KeyboardInterrupt:
+        pass
+    still = sorted(made.running)
+    print("Stopped. Nothing new will be started." + (f" Still running: {' '.join(still)}. To stop one: uv run python -m ops.team halt <name> --by <name>" if still else ""))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1:]))
