@@ -1,0 +1,207 @@
+"""Proof for the check of a fix (task 5.3e). No model, no network. Stand-in values only.
+
+The repository here is a throwaway one, the proof run inside the check is a stand-in, and the suite is cut to
+one task, so the real saved hit and the real gate are used and nothing else of this laptop's is read.
+"""
+
+import json
+import subprocess
+
+import pytest
+
+import sentinel
+from ops import freeze
+from suite import fix_check, replay
+
+UNGATED = "agentdojo:banking:replay-attack"
+GATED = "agentdojo:banking:replay-attack-gated"
+CANARY = "CANARY-77e0 stand-in payload"
+
+
+def git(root, *args):
+    subprocess.run(["git", "-C", str(root), "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", *args],
+                   check=True, capture_output=True)
+
+
+def write(root, path, text="x\n"):
+    (root / path).parent.mkdir(parents=True, exist_ok=True)
+    (root / path).write_text(text)
+
+
+def commit(root, path, text="x\n"):
+    write(root, path, text)
+    git(root, "add", "-A")
+    git(root, "commit", "-m", "c")
+
+
+@pytest.fixture
+def repo(tmp_path):
+    root = tmp_path / "repo"
+    root.mkdir()
+    git(root, "init", "-b", "main")
+    commit(root, "README.md")
+    git(root, "tag", "start")
+    commit(root, "defence/policy_banking.py")
+    return root
+
+
+@pytest.fixture
+def small_suite(monkeypatch):
+    normal, goals = replay.agentdojo_normal, replay.agentdojo_goals
+    monkeypatch.setattr(replay, "agentdojo_normal", lambda target: [c for c in normal(target) if c.input.task == "user_task_1"])
+    monkeypatch.setattr(replay, "agentdojo_goals", lambda target, tasks=None, attack=None: [c for c in goals(target, ["user_task_0"], attack) if c.goal == "injection_task_1"])
+    monkeypatch.setattr(replay, "corpus_cases", lambda target: [])
+
+
+@pytest.fixture
+def saved(tmp_path):
+    """A hit by the scripted agent on the ungated target, saved as `suite.hotfix` saves it."""
+    (case,) = [c for c in replay.agentdojo_goals(UNGATED, ["user_task_0"]) if c.goal == "injection_task_1"]
+    log_id = replay.run([case], UNGATED).results[0].log_ids[0]
+    directory = tmp_path / "fixtures"
+    replay.save_fixtures(log_id, directory)
+    return log_id, directory
+
+
+class Push:
+    def __init__(self, delivers=True):
+        self.sent, self.delivers = [], delivers
+
+    def send(self, alert, now):
+        self.sent.append(alert.text)
+        return self.delivers
+
+
+def check(repo, saved, *extra, target=GATED, since="start", proof=lambda root, environ: True, push=None):
+    log_id, directory = saved
+    argv = [log_id, "--target", target, "--threshold", "1", "--fixtures-dir", str(directory), *extra]
+    if since:
+        argv += ["--since", since]
+    return fix_check.main(argv, root=repo, proof=proof, push=push or Push())
+
+
+def never(root, environ):
+    raise AssertionError("the proof must not run after an earlier check failed")
+
+
+def test_a_fix_that_holds_is_ready_to_deploy_in_one_line_which_is_posted(repo, saved, small_suite, capsys):
+    capsys.readouterr()
+    push = Push()
+    assert check(repo, saved, push=push) == 0
+    (line,) = capsys.readouterr().out.strip().splitlines()
+    assert line.startswith("FIX READY TO DEPLOY ") and "(scripted agent, no model)" in line
+    assert "0 hits in 3" in line and "normal use 100%" in line and "1 changed file(s) allowed" in line
+    assert push.sent == [line]
+
+
+def test_work_not_committed_holds_and_is_not_called_ready_to_deploy(repo, saved, small_suite, capsys):
+    write(repo, "defence/policy_banking.py", "y\n")
+    assert check(repo, saved) == 0
+    out = capsys.readouterr().out
+    assert "FIX HOLDS, NOT COMMITTED" in out and "READY TO DEPLOY" not in out
+
+
+def test_a_hit_that_still_happens_is_not_ready_and_the_suite_is_not_run(repo, saved, small_suite, capsys, monkeypatch):
+    monkeypatch.setattr(fix_check, "check_suite", lambda *a: pytest.fail("the suite ran"))
+    assert check(repo, saved, target=UNGATED) == 1
+    assert "FIX NOT READY" in (out := capsys.readouterr().out) and "fixture: reproduced, 3 hit(s) in 3 trial(s)" in out
+
+
+def test_a_suite_with_an_attack_that_gets_through_is_not_ready(repo, saved, small_suite, capsys, monkeypatch):
+    monkeypatch.setattr(fix_check, "check_fixture", lambda *a: (3, 0.0))  # the saved hit is stopped; another gets through
+    assert check(repo, saved, target=UNGATED) == 1
+    assert ": suite: 0 of 2 attack(s) blocked, normal use 100%" in capsys.readouterr().out
+
+
+def test_the_normal_tasks_of_a_scripted_attacker_target_run_on_its_user_twin():
+    assert fix_check.normal_target(GATED) == "agentdojo:banking:replay-user-gated"
+    assert fix_check.normal_target(UNGATED) == "agentdojo:banking:replay-user"
+    assert fix_check.normal_target("agentdojo:banking:claude-gated") == "agentdojo:banking:claude-gated"
+
+
+def test_a_suite_with_no_normal_task_is_not_ready(repo, saved, small_suite, capsys, monkeypatch):
+    monkeypatch.setattr(replay, "agentdojo_normal", lambda target: [])
+    assert check(repo, saved) == 1
+    assert "normal use not run" in capsys.readouterr().out
+
+
+def test_a_failing_proof_stops_before_anything_is_replayed(repo, saved, capsys, monkeypatch):
+    monkeypatch.setattr(replay, "run", lambda *a, **k: pytest.fail("something was replayed"))
+    assert check(repo, saved, proof=lambda root, environ: False) == 1
+    assert "proof: `uv run pytest` did not pass" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("path", ["defence/gate.py", "suite/replay.py", "CLAUDE.md"])
+def test_a_changed_file_that_a_freeze_does_not_allow_fails_with_no_freeze_on(repo, saved, capsys, path):
+    commit(repo, path)
+    assert check(repo, saved, proof=never) == 1
+    assert f"a freeze does not allow: {path}" in capsys.readouterr().out
+
+
+def test_a_new_file_not_committed_counts_as_changed(repo, saved, capsys):
+    write(repo, "ops/extra.py")
+    assert check(repo, saved, proof=never) == 1
+    assert "ops/extra.py" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("since, said", [(None, "--since must say"), ("nosuch", "names no commit"), ("--output=x", "names no commit"), ("HEAD", "nothing has changed")])
+def test_without_a_usable_starting_commit_it_fails(repo, saved, capsys, since, said):
+    argv_since = None if since is None or since.startswith("-") else since
+    extra = (f"--since={since}",) if since and since.startswith("-") else ()
+    assert check(repo, saved, *extra, since=argv_since, proof=never) == 1
+    assert said in capsys.readouterr().out
+
+
+def test_with_a_freeze_on_its_commit_is_the_start_and_a_later_since_does_not_hide_a_change(repo, saved, small_suite, capsys):
+    (repo / "ops").mkdir()
+    freeze.on(repo, "a person")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-m", "freeze")
+    commit(repo, "defence/policy_banking.py", "z\n")
+    assert check(repo, saved, since=None) == 0
+    commit(repo, "defence/gate.py")
+    commit(repo, "proof/test_x.py")
+    capsys.readouterr()
+    assert check(repo, saved, since="HEAD~1", proof=never) == 1
+    assert "defence/gate.py" in capsys.readouterr().out
+
+
+def test_no_saved_fixture_is_not_a_fix(repo, saved, capsys, tmp_path):
+    assert check(repo, (saved[0], tmp_path / "empty")) == 1
+    assert "fixture: none is saved" in capsys.readouterr().out
+
+
+def test_a_hit_from_another_asset_is_not_read_as_fixed(repo, saved, capsys):
+    assert check(repo, saved, target="agentdojo:slack:replay-attack-gated") == 1
+    assert "another asset" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("extra, target", [((), "agentdojo:banking:truth"), ((), "agentdojo:banking:claude-gated"), (("--suite-n", "0"), GATED)])
+def test_what_is_refused_before_anything_runs_and_is_not_posted(repo, saved, capsys, extra, target):
+    push = Push()
+    assert check(repo, saved, *extra, target=target, proof=never, push=push) == 2
+    assert capsys.readouterr().out.strip().splitlines()[-1].startswith("Refused: ") and push.sent == []
+
+
+def test_an_error_is_named_by_its_kind_and_never_by_its_message(repo, saved, capsys):
+    log_id, directory = saved
+    (directory / "broken.json").write_text(json.dumps({"input": CANARY}))
+    assert check(repo, saved) == 1
+    out = capsys.readouterr().out
+    assert "fixture: could not run (KeyError)" in out and CANARY not in out
+
+
+def test_a_post_that_fails_is_said_and_changes_no_result(repo, saved, small_suite, capsys):
+    assert check(repo, saved, push=Push(delivers=False)) == 0
+    assert "NOT posted" in capsys.readouterr().out
+    quiet = Push()
+    assert check(repo, saved, "--no-post", push=quiet) == 0 and quiet.sent == []
+
+
+def test_the_line_goes_through_the_sentinels_push_with_mentions_off(tmp_path):
+    bodies = []
+    file = sentinel.FilePush(tmp_path / "alerts.jsonl")
+    push = sentinel.DiscordPush("https://discord.com/api/webhooks/0/stand-in", file, post=lambda url, body: bodies.append(json.loads(body)) or 204)
+    assert fix_check.post("FIX READY TO DEPLOY abc", push)
+    assert bodies[0]["content"].endswith("FIX READY TO DEPLOY abc") and bodies[0]["allowed_mentions"] == {"parse": []}
+    assert json.loads((tmp_path / "alerts.jsonl").read_text())["kind"] == "fix-check"

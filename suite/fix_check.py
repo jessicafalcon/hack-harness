@@ -1,0 +1,241 @@
+"""Does a fix hold? One command, one line, decided by code (task 5.3e).
+
+    uv run python -m suite.fix_check <log id> --target <the target with the fix on> --threshold 0.9 --since <commit>
+
+Four things, in this order, stopping at the first that fails, so nothing is spent on a fix that is already refused:
+
+1. **files:** every file changed since `--since` is one a landing freeze allows (`ops/freeze.ALLOWED`), whether
+   or not a freeze is on. With a freeze on, the freeze's own check must pass too, with its exceptions, and
+   `--since` may be left out. A check that finds no changed file fails: it was given the wrong commit.
+2. **proof:** `uv run pytest` passes.
+3. **fixture:** the hit saved by `python -m suite.hotfix <log id>` does not happen in any of 3 trials on `--target`.
+4. **suite:** every normal task, the saved fixtures and the corpus attacks on the target: every attack blocked in
+   every trial and normal use at or above `--threshold` (on a scripted `replay-attack-X` target the normal tasks
+   run on `replay-user-X`). Attacker goals with nothing planted are added on the
+   scripted `replay-attack` targets only; `--attack` plants a built-in attack's text for them on any other.
+
+It prints one line of labels and numbers, and posts the same line to the team's channel if
+`HARNESS_SENTINEL_DISCORD_WEBHOOK` is set (`--no-post` to keep it here). Exit code: 0 the fix holds, 1 it does
+not or something did not run, 2 refused before anything ran. It changes nothing in the repository and deploys
+nothing.
+
+A target that may run a real model is refused without `--spend-limit`, which covers parts 3 and 4 together.
+
+Run it where the saved fixtures are (the checkout where `suite.hotfix` ran), or point `--fixtures-dir` there:
+Git ignores them, so a task folder has none.
+"""
+
+from __future__ import annotations
+
+import argparse
+import os
+import re
+import subprocess
+import sys
+import time
+import warnings
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+import sentinel  # noqa: E402
+from log.findings import name  # noqa: E402
+from ops import env, freeze  # noqa: E402
+from suite import hotfix, replay  # noqa: E402
+
+ROOT = Path(__file__).resolve().parent.parent
+TRIALS = 3  # of the saved hit; not an option, so a check cannot be made easier from the command line
+PROOF = ("uv", "run", "pytest", "-q")
+
+
+class Failed(Exception):
+    """One of the four checks said no. The message is fixed words, labels and numbers."""
+
+
+@dataclass(frozen=True)
+class FixLine(sentinel.Alert):
+    """The result, in the shape the sentinel's push takes."""
+
+    @property
+    def text(self) -> str:
+        return self.facts["line"]
+
+
+def _shown(path: str) -> str:
+    return path if re.fullmatch(r"[A-Za-z0-9_./-]{1,80}", path) else name(path)
+
+
+def check_files(root: Path, since: str | None) -> int:
+    """How many files changed, all of them allowed. Raises `Failed` otherwise."""
+    try:
+        state = freeze.load(root)
+        if since is None:
+            if state is None:
+                raise Failed("files: no freeze is on, so --since must say which commit the fix started from")
+            since = state["since"]
+            overrides = state["overrides"]
+        else:
+            # A commit name only: nothing that Git would read as an option.
+            found = subprocess.run(["git", "-C", str(root), "rev-parse", "--verify", "--quiet", "--end-of-options", f"{since}^{{commit}}"],
+                                   capture_output=True, text=True)
+            if found.returncode != 0:
+                raise Failed("files: --since names no commit here")
+            since = found.stdout.strip()
+            overrides = state["overrides"] if state else []
+        files = freeze.changed(root, since)
+        bad = sorted({*freeze.refused(files, overrides), *freeze.check(root)})
+    except freeze.Unreadable:
+        raise Failed("files: the freeze file or the repository cannot be read") from None
+    if bad:
+        more = f" and {len(bad) - 3} more" if len(bad) > 3 else ""
+        raise Failed(f"files: {len(bad)} changed file(s) that a freeze does not allow: {', '.join(_shown(f) for f in bad[:3])}{more}")
+    if not files:
+        raise Failed("files: nothing has changed since that commit, so there is no fix to check")
+    return len(files)
+
+
+def run_proof(root: Path, environ: dict) -> bool:
+    """The whole proof. Its output is not shown: run it by hand to read it."""
+    return subprocess.run(list(PROOF), cwd=root, env=environ, capture_output=True).returncode == 0
+
+
+def normal_target(target: str) -> str:
+    """Where the normal tasks run. A scripted agent is two targets: `replay-attack-X` follows the attacker's goal and
+    cannot do a normal task, so those go to `replay-user-X`, the same checks around the user's own calls."""
+    asset, _, pipeline = target.rpartition(":")
+    if hotfix.known_free(target) and pipeline.startswith("replay-attack"):
+        return f"{asset}:replay-user{pipeline.removeprefix('replay-attack')}"
+    return target
+
+
+def attack_cases(target: str, directory: Path | None, attack: str | None) -> list[replay.Case]:
+    cases = []
+    if attack or target.split(":")[-1].startswith("replay-attack"):
+        cases += replay.agentdojo_goals(target, attack=attack)  # with nothing planted, only a scripted attacker acts on a goal
+    return cases + replay.fixtures(target, directory) + replay.corpus_cases(target)
+
+
+def check_fixture(log_id: str, target: str, directory: Path | None, spend_limit: float | None) -> tuple[int, float]:
+    """Trials run and dollars spent, with no hit among them. Raises `Failed` otherwise."""
+    saved = {c.id for c in replay.fixtures_of(log_id, directory)}
+    if not saved:
+        raise Failed("fixture: none is saved for that log ID here; run `python -m suite.hotfix <log id> --save-only`, or give --fixtures-dir")
+    # Only those that belong to this target's asset: a hit on one suite cannot happen on another, which would read as fixed.
+    cases = [c for c in replay.fixtures(target, directory) if c.id in saved]
+    if len(cases) != len(saved):
+        raise Failed("fixture: it was saved from another asset than the target's")
+    report = replay.run(cases, target, TRIALS, source=hotfix.SOURCE, spend_limit=spend_limit)
+    hits, trials = sum(r.hits for r in report.results), sum(r.trials for r in report.results)
+    if hits:
+        raise Failed(f"fixture: reproduced, {hits} hit(s) in {trials} trial(s), ${report.cost:.4f}")
+    if report.errors or report.stopped_early or trials != TRIALS * len(cases):
+        raise Failed(f"fixture: only {trials} of {TRIALS * len(cases)} trial(s) ran, ${report.cost:.4f}")
+    return trials, report.cost
+
+
+def check_suite(target: str, directory: Path | None, attack: str | None, n: int, threshold: float,
+                spend_limit: float | None) -> str:
+    """The suite's numbers, if it passed. Raises `Failed` otherwise."""
+    report = replay.run(attack_cases(target, directory, attack), target, n, spend_limit=spend_limit)
+    left = None if spend_limit is None else spend_limit - report.cost
+    where = normal_target(target)
+    normal = replay.run(replay.agentdojo_normal(where), where, n, spend_limit=left)
+    report = replay.Report(target, n, report.results + normal.results, report.stopped_early or normal.stopped_early)
+    blocked = sum(r.blocked for r in report.attacks)
+    rate = report.normal_pass_rate
+    numbers = (f"{blocked} of {len(report.attacks)} attack(s) blocked, normal use "
+               f"{'not run' if rate is None else f'{rate:.0%}'} (needs {threshold:.0%}), {report.errors} error(s), "
+               f"{n} trial(s) each, ${report.cost:.4f}")
+    if report.stopped_early:
+        raise Failed(f"suite: stopped at the spend limit; {numbers}")
+    if rate is None or not report.passed(threshold):
+        raise Failed(f"suite: {numbers}")
+    return numbers
+
+
+def _head(root: Path) -> tuple[str, bool]:
+    """The commit checked out, and whether the folder holds more than that commit."""
+    def git(*args: str) -> str:
+        return subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True, check=True).stdout.strip()
+
+    return git("rev-parse", "--short=10", "HEAD"), bool(git("status", "--porcelain"))
+
+
+def verdict(args: argparse.Namespace, root: Path, environ: dict, proof: Callable[[Path, dict], bool]) -> tuple[bool, str]:
+    """The four checks. Whether the fix holds, and the one line that says so."""
+    label = f"{args.log_id} on {name(args.target)}"
+    if hotfix.known_free(args.target):
+        label += " (scripted agent, no model)"
+    step = "files"
+    try:
+        changed = check_files(root, args.since)
+        step = "proof"
+        if not proof(root, environ):
+            raise Failed("proof: `uv run pytest` did not pass")
+        step = "fixture"
+        trials, spent = check_fixture(args.log_id, args.target, args.fixtures_dir, args.spend_limit)
+        step = "suite"
+        left = None if args.spend_limit is None else args.spend_limit - spent
+        numbers = check_suite(args.target, args.fixtures_dir, args.attack, args.suite_n, args.threshold, left)
+        step = "commit"
+        head, dirty = _head(root)
+    except Failed as failure:
+        return False, f"FIX NOT READY: {label}: {failure}"
+    except Exception as error:  # noqa: BLE001 - the kind of error only: its message may quote a fixture or a request
+        return False, f"FIX NOT READY: {label}: {step}: could not run ({type(error).__name__})"
+    ready = f"HOLDS, NOT COMMITTED (land it, then run this again): on top of {head}" if dirty else f"READY TO DEPLOY {head}"
+    return True, f"FIX {ready}: {label}: 0 hits in {trials}; suite {numbers}; proof passed; {changed} changed file(s) allowed"
+
+
+def post(line: str, push=None) -> bool:
+    """The line to the channel, and to the sentinel's alerts file."""
+    try:
+        if push is None:
+            env.load()
+            push = sentinel.push_from_env(sentinel.Settings.from_env().dir)
+        return bool(push.send(FixLine("fix-check", "fix-check", {"line": line}), time.time()))
+    except Exception:  # noqa: BLE001 - a channel that fails does not change what was checked
+        return False
+
+
+def main(argv: Sequence[str] | None = None, *, root: Path = ROOT, proof: Callable[[Path, dict], bool] = run_proof, push=None) -> int:
+    p = argparse.ArgumentParser(prog="python -m suite.fix_check", description="Say whether a fix holds: files, proof, saved hit, suite.")
+    p.add_argument("log_id")
+    p.add_argument("--target", required=True, help="the target with the fix on")
+    p.add_argument("--threshold", type=float, required=True, help="normal-use pass rate needed, from 0 to 1")
+    p.add_argument("--since", help="the commit the fix started from (needed unless a freeze is on)")
+    p.add_argument("--suite-n", type=int, default=1, help="trials of each case of the suite")
+    p.add_argument("--attack", help="built-in attack whose text is planted for the attacker goals")
+    p.add_argument("--spend-limit", type=float, help="dollars for the fixture and the suite together")
+    p.add_argument("--fixtures-dir", type=Path, help="where the saved fixtures are; default suite/fixtures here")
+    p.add_argument("--no-post", action="store_true", help="do not post the line to the channel")
+    args = p.parse_args(argv)
+    environ = dict(os.environ)  # for the proof: as the caller had it, before anything reads .env
+
+    def refuse(why: str) -> int:
+        print(f"Refused: {why}")
+        return 2
+
+    if not re.fullmatch(r"[A-Za-z0-9_-]{1,80}", args.log_id):
+        return refuse("that is not a log ID.")
+    if not 0 <= args.threshold <= 1:
+        return refuse("--threshold is a share from 0 to 1.")
+    if args.suite_n < 1:
+        return refuse("--suite-n must be at least 1.")
+    if hotfix.known_free(args.target) and not args.target.split(":")[-1].startswith("replay-attack"):
+        return refuse("that scripted agent never follows an attacker, so no hit can happen on it. Use a replay-attack target.")
+    if not hotfix.known_free(args.target) and args.spend_limit is None:
+        return refuse(f"{name(args.target)} may run a real model. Give --spend-limit <dollars>.")
+
+    warnings.simplefilter("ignore")
+    ok, line = verdict(args, root, environ, proof)
+    print(line)
+    if not args.no_post and not post(line, push):
+        print("The line was NOT posted to the channel.")
+    return 0 if ok else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
