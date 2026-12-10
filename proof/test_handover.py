@@ -93,8 +93,22 @@ def test_what_is_shown_of_a_note_is_cut_and_only_the_first_twenty_are_listed(tmp
     said = handover.waiting_notes(tmp_path)
     lines = said.splitlines()
     assert max(len(line) for line in lines[1:]) <= handover.EXPOSED_CHARS + 60
-    assert sum(line.startswith("- t") for line in lines) == handover.SHOWN and "and 3 more under notes/" in said
+    assert sum(line.startswith("- t") for line in lines) == handover.SHOWN and "and 3 older ones under notes/" in said
     assert len(said) < 15_000
+
+
+def test_waiting_notes_are_listed_newest_first_and_the_ones_left_out_are_the_oldest(tmp_path):
+    """Decided by Jessica 2026-12-10: highest task number first."""
+    from ops import handover
+
+    for number, session in ((9, "sofia-1"), (100, "carlos-2"), (25, "sofia-1")):
+        _note(tmp_path, session, number)
+    shown = [line.split()[1] for line in handover.waiting_notes(tmp_path).splitlines() if line.startswith("- t")]
+    assert shown == ["t100", "t25", "t9"]  # by number, not by name or folder
+    for number in range(101, 120):
+        _note(tmp_path, "gabe-1", number)
+    shown = [line.split()[1] for line in handover.waiting_notes(tmp_path).splitlines() if line.startswith("- t")]
+    assert shown[0] == "t119" and shown[-1] == "t100" and "t9" not in shown and "t25" not in shown
 
 
 def test_a_file_that_is_not_a_note_is_counted_and_none_of_it_is_shown(tmp_path):

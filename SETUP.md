@@ -24,7 +24,7 @@ cd hack-harness
 uv run pytest
 ```
 
-The first run builds the environment. The proof is about 620 tests with no model and no key, and takes about a minute. If it does not pass on a fresh clone, stop and say so in the channel: that is a finding, not something to work round.
+The first run builds the environment. The proof is about 700 tests with no model and no key, and takes about a minute. If it does not pass on a fresh clone, stop and say so in the channel: that is a finding, not something to work round.
 
 ## 3. Your keys, by your own hand
 
@@ -58,12 +58,12 @@ It shows each setting as set or missing, never the value.
 - **The stand-ins are a proposal.** Say on Thursday if yours does not suit you.
 - **A session name is you and a number,** one per agent session you have open. The part before the number is how the rules know whose session it is.
 - **Until Jessica hands the folders over** (`ops/team_owners.json`), every owned folder is hers and a landing of yours there waits for her yes. **[Jessica: hand over before or after the first landings below?]**
-- **`proof/` and the four written records** (`PLAN.md`, `DESIGN.md`, `FINDINGS.md`, `EXPOSURES.md`) belong to nobody, so every task can add its tests and its notes without waiting.
+- **`proof/`, the notes under `notes/` and the four written records** (`PLAN.md`, `DESIGN.md`, `FINDINGS.md`, `EXPOSURES.md`) belong to nobody, so no task waits for an approval to add its tests or its note.
 
 ## 5. What to read, and what your agent reads
 
 - **You:** `DESIGN.md`, the sections "Principles", "People" and "Working together" (the first page of it is enough). Then "Across everything" in `EXPOSURES.md`: ten lines on what the defence does not cover.
-- **Your agent:** `CLAUDE.md` is loaded into every session in this repo, and a hook adds "Where we are" from `PLAN.md`. You do not paste either.
+- **Your agent:** `CLAUDE.md` is loaded into every session in this repo, and a hook adds "Where we are" from `PLAN.md` and, under it, the notes of tasks that the four records do not hold yet. You do not paste any of it.
 - **Start Claude Code in the repo folder** (`hack-harness`). The agent works in a task folder beside it (`hack-harness.tasks/<session>`); if Claude Code asks permission for every file there, add that folder to the session.
 
 ## 6. One task, start to finish
@@ -72,10 +72,12 @@ The agent runs these. You should know what they do, because you will see them re
 
 ```
 uv run python -m ops.team status
-uv run python -m ops.team open --as sofia-1 --scope ops/limits.py proof/test_limits.py PLAN.md EXPOSURES.md
+uv run python -m ops.team open --as sofia-1 --scope ops/limits.py proof/test_limits.py notes/sofia-1/
 ```
 
-- **The scope is every file or folder the task will change,** the written records included. A folder ends in `/`. While it is open nobody else can open a task on those paths, so claim only what the task needs.
+- **The scope is every file or folder the task will change,** and your session's own folder under `notes/`. A folder ends in `/`. While it is open nobody else can open a task on those paths, so claim only what the task needs.
+- **The task writes one note of its own** in that folder, `notes/sofia-1/t<number>-<short-name>.md`, with the number `open` printed: what was built, the four parts (result, does not show, possible attacks, still exposed), what was decided, and what the four written records should now say. It does not write in `PLAN.md`, `DESIGN.md`, `FINDINGS.md` or `EXPOSURES.md`. Nobody else writes in your notes folder, so two people's tasks can be open at once.
+- **The four written records are brought up to date by a gathering task:** one session at a time, when Jessica says. Until then the notes are what is newer.
 - **`open` prints a folder.** The work happens there, not in the main checkout.
 
 ```
@@ -123,7 +125,7 @@ These refuse when an agent runs them. Do not ask an agent to try, and do not run
 3. **A call that changes the service is written in the channel by the person who makes it** ("rolling back", "read-only now"). Nobody acts on hearsay.
 4. **Describe an attack as a mechanism,** never as a string someone could copy and send.
 5. **Code decides, models assist.** Do not add a model that judges or filters.
-6. **One small task at a time,** with its tests and its four parts in `EXPOSURES.md` (result, does not show, possible attacks, still exposed). `CLAUDE.md` has the steps; the agent follows them and stops for your answer at the end.
+6. **One small task at a time,** with its tests and its four parts (result, does not show, possible attacks, still exposed) in the task's own note under `notes/`. `CLAUDE.md` has the steps; the agent follows them and stops for your answer at the end.
 7. **During a landing freeze** only policy tables, prompt text, fixtures, tests and the written records change. An exception is Jessica's.
 
 ## 9. When something goes wrong
@@ -146,7 +148,7 @@ Tick each as you go. The last one is a real landing, and the first use of the te
 - [ ] `uv run python -m ops.env` shows your keys as set
 - [ ] `uv run python -m ops.team status` answers without asking for a password
 - [ ] `uv run python -m ops.team_audit` exits 0
-- [ ] Your agent opens a task with the scope `SETUP.md` only, fills in your row below, lands it, and you pull
+- [ ] Your agent opens a task with the scope `SETUP.md` and your notes folder (`notes/sofia-1/` for Sofia's first session), fills in your row below, writes the task's note, lands it, and you pull
 
 | Person | Laptop | Git | Minutes for the first proof | Landed as | What did not work |
 |---|---|---|---|---|---|
@@ -154,4 +156,4 @@ Tick each as you go. The last one is a real landing, and the first use of the te
 | Carlos | | | | | |
 | Gabe | | | | | |
 
-Three people changing the same file means the second and third will be told the scope overlaps an open task. That is the rule working: wait for the landing before yours, pull, then open.
+This first landing is the one time the three of you wait for each other: all three change this same file, so the second and third will be told the scope overlaps an open task. That is the rule working: wait for the landing before yours, pull, then open. A normal task does not wait this way, because it changes its own code and its own note and leaves the shared files to a gathering task.
