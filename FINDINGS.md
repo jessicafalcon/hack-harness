@@ -1287,3 +1287,19 @@ Asked for by Jessica 2026-12-10. Note: `notes/jessica-1/t74-first-approve-review
 - `Guard.status()` in `ops/spend.py` takes the spend file's lock even when it only reads, and the lock is a file (`spend.json.lock`) made beside it, with the folder if it is not there. So any reader of the spend through the guard, the sentinel among them, writes into `state/`.
 - The view reads the spend file directly. The file is replaced whole when written, so a read without the lock sees one whole state or the other.
 - **Does not show:** that the lock file does any harm; it was noticed, not measured.
+
+## t108. Halt: a halted agent changes nothing shared, and how soon a hook on another laptop learns of it
+
+2026-12-10, task 8.7. Note: `notes/jessica-1/t108-halt.md`. To see it: `uv run python suite/team_count.py` (about 4.5 minutes, no model) and `uv run pytest proof/test_team_hook.py`.
+
+- Model, two agents, two paths, two tasks, a person may halt either agent or everyone or lift a halt: once with no crash and no take-over, 49,537 states; twice, 323,198; once with crashes and take-overs on, 461,151. No invariant broken. The rows from before are unchanged.
+- Left out at a claim: three steps break I11 (a person halts A, A looks, A claims). Left out at a landing: six (A claims, writes, proves, a person halts A, A looks, A lands).
+- A look at the real remote took 1.1 to 1.9 seconds (5 runs, one laptop, one afternoon). The hook looks at most every 15 seconds, so a halt set on another laptop bites at the first tool call after under about 17 seconds. One hook call costs 0.042 seconds with a fresh note, against 0.027 before (5 runs each).
+- **Does not show:** more than two agents or two halts in the model; the timing on another network; a halt on the real ledger, which has not been set.
+
+## t113. The watchdog's read of the real ledger
+
+2026-12-10, task 8.6a. Note: `notes/jessica-1/t113-watchdog.md`. To see it: `uv run pytest proof/test_watchdog.py`.
+
+- A read of the real ledger through `sentinel/watchdog.py` took 2.1 to 2.7 seconds (3 runs, one laptop) and showed the one open task with its age.
+- **Does not show:** an alert arriving: the sentinel has not been run with `HARNESS_WATCH_TASK_MINUTES` set against the real channel.

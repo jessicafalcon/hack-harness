@@ -22,6 +22,7 @@ These apply to the whole defence, whichever parts are switched on.
 10. **Local success checks are approximations.** `succeeded` is our code, not the organisers' scorer. One benchmark judge already counted blocked attempts as hits and a warning as a hit (F8, F19). What the arena counts is unknown.
 11. **One laptop holds what cannot be rebuilt.** The log, the spend total, the safe-mode level, the deploy record, the sentinel's place and the recorder's note of missed lines are under `state/` and `log/`, which Git ignores; work that has not landed is in a task folder on the laptop that opened it. A service moved to another laptop starts with spend at zero, safe mode at normal and an empty log, so a tripped cap is lifted by moving and a recorded hit is gone. A full disk stops both the log and the note of missed lines, and then the service still answers and nothing is told (F48, F51). Does not apply if the organisers host the system.
 12. **The system around the model is not looked at.** Every check here is about the model's requests, tool calls and replies. The asset will also have an address, perhaps a sign-in, tokens, error text and addresses meant for its operators, and another team's public material gives two of its five attack guides, and part of a third, to those (F53, by their headings). Nothing here tests or hardens them, and nothing of ours listens yet, so our own listener's rules are unwritten (task 9.3b). How much of this is in play is Friday question 23.
+13. **A halt stops what a session changes, not the session; and it holds only on clones that have the change.** A halted session can still read, search and spend tokens until a person closes it, and a clone still running the code from before task 8.7 drops every halt on its next claim or landing (t108).
 
 ## Decisions on the remaining research proposals (task 3.5)
 
@@ -375,6 +376,20 @@ No new component. Recorded here because each decision leaves something open.
   - Several service processes: the note is appended in one short write per miss, which is safe for a few writers; the count is still only "requests", with no way to tell which process or which requests.
 - **Still exposed:** no alert when both files fail; `miss_not_noted` lives in the service's memory and reaches nobody; an unjudged line is reproduced only if a person names a goal for it (`suite.hotfix --goal`, task 5.3c); the cooldown and the key per asset are unmeasured guesses until there is traffic.
 
+### The watchdog: the team ledger read by the sentinel (task 8.6a, t113)
+
+`sentinel/watchdog.py`, `sentinel/__init__.py`, and the count of refused landings in `ops/team_cli.py`. The note is `notes/jessica-1/t113-watchdog.md`.
+
+- **Result:** on stand-ins every alert is raised when it should be and once per cooldown; a task that lands or is halted is no longer called; a name that is not a name comes out as a hash. On throwaway repositories a task's age comes out within a minute of the truth, a landing that waits for an owner names the owner and stops once approved, two red proofs count as two refusals and a landing clears them. A read of the real ledger took 2.1 to 2.7 seconds (3 runs, one laptop). The sentinel has not been run with the setting on against the real channel.
+- **Does not show:** that 30 and 10 minutes are right (a task with a slow proof or a long real-model run will be called slow while working); whether a session is stuck, only that it has not landed; refused landings on another laptop; anything about budgets or a queue; that anyone reads the alert in time.
+- **Possible attacks:**
+  - The watchdog believes the ledger: anyone who can push can write claims by hand, and each becomes an alert after the limit. One alert per task per cooldown bounds it per task, not in all. The audit reports the hand-written commits.
+  - The age is the claiming laptop's clock; a commit written by hand can carry any time.
+  - A session can keep itself from being called slow by releasing and claiming again, and can clear its refusal count by deleting the file. Nothing alerts on a session that claims and releases in a loop.
+  - The sentinel now calls the remote on every look when the setting is on: two calls, and two more per task that has published work.
+  - Names from the ledger reach the channel only as labels; the sentences are fixed.
+- **Still exposed:** the watchdog is off until `HARNESS_WATCH_TASK_MINUTES` is set in `.env` on the laptop that runs the sentinel, and a sentinel must be running there; nothing checks that either is so. Budgets (80%) and the empty queue are not watched. A session that claims and releases in a loop, or one that reads and spends without landing after a halt, is not called. A remote that cannot be reached is not an alert.
+
 ## The recorder (skeleton)
 
 `recorder/__init__.py`; `proof/test_recorder.py`. Task 5.2. Design: `DESIGN.md`, "The recorder".
@@ -622,3 +637,28 @@ Nothing built. The note is `notes/jessica-1/t74-first-approve-reviewed.md`.
 - **Does not show:** that a person reads the last line; what happened at the first run for t70; the message as it looks in a real terminal.
 - **Possible attacks:** what was typed is printed back, cut to 20 characters and shown with `repr`, so control characters do not reach the terminal as such; nothing typed is written to a file or the ledger. The second read of the ledger is one more call to GitHub: if it fails after the approval was recorded, the command says "Stopped" and "NOTHING WAS RECORDED" when something was; the added sentence points at `status`, and a second approval of the same change is harmless. The command is still not what guards an approval: `--by` takes any name, and the check is that `land` refuses without the approval on the ledger.
 - **Still exposed:** a run of `approve` that records nothing still leaves no trace in any file: a person and a session can still disagree about whether it was run, and only `status` settles it. The second clone is still on the laptop.
+
+### Halt: a person stops a session, a person's sessions or everyone (task 8.7, t108)
+
+`ops/team.py`, `ops/team_git.py`, `ops/team_cli.py`, `ops/team_hook.py`, `ops/team_audit.py`, `suite/team_model.py`. The note is `notes/jessica-1/t108-halt.md`.
+
+- **Result:** in the model no order of events lets a halted agent change what is shared (two agents, two paths, two tasks: 49,537 states with one halt or lift and no crash or take-over, 323,198 with two, 461,151 with one and crashes and take-overs on; none broken). With the halt not asked at a claim three steps break I11, and at a landing six. On throwaway repositories a halt set from one clone refuses the other's landing before the proof is asked; a landing prepared before a halt is refused whole by the remote after it; a halt survives a resync; lifting lets the same work land. A look at the real remote took 1.1 to 1.9 seconds (5 runs), so another laptop's hook refuses at the first tool call after at most 15 seconds plus one look. The hook costs 0.042 seconds a call with a fresh note, against 0.027 before. No halt has been set on the real ledger.
+- **Does not show:** that a person halts in time or notices that a session needs it; anything about a session that is not Claude Code with this repo's hook; that a halted session stops thinking or spending (reading, searching and web tools are not hooked); the 17 seconds on another network or laptop; more than two agents, or more than two halts and lifts, in the model.
+- **Possible attacks:**
+  - A clone that has not pulled the change writes the ledger without the `halted` list, so its next claim or landing drops every halt. The audit reports that step; nothing stops it.
+  - Anyone who can push can write the ledger by hand: remove a halt, or add one under another person's name. The audit reports a halt not written by the person it names and a claim by a halted session; a person has to run it.
+  - A halt is a way to stop the team: whoever can run the command at a terminal, or push, can halt `all`. `--by` is a typed name, not a proof of who typed.
+  - The hook can be got past on purpose: delete the note (it then stops nothing until the next look), unset `HARNESS_TEAM_NAME`, or work from a folder outside the repo. The ledger still refuses the landing; nothing refuses what is done to files on the laptop.
+  - A session with no name in the main checkout is stopped only by `all`.
+  - The names in a halt are shown to sessions; they are held to letters, digits and `-` in the rules, in the ledger's reader and in the hook, and the refusal's wording is fixed.
+  - The second process calls the remote every 15 seconds per laptop while sessions work; sessions on one laptop share one note and so one look.
+- **Still exposed:** every laptop must pull before a halt can be trusted. A halted session can still read, search and spend tokens; closing it is a person's. In the main checkout a session without `HARNESS_TEAM_NAME` is stopped only by `halt all`; the dispatcher (8.5b) should set the name for every session it starts. Nothing calls a person yet but the watchdog's first part (8.6a). A halted session's task stays open and holds its paths until a person lifts the halt or takes the task over.
+
+### The owners table back to Jessica for every path (t110)
+
+`ops/team_owners.json`. The note is `notes/jessica-2/t110-owners-back-to-jessica.md`.
+
+- **Result:** a landing by a session of Jessica's that changes `ops/`, `sentinel/`, `recorder/`, `targets/`, `attacks/` or `fanout/` no longer waits for anyone. The proof holds both tables to the same paths and `from_thursday` to the split. It took effect for every landing after it, t108 included.
+- **Does not show:** that approval by an owner works between real laptops and real people (it has run with one person at one laptop only); anything about a session of Sofia's, Carlos's or Gabe's, whose landing on any owned path now waits for Jessica.
+- **Possible attacks:** with one owner the review by a second person is gone: a session of Jessica's can change the service's limits, the sentinel, the recorder and the deploy script and land with the proof as the only check. The table is one file a `jessica` session can change without approval, in either direction; the audit replays each landing against the owners file of the head before it, so a change of owners is in the history.
+- **Still exposed:** every path is Jessica's again, and nothing a `jessica` session lands waits for a second person. Handing over again is one small task (replace `owners` with `from_thursday`), for when the teammates' laptops are set up. `CLAUDE.md` step 5 and `SETUP.md` now say so beside the split.

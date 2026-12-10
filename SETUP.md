@@ -55,6 +55,7 @@ It shows each setting as set or missing, never the value.
 | Carlos | Attack A | Gabe | `carlos-1`, … | `attacks/`, `fanout/` |
 | Gabe | Attack B | Carlos | `gabe-1`, … | none yet |
 
+- **For now every owned path is Jessica's** (since t110, 2026-12-10, at her word): the last column is the split that is kept for the hand-over, not who owns the folders today.
 - **The stand-ins are a proposal.** Say on Thursday if yours does not suit you.
 - **A session name is you and a number,** one per agent session you have open. The part before the number is how the rules know whose session it is.
 - **The folders were handed over on 2026-12-10** (`ops/team_owners.json`): a landing in a folder that is another person's waits for that person's yes, and a landing in your own does not.

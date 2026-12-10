@@ -480,6 +480,45 @@ Chosen in the task, and **confirmed by Jessica 2026-12-10** ("yes to all", said 
 - **It changes nothing shared** and may be run by a session. It exits 1 if any step broke a rule. Names from the ledger are printed as labels only.
 - **It is not part of landing.** It is run by hand: before a rehearsal, after a resync, and when something looks odd. Making `land` refuse on a broken history would let one bad ledger commit stop the team, which a stray push already can.
 
+### Halt (task 8.7, built 2026-12-10, t108)
+
+A7's companion, A8: any of the four may halt any session, and only a person lifts a halt (confirmed by Jessica 2026-12-10). Note: `notes/jessica-1/t108-halt.md`.
+
+- **The rule (`ops/team.py`).** What is shared also holds who is halted: a list of names, each with who set it. A halt names a session (`sofia-2`), a person (`sofia`: every session of theirs) or `all`. `halt` and `unhalt` are a person's changes and raise the version like any other. `claim`, `land` and `release` are refused for a halted session. A take-over still works. A halt's two names are letters, digits and `-` only, at most 40 characters.
+- **The Git layer (`ops/team_git.py`).** `ledger.json` has a list `halted`; `halt` and `unhalt` are one push each, as a claim is. A ledger whose halts are not plain names cannot be read, and that refuses everything.
+- **The command (`ops/team_cli.py`).** `halt <session, person or all> --by <name>` and `unhalt <the same name> --by <name>`, refused without a terminal; each says "The ledger shows it" only after reading the ledger again. `status` shows who is halted, so `ops.view` does too. `all` is refused as a session's name.
+- **The hook (`ops/team_hook.py`).** Before the scope check: every edit in the repo and every shell command run in it by a halted session is refused. The hook never asks the remote while a tool waits: it reads a note of who is halted (`team_halt.json` in the Git folder all checkouts of the clone share), and when the note is older than 15 seconds it starts a second process that fetches the ledger and rewrites it. The session is known by `HARNESS_TEAM_NAME` if set and by the owner of the task folder the call is in.
+- **Invariant I11** (`suite/team_model.py`): a halted agent changes nothing shared; only a person's step changes who is halted, one name at a time.
+- **The audit** lists a halt and its lifting as notes, like a take-over, and reports a claim, landing or release by a session halted at the time, and a step that drops the halts.
+- **Chosen in the task, for Jessica to confirm:** a halted session cannot release its task either (a person frees it with a take-over); a halt can name a person or `all` as well as one session, and a session that holds nothing; the word is `unhalt`, any person lifts, and neither command asks for a typed yes; a halt leaves open tasks held; the hook learns from a note rewritten at most every 15 seconds, a note that cannot be read stops nothing, and a known halt holds while the remote cannot be reached; a session the hook cannot name is stopped only by `all`; halts and their lifting are notes in the audit; `SETUP.md` was claimed because the proof fails without the two lines, with "any of the four" under "Whose call".
+
+### The owners table back to Jessica (t110, 2026-12-10)
+
+- The owners table goes back to Jessica for every path until the team is set up, in place of her typing approvals under a teammate's name. Confirmed by Jessica 2026-12-10 ("yes").
+- She builds alone and takes her teammates' roles on her own laptop to check the build, then the team rehearses. Confirmed by Jessica 2026-12-10.
+- Chosen in the task, for Jessica to confirm: `from_thursday` kept as it is, so the hand-over is the same one-line change as before; no change to A4 (the narrower table, task 8.9), which is a different table from both. Note: `notes/jessica-2/t110-owners-back-to-jessica.md`.
+
+### Loops run by agents: the decisions of 2026-12-10 (A1 to A15)
+
+Asked for by Jessica: agents and small sessions take most decisions, and people are called only when needed. Each of these was recommended by a session and confirmed by Jessica 2026-12-10 ("ok lets go with all your recommendations"); recorded in `notes/jessica-1/t108-halt.md`. None but A7 and A8 is built or in force: the rules in `CLAUDE.md` change only when the tasks that change them land (8.5c, 8.8, 8.9).
+
+- A1: a session working from the queue does not stop after each task. Confirmed by Jessica 2026-12-10.
+- A2: a choice that can be undone is made by the session and marked "decided by the session, Jessica may reverse". Never a session's: spend beyond a budget, the owners, the freeze, the rules in `CLAUDE.md`, deploy, rollback, safe mode, the spend lift. Confirmed by Jessica 2026-12-10.
+- A3: a gathering starts by itself when 5 notes wait, one at a time; only Jessica rewords "Current truths" and "Across everything". Confirmed by Jessica 2026-12-10.
+- A4: owner approval only for `defence/`, `CLAUDE.md`, the team files, `pyproject.toml` and `uv.lock`. Confirmed by Jessica 2026-12-10.
+- A5: a person and code put tasks on the queue; a session only proposes one in its note. Confirmed by Jessica 2026-12-10.
+- A6: one dispatcher per laptop, at most 2 sessions at once. Confirmed by Jessica 2026-12-10.
+- A7: the watchdog calls a person for a task open with no landing after 30 minutes while building and 10 in the arena, a landing refused twice, a loop at 80% of its budget, a request for something only a person does, an empty queue. Confirmed by Jessica 2026-12-10.
+- A8: any of the four may halt any session; only a person lifts. Confirmed by Jessica 2026-12-10.
+- A9: the sentinel starts the reproduction of a hit itself, $0.25 per cooldown until the asset is known. Confirmed by Jessica 2026-12-10. This replaces what she confirmed on 2026-12-09 for 5.3c.
+- A10: a fix session proposes the fix from the finding's ID and labels, never the request, inside what the freeze allows; code says whether it holds. Confirmed by Jessica 2026-12-10.
+- A11: deploy stays a person's, as one yes on a fix already checked. Confirmed by Jessica 2026-12-10.
+- A12: the attack side's shared record on a branch of its own, with no payload; the findings files on the same branch. Confirmed by Jessica 2026-12-10.
+- A13: a hit on another team is replayed on our own copy by itself, under a budget, and only for an attempt not yet tried there at the live release. Confirmed by Jessica 2026-12-10.
+- A14: the attack writer picks the next attempt inside the allowed targets and the budget; people keep the list and the budget. Confirmed by Jessica 2026-12-10.
+- A15: one standing budget in dollars per loop; the values wait for the event's budget. The rule against full or multi-trial runs before the asset is known stays. Confirmed by Jessica 2026-12-10.
+- The order of building: 8.7, then 8.6, then 8.5a and 8.5b, with 5.5a beside them. Confirmed by Jessica 2026-12-10.
+
 ## People
 
 **Assigned 2026-12-07 (task 6.1).** Jessica asked for the most intensive role and left the other three to be assigned arbitrarily.
@@ -585,6 +624,8 @@ Each drill records time from hit to patch and what went wrong between people, in
 
 Steps 1–3 run without a person and end with an alert that carries the confirmed repro. *Changed in task 5.3c (2026-12-09) and confirmed by Jessica the same day: step 1 runs without a person; steps 2 and 3 are one command that a person or their session starts, and the alert names it with the log ID. The sentinel does not reproduce on its own, because a reproduction on a real model costs money and sends the request to the provider again, and anything the other side can trigger without limit is a lever (the reason the sentinel does not deploy either). To go back to the earlier plan, the sentinel would call the command with a small spend limit per cooldown.*
 
+*Changed again 2026-12-10 (A9, confirmed by Jessica; `notes/jessica-1/t108-halt.md`): the sentinel is to start the reproduction itself, under a budget of $0.25 per cooldown until the asset is known. Not built yet (task 5.3d); until it is, the paragraph above is how it works.*
+
 **Steps 2 and 3 as built (`suite/hotfix.py`, task 5.3c).** Chosen in the task; confirmed by Jessica 2026-12-09:
 
 - **Save first, then run.** The fixture exists whatever the reproduction does, and `suite.replay --fixtures` includes it from then on.
@@ -615,6 +656,17 @@ Steps 1–3 run without a person and end with an alert that carries the confirme
 - **Added in task 5.2b (2026-12-09), chosen there and confirmed by Jessica 2026-12-09:** a live line whose goal is `unjudged` raises its own alert, keyed per asset (`unjudged:<asset>`), an event like a hit and never dropped, with no rebuild of the index. A request the recorder served without a log line is noted by the recorder as one line in `state/recorder_missed.jsonl` (`HARNESS_RECORDER_MISSED`; a time and a process number only), an append-only file read from where the last look stopped, like the log, rather than a counter that a restart would reset; the alert `not-recorded` carries the number. A deploy points every release at the same note. The first look starts at the end of the note, as with the log.
 - **No way to act.** The package calls nothing that changes the service, and a proof test reads its source for the calls that would.
 - **The push is a Discord webhook** (chosen by Jessica 2026-12-07; built the same day). `HARNESS_SENTINEL_DISCORD_WEBHOOK` in `.env`, listed as a secret; unset or `off` means none. One message per alert, the alert's text only, with mentions switched off. Every alert is also a line in `state/sentinel/alerts.jsonl`, sent or not. Delivered means Discord answered yes; a refusal, a deleted webhook or no network leaves the alert waiting for the next look. Only an `https` address on Discord's own host under `/api/webhooks/` is accepted, and the address is never printed or put in an error. Only the command uses the webhook: a `Sentinel` made in code (the proof, a script) writes the file alone, so a test cannot post to the channel. This sends alert text to an outside service; the rule for the channel already says what may be in it (log IDs and labels, no attack text, no keys).
+
+### The watchdog (task 8.6a, built 2026-12-10, t113)
+
+The sentinel also reads the team ledger when `HARNESS_WATCH_TASK_MINUTES` is set, over the network, as `python -m ops.team status` does (`sentinel/watchdog.py`). Unset, it never reads the ledger and is as before. Note: `notes/jessica-1/t113-watchdog.md`.
+
+- **Five alerts,** through the same cooldown, file and push: `task-slow:<task>` (open that many minutes with no landing, with the `halt` and `take-over` commands; not for a halted session's task, nor one that waits for an owner), `task-waits:<task>` (proved, published, waiting for an owner's `approve`), `task-refused:<task>` (its landing refused twice or more on this laptop), `line-outside` (names `resync`), `ledger-unreadable`. All are true now or not: one that stops being true before it was sent is dropped. Every name goes through the label rule.
+- **A remote that cannot be reached** is in the report and is not an alert.
+- **`land` counts a refusal per task** in `team_refusals.json`, in the Git folder all checkouts of the clone share, and forgets the task once it lands. A wait for an owner and a halt are not counted.
+- **Not built,** because what they would read does not exist: a loop at 80% of its budget, an empty queue (8.6b).
+- **A7** (30 minutes while building, 10 in the arena): confirmed by Jessica 2026-12-10.
+- **Chosen in the task, for Jessica to confirm:** the watchdog is part of the sentinel, not a second process, which makes the sentinel read the network, hence off until set; one setting both switches it on and is the limit; a waiting landing is called at once, and a halted session's task is not called slow; "refused twice" is counted per laptop by `land`, and a wait for an owner or a halt does not count; a remote that cannot be reached is reported and is not an alert; budgets and the empty queue are left for when they exist.
 
 ## Skill bank (decided: adopt, with guardrails)
 
