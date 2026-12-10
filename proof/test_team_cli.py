@@ -257,7 +257,7 @@ def test_the_command_runs_as_python_m_ops_team(world):
     assert out.returncode == 0 and "no open task" in out.stdout, out.stderr
 
 
-def test_land_waits_for_the_owner_publishes_the_work_and_lands_after_their_yes(world, capsys):
+def test_land_waits_for_the_owner_publishes_the_work_and_lands_after_their_yes(world, capsys, monkeypatch):
     origin, laptop, tasks = world
     (laptop / "ops/team_owners.json").write_text(json.dumps({"owners": {"proof/": "jessica"}}))
     git(laptop, "add", "-A")
@@ -280,7 +280,22 @@ def test_land_waits_for_the_owner_publishes_the_work_and_lands_after_their_yes(w
     assert "proof/b.py" in shown[0] and "git diff" in shown[0]
     code, out = run(capsys, ["land", "-m", "change b"], folder)
     assert code == 1 and "waiting for approval" in out  # a no records nothing
-    assert "jessica approved t2" in team_cli.approve(laptop, "t2", "jessica", lambda text: True)
+    # at a terminal, an answer that is not the word yes records nothing and the last line says so (task 8.2b)
+    monkeypatch.setattr(team_cli, "at_terminal", lambda: True)
+    before = git(origin, "rev-parse", "team")
+    for answer, said in (("Yes", "You typed 'Yes'"), ("y", "You typed 'y'"), ("yes.", "You typed 'yes.'"), ("", "You typed nothing"), ("x" * 500, "You typed 'xxxxxxxxxxxxxxxxxxxx'")):
+        monkeypatch.setattr("builtins.input", lambda prompt, answer=answer: answer)
+        code, out = run(capsys, ["approve", "t2", "--by", "jessica"], laptop)
+        last = out.strip().splitlines()[-1]
+        assert code == 1 and "Refused: not approved" in out and said in out and "the word yes" in out, out
+        assert last.startswith("NOTHING WAS RECORDED: t2 is NOT approved"), out
+        assert "x" * 21 not in out and git(origin, "rev-parse", "team") == before
+    code, out = run(capsys, ["approve", "t9", "--by", "jessica"], laptop)  # refused before the question: the same last line
+    assert code == 1 and out.strip().splitlines()[-1].startswith("NOTHING WAS RECORDED: t9 is NOT approved"), out
+    monkeypatch.setattr("builtins.input", lambda prompt: " yes \n")
+    code, out = run(capsys, ["approve", "t2", "--by", "jessica"], laptop)
+    assert code == 0 and "jessica approved t2" in out and "The ledger shows it" in out and "NOTHING WAS RECORDED" not in out, out
+    assert git(origin, "rev-parse", "team") != before
     code, out = run(capsys, ["status"], laptop)
     assert "(approved by jessica)" in out
     code, out = run(capsys, ["land", "-m", "change b"], folder)
@@ -288,6 +303,25 @@ def test_land_waits_for_the_owner_publishes_the_work_and_lands_after_their_yes(w
     assert git(origin, "show", "main:proof/b.py") == "hers"
     gone = subprocess.run(["git", "-C", str(origin), "rev-parse", "--verify", "--quiet", "refs/heads/review/t2"], capture_output=True)
     assert gone.returncode != 0  # the review branch is removed once the task has landed
+
+
+def test_an_approval_the_ledger_does_not_show_is_not_called_approved(world, capsys, monkeypatch):
+    """Task 8.2b: "approved" is said only after the ledger has been read again."""
+    origin, laptop, tasks = world
+    (laptop / "ops/team_owners.json").write_text(json.dumps({"owners": {"proof/": "jessica"}}))
+    git(laptop, "add", "-A")
+    git(laptop, "commit", "--quiet", "-m", "owners")
+    git(laptop, "push", "--quiet", "origin", "HEAD:main")
+    team_git.resync(Repo(laptop), "jessica")
+    folder = opened(capsys, laptop, "sofia-1", ("proof/",))
+    (folder / "proof/b.py").write_text("hers\n")
+    run(capsys, ["land", "-m", "change b"], folder)
+    monkeypatch.setattr(team_cli, "at_terminal", lambda: True)
+    monkeypatch.setattr("builtins.input", lambda prompt: "yes")
+    monkeypatch.setattr(team_git, "approve", lambda *a, **k: None)  # a send that did nothing
+    code, out = run(capsys, ["approve", "t2", "--by", "jessica"], laptop)
+    assert code == 2 and "Stopped:" in out and "does not show it" in out and "jessica approved" not in out, out
+    assert "NOTHING WAS RECORDED: t2 is NOT approved" in out.strip().splitlines()[-1]
 
 
 def test_a_failure_of_git_or_the_remote_is_one_plain_line_not_a_crash(world, capsys, monkeypatch):

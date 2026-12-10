@@ -262,7 +262,30 @@ def approve(cwd: Path, task_id: str, by: str, yes: Callable[[str], bool]) -> str
     if not yes(f"{task_id} wants to land this change:\n\n{summary}\n\nTo read all of it: {look}"):
         raise Refused("not approved; nothing was recorded")
     team_git.approve(repo, task_id, by, commit)
-    return f"{by} approved {task_id} as published ({commit[:10]}). Its session runs land again."
+    # Look again, so that "approved" is said only of what the ledger now holds (task 8.2b).
+    if not any(a.task == task_id and a.by == by for a in team_git.read(repo).shared.approvals):
+        raise RuntimeError(f"the approval of {task_id} was sent and the ledger does not show it")
+    return f"{by} approved {task_id} as published ({commit[:10]}). The ledger shows it: status says (approved by {by}). Its session runs land again."
+
+
+def at_terminal() -> bool:
+    return sys.stdin.isatty() and sys.stdout.isatty()
+
+
+def typed_yes(text: str) -> bool:
+    """Show the change and ask. Only the word yes is a yes; anything else is refused with what was typed (task 8.2b)."""
+    print(text)
+    typed = input("Type yes to approve exactly this: ")
+    if typed.strip() == "yes":
+        return True
+    shown = typed.strip()[:20]
+    said = f"You typed {shown!r}" if shown else "You typed nothing"
+    raise Refused(f"not approved. {said}; the answer must be the word yes, in lower case, with nothing else")
+
+
+def not_recorded(task_id: str) -> str:
+    """The last line of an approve that recorded nothing, whatever the reason above it."""
+    return f"NOTHING WAS RECORDED: {task_id or 'the task'} is NOT approved. Read the line above, then run the command again."
 
 
 def status(cwd: Path) -> str:
@@ -294,9 +317,10 @@ def main(argv: list[str], cwd: Path | None = None, proof: Callable[[Path, list[s
         return rest[: next((n for n, word in enumerate(rest) if word.startswith("-")), len(rest))]
 
     what = argv[0] if argv else "status"
+    approving = (argv[1] if len(argv) > 1 and not argv[1].startswith("-") else "") if what == "approve" else ""
     try:
         if what in PERSON_ONLY:
-            if not (sys.stdin.isatty() and sys.stdout.isatty()):
+            if not at_terminal():
                 # Starting the ledger, freeing someone's task and accepting an unproved commit are a person's decisions.
                 print(f"Refused: {what} is done by a person in their own terminal.")
                 return 1
@@ -305,11 +329,7 @@ def main(argv: list[str], cwd: Path | None = None, proof: Callable[[Path, list[s
                 team_git.init(repo, option("--by"))
                 print("The ledger is started. From now on changes land with: python -m ops.team open, then land.")
             elif what == "approve":
-                def asked(text: str) -> bool:
-                    print(text)
-                    return input("Type yes to approve exactly this: ").strip() == "yes"
-
-                print(approve(cwd, argv[1] if len(argv) > 1 and not argv[1].startswith("-") else "", option("--by"), asked))
+                print(approve(cwd, approving, option("--by"), typed_yes))
             elif what == "take-over":
                 team_git.take_over(repo, argv[1] if len(argv) > 1 else "", option("--by"))
                 print(f"{argv[1]} is released. Its paths can be claimed again.")
@@ -331,11 +351,15 @@ def main(argv: list[str], cwd: Path | None = None, proof: Callable[[Path, list[s
             return 1
     except Refused as refusal:
         print(f"Refused: {refusal}")
+        if what == "approve" and at_terminal():
+            print(not_recorded(approving))
         return 1
     except (RuntimeError, subprocess.TimeoutExpired) as error:
         # Git or the remote failed part-way. What is shared changes only by one whole push, so it is in order;
         # this session may hold a task without a folder, which resume puts right.
         print(f"Stopped: {str(error)[:300]}\nNothing shared is half-done. Run status to see where things are; resume gives a claimed task its folder.")
+        if what == "approve":
+            print(not_recorded(approving) + " If status already shows the approval, it was recorded after all.")
         return 2
     return 0
 
