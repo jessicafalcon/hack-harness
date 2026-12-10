@@ -1049,7 +1049,18 @@
     "PLAN.md"
    ],
    "status": "landed"
+  },
+  {
+   "id": "t175",
+   "owner": "jessica-1",
+   "scope": [
+    "CLAUDE.md",
+    "DESIGN.md",
+    "EXPOSURES.md",
+    "PLAN.md"
+   ],
+   "status": "open"
   }
  ],
- "version": 174
+ "version": 175
 }
