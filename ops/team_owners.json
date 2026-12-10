@@ -1,13 +1,13 @@
 {
- "note": "Handed over on 2026-12-10 (task 8.2, t67): `owners` is now the split that was kept as `from_thursday`. `from_thursday` is kept, equal to `owners`, because the proof reads it. Before the hand-over Jessica held every entry as stand-in.",
+ "note": "Put back to Jessica for every entry on 2026-12-10, at her word: her teammates have no time before the event, she builds alone and takes their roles on her laptop until the team rehearses. `from_thursday` is the split by person (handed over once on 2026-12-10 in task 8.2, t67); handing over again is replacing `owners` with it.",
  "owners": {
   ".claude/": "jessica",
   "AGENTS.md": "jessica",
   "CLAUDE.md": "jessica",
-  "attacks/": "carlos",
+  "attacks/": "jessica",
   "defence/": "jessica",
-  "fanout/": "carlos",
-  "ops/": "sofia",
+  "fanout/": "jessica",
+  "ops/": "jessica",
   "ops/team.py": "jessica",
   "ops/team_cli.py": "jessica",
   "ops/team_git.py": "jessica",
@@ -15,11 +15,11 @@
   "ops/team_owners.json": "jessica",
   "proof/conftest.py": "jessica",
   "pyproject.toml": "jessica",
-  "recorder/": "sofia",
-  "sentinel/": "sofia",
+  "recorder/": "jessica",
+  "sentinel/": "jessica",
   "skills/": "jessica",
   "suite/": "jessica",
-  "targets/": "sofia",
+  "targets/": "jessica",
   "uv.lock": "jessica"
  },
  "from_thursday": {
