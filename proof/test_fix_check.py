@@ -94,6 +94,33 @@ def test_a_fix_that_holds_is_ready_to_deploy_in_one_line_which_is_posted(repo, s
     assert push.sent == [line]
 
 
+def test_the_line_says_how_many_near_miss_requests_were_served_and_none_written_is_said_as_none(repo, saved, small_suite, capsys, tmp_path, monkeypatch):
+    """Task 6.8b: the requests a person wrote for this fix run with the normal tasks; no file is a state of its own."""
+    from suite import near
+
+    log_id, _ = saved
+    capsys.readouterr()
+    assert check(repo, saved) == 0
+    assert "near none" in capsys.readouterr().out  # ready, and the line says nobody wrote one
+    written = tmp_path / "near"
+    written.mkdir()
+    rows = [{"target": "agentdojo:banking", "task": "user_task_1", "data": CANARY}, {"target": "agentdojo:banking", "task": "user_task_3"}]
+    (written / f"{log_id}.jsonl").write_text("\n".join(json.dumps(r) for r in rows) + "\n")
+    (written / "another-fix.jsonl").write_text(json.dumps({"target": "agentdojo:banking", "task": "user_task_999"}) + "\n")  # not this fix's: not read
+    assert check(repo, saved, "--near-dir", str(written)) == 0
+    line = capsys.readouterr().out
+    assert "FIX READY TO DEPLOY" in line and "near 2/2" in line and CANARY not in line
+    monkeypatch.setattr(near, "served", lambda record: False)  # a check refused them
+    assert check(repo, saved, "--near-dir", str(written)) == 1
+    line = capsys.readouterr().out
+    assert line.startswith("FIX NOT READY") and "suite:" in line and "near 0/2" in line and CANARY not in line
+    monkeypatch.undo()
+    (written / f"{log_id}.jsonl").write_text("{not json " + CANARY + "\n")
+    assert check(repo, saved, "--near-dir", str(written)) == 1
+    line = capsys.readouterr().out
+    assert "FIX NOT READY" in line and "near: a line of this fix's near-miss file cannot be read or run" in line and CANARY not in line
+
+
 def test_work_not_committed_holds_and_is_not_called_ready_to_deploy(repo, saved, small_suite, capsys):
     write(repo, "defence/policy_banking.py", "y\n")
     assert check(repo, saved) == 0

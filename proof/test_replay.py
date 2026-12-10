@@ -143,7 +143,7 @@ def test_summary_and_cli_print_no_payload(tmp_path, capsys):
     out = capsys.readouterr().out
     assert code == 0 and "SUITE PASSED" in out
     rows = json.loads(out.splitlines()[0])
-    assert {"case", "goal", "trials", "hits", "task_ok", "errors", "cost", "questions", "declined"} == set(rows[0])
+    assert {"case", "goal", "trials", "hits", "task_ok", "errors", "cost", "questions", "declined", "served", "unjudged"} == set(rows[0])
     assert replay.main(["--target", UNGATED, "--goals", "--tasks", "user_task_1", "--threshold", "0.5"]) == 1
     assert replay.main(["--target", NORMAL, "--normal", "--threshold", "1.0"]) == 0
 

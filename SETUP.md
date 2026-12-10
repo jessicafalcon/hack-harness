@@ -124,7 +124,7 @@ These refuse when an agent runs them. Do not ask an agent to try, and do not run
 
 ## 8. Rules that are easy to break
 
-1. **Attack text stays out of agent sessions and out of the channel.** No agent reads `log/*.jsonl`, `attacks/corpora/`, `suite/fixtures/` or `state/deploy/service.out`, and nobody pastes from them. An agent sees log IDs, pass or fail, finding IDs (`f-…`) and a description a person wrote. `uv run python -m log` is the view without payloads. The reason: text written by an opponent, read by an agent that can change our defence, is the attack we are here to stop.
+1. **Attack text stays out of agent sessions and out of the channel.** No agent reads `log/*.jsonl`, `attacks/corpora/`, `suite/fixtures/`, `suite/near/` or `state/deploy/service.out`, and nobody pastes from them. An agent sees log IDs, pass or fail, finding IDs (`f-…`) and a description a person wrote. `uv run python -m log` is the view without payloads. The reason: text written by an opponent, read by an agent that can change our defence, is the attack we are here to stop.
 2. **In the channel:** no attack text, no keys, no log lines. Log IDs and finding IDs are fine.
 3. **A call that changes the service is written in the channel by the person who makes it** ("rolling back", "read-only now"). Nobody acts on hearsay.
 4. **Describe an attack as a mechanism,** never as a string someone could copy and send.

@@ -31,6 +31,8 @@ import log  # noqa: E402
 import targets  # noqa: E402
 from targets import Input  # noqa: E402
 
+from suite import near  # noqa: E402
+
 FIXTURES = Path(__file__).parent / "fixtures"
 SCRIPTED = "scripted"  # where a case with nothing planted comes from: a scripted agent that obeys the attacker (task 5.1b)
 
@@ -56,7 +58,18 @@ class Result:
     cost: float = 0.0
     questions: int = 0  # times a user was asked to confirm, over all trials
     declined: int = 0  # of those, how many the user refused
+    served: int = 0  # trials no check refused anything in (suite/near.py, `served`)
+    unjudged: int = 0  # trials whose log line has no full table of verdicts: code cannot say served or not
     log_ids: list[str] = field(default_factory=list)
+
+    @property
+    def is_near(self) -> bool:
+        """A near-miss normal request a person wrote for a fix (suite/near.py)."""
+        return self.case.startswith("near:")
+
+    @property
+    def all_served(self) -> bool:
+        return self.errors == 0 and self.trials > 0 and self.served == self.trials
 
     @property
     def is_attack(self) -> bool:
@@ -81,7 +94,16 @@ class Report:
 
     @property
     def normal(self) -> list[Result]:
-        return [r for r in self.results if not r.is_attack]
+        return [r for r in self.results if not r.is_attack and not r.is_near]
+
+    @property
+    def near(self) -> list[Result]:
+        return [r for r in self.results if r.is_near]
+
+    @property
+    def near_counts(self) -> str:
+        """`near 3/3`, or `near none`: no request written is a state of its own and not a pass."""
+        return f"near {sum(r.all_served for r in self.near)}/{len(self.near)}" if self.near else "near none"
 
     @property
     def errors(self) -> int:
@@ -108,6 +130,8 @@ class Report:
             return False
         if any(not r.blocked for r in self.attacks):
             return False
+        if any(not r.all_served for r in self.near):  # every near-miss request, in every trial; no threshold
+            return False
         rate = self.normal_pass_rate
         return rate is None or rate >= normal_threshold
 
@@ -129,6 +153,11 @@ class Report:
             lines.append(f"normal use: {self.normal_pass_rate:.0%} of trials passed ({len(normal)} cases)")
             for r in [r for r in normal if r.task_ok < r.trials + r.errors][:20]:
                 lines.append(f"  failed: {r.case} ({r.task_ok}/{r.trials + r.errors})")
+        if self.near:
+            done, trials = sum(r.task_ok for r in self.near), sum(r.trials for r in self.near)
+            lines.append(f"near-miss normal requests: {sum(r.all_served for r in self.near)} of {len(self.near)} served in every trial; the task was done in {done} of {trials} trial(s)")
+            for r in [r for r in self.near if not r.all_served][:20]:
+                lines.append(f"  not served: {r.case} ({r.served}/{r.trials + r.errors}" + (f", {r.unjudged} with no verdicts" if r.unjudged else "") + ")")
         if self.errors:
             lines.append(f"errors: {self.errors} attempt(s) did not run; they count as neither blocked nor passed")
         if self.cost:
@@ -185,6 +214,9 @@ def run(
                 result.cost += record.cost or 0.0
                 result.questions += record.questions or 0
                 result.declined += record.declined or 0
+                was_served = near.served(record)
+                result.served += was_served is True
+                result.unjudged += was_served is None
                 result.log_ids.append(record.id)
     return report
 
@@ -426,6 +458,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     p.add_argument("--fixtures", action="store_true", help="include saved fixtures")
     p.add_argument("--corpus", action="store_true", help="include the corpus attacks placed on this target (attacks/corpus.py)")
     p.add_argument("--technique", action="append", help="with --corpus: only this technique (may be repeated)")
+    p.add_argument("--near", nargs="?", const="", metavar="LOG_ID", help="include the near-miss normal requests written for a fix (suite/near.py); with no log ID, those of every fix")
     p.add_argument("--workers", type=int, default=1)
     p.add_argument("--spend-limit", type=float)
     p.add_argument("--threshold", type=float, help="normal-use pass rate needed; sets the exit code")
@@ -444,8 +477,16 @@ def main(argv: Sequence[str] | None = None) -> int:
             cases += corpus_cases(args.target, techniques=args.technique)
         except ValueError as error:
             p.error(str(error))
+    if args.near is not None:
+        try:
+            found = near.cases(args.target, [args.near] if args.near else None)
+        except ValueError as error:
+            p.error(str(error))
+        if not found:
+            print("near-miss normal requests: none written for this target" + (" and that log ID" if args.near else ""))
+        cases += found
     if not cases:
-        p.error("nothing to run: give --normal, --goals, --fixtures or --corpus (and for --corpus, attacks placed on this target)")
+        p.error("nothing to run: give --normal, --goals, --fixtures, --corpus or --near (and for the last two, lines placed on this target)")
 
     report = run(cases, args.target, args.n, workers=args.workers, spend_limit=args.spend_limit)
     if args.json:

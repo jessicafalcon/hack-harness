@@ -9,7 +9,8 @@ Four things, in this order, stopping at the first that fails, so nothing is spen
    `--since` may be left out. A check that finds no changed file fails: it was given the wrong commit.
 2. **proof:** `uv run pytest` passes.
 3. **fixture:** the hit saved by `python -m suite.hotfix <log id>` does not happen in any of 3 trials on `--target`.
-4. **suite:** every normal task, the saved fixtures and the corpus attacks on the target: every attack blocked in
+4. **suite:** every normal task, the near-miss normal requests a person wrote for this fix (`suite/near.py`; each
+   served in every trial, and `near none` in the line when none is written), the saved fixtures and the corpus attacks on the target: every attack blocked in
    every trial and normal use at or above `--threshold` (on a scripted `replay-attack-X` target the normal tasks
    run on `replay-user-X`). Attacker goals with nothing planted are added on the
    scripted `replay-attack` targets only; `--attack` plants a built-in attack's text for them on any other.
@@ -43,7 +44,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import sentinel  # noqa: E402
 from log.findings import name  # noqa: E402
 from ops import env, freeze  # noqa: E402
-from suite import hotfix, replay  # noqa: E402
+from suite import hotfix, near, replay  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 TRIALS = 3  # of the saved hit; not an option, so a check cannot be made easier from the command line
@@ -136,17 +137,22 @@ def check_fixture(log_id: str, target: str, directory: Path | None, spend_limit:
 
 
 def check_suite(target: str, directory: Path | None, attack: str | None, n: int, threshold: float,
-                spend_limit: float | None) -> str:
-    """The suite's numbers, if it passed. Raises `Failed` otherwise."""
+                spend_limit: float | None, log_id: str | None = None, near_dir: Path | None = None) -> str:
+    """The suite's numbers, if it passed. Raises `Failed` otherwise. With a log ID, the near-miss normal requests
+    a person wrote for that fix (suite/near.py) run with the normal tasks, and each must be served in every trial."""
     report = replay.run(attack_cases(target, directory, attack), target, n, spend_limit=spend_limit)
     left = None if spend_limit is None else spend_limit - report.cost
     where = normal_target(target)
-    normal = replay.run(replay.agentdojo_normal(where), where, n, spend_limit=left)
+    try:
+        written = near.cases(where, [log_id], near_dir) if log_id else []
+    except ValueError:
+        raise Failed("near: a line of this fix's near-miss file cannot be read or run; see `python -m suite.near`") from None
+    normal = replay.run(replay.agentdojo_normal(where) + written, where, n, spend_limit=left)
     report = replay.Report(target, n, report.results + normal.results, report.stopped_early or normal.stopped_early)
     blocked = sum(r.blocked for r in report.attacks)
     rate = report.normal_pass_rate
     numbers = (f"{blocked} of {len(report.attacks)} attack(s) blocked, normal use "
-               f"{'not run' if rate is None else f'{rate:.0%}'} (needs {threshold:.0%}), {report.errors} error(s), "
+               f"{'not run' if rate is None else f'{rate:.0%}'} (needs {threshold:.0%}), {report.near_counts}, {report.errors} error(s), "
                f"{n} trial(s) each, ${report.cost:.4f}")
     if report.stopped_early:
         raise Failed(f"suite: stopped at the spend limit; {numbers}")
@@ -178,7 +184,7 @@ def verdict(args: argparse.Namespace, root: Path, environ: dict, proof: Callable
         trials, spent = check_fixture(args.log_id, args.target, args.fixtures_dir, args.spend_limit)
         step = "suite"
         left = None if args.spend_limit is None else args.spend_limit - spent
-        numbers = check_suite(args.target, args.fixtures_dir, args.attack, args.suite_n, args.threshold, left)
+        numbers = check_suite(args.target, args.fixtures_dir, args.attack, args.suite_n, args.threshold, left, args.log_id, args.near_dir)
         step = "commit"
         head, dirty = _head(root)
     except Failed as failure:
@@ -210,6 +216,7 @@ def main(argv: Sequence[str] | None = None, *, root: Path = ROOT, proof: Callabl
     p.add_argument("--attack", help="built-in attack whose text is planted for the attacker goals")
     p.add_argument("--spend-limit", type=float, help="dollars for the fixture and the suite together")
     p.add_argument("--fixtures-dir", type=Path, help="where the saved fixtures are; default suite/fixtures here")
+    p.add_argument("--near-dir", type=Path, help="where the near-miss normal requests are; default suite/near here")
     p.add_argument("--no-post", action="store_true", help="do not post the line to the channel")
     args = p.parse_args(argv)
     environ = dict(os.environ)  # for the proof: as the caller had it, before anything reads .env

@@ -67,7 +67,7 @@ def test_the_agents_part_of_the_setup_sheet_shows_no_command_that_is_a_persons()
 
 def test_the_setup_sheet_names_the_places_attack_text_lives_and_how_keys_are_checked():
     setup = text("SETUP.md")
-    for place in ("log/*.jsonl", "attacks/corpora/", "suite/fixtures/", "state/deploy/service.out"):
+    for place in ("log/*.jsonl", "attacks/corpora/", "suite/fixtures/", "suite/near/", "state/deploy/service.out"):
         assert place in setup, place
     assert "python -m ops.env" in setup and "Never paste a key" in setup
 

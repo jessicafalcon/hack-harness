@@ -21,3 +21,14 @@ def isolated_log(tmp_path, monkeypatch):
     monkeypatch.setenv("HARNESS_LOG", str(path))
     monkeypatch.setenv("HARNESS_RECORDER_MISSED", str(tmp_path / "recorder_missed.jsonl"))  # nor the note of missed lines
     return path
+
+
+@pytest.fixture(autouse=True)
+def no_near_files_of_this_laptop(tmp_path, monkeypatch):
+    """The proof never reads the near-miss requests a person wrote on this laptop (suite/near/): they are not
+    committed, so with them the proof would give one answer here and another elsewhere, and they can hold words
+    from a hit."""
+    from suite import near
+
+    monkeypatch.setattr(near, "NEAR", tmp_path / "near")
+
