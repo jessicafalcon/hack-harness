@@ -877,7 +877,19 @@
     "targets/arena.py"
    ],
    "status": "released"
+  },
+  {
+   "id": "t141",
+   "owner": "jessica-11",
+   "scope": [
+    "fanout/",
+    "notes/jessica-11/",
+    "proof/test_fanout_dispatch.py",
+    "targets/__init__.py",
+    "targets/arena.py"
+   ],
+   "status": "open"
   }
  ],
- "version": 140
+ "version": 141
 }
