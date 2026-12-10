@@ -27,9 +27,9 @@
    "name": "jessica-11"
   }
  ],
- "head": "4fec3616931681870cebe4e741b12922637592ef",
+ "head": "9f5141b733c40c317c739e249d1d9681de0c1742",
  "outside": [],
- "positions": 55,
+ "positions": 56,
  "tasks": [
   {
    "id": "t1",
@@ -849,8 +849,8 @@
     "proof/test_sentinel.py",
     "sentinel/__init__.py"
    ],
-   "status": "open"
+   "status": "landed"
   }
  ],
- "version": 131
+ "version": 132
 }
