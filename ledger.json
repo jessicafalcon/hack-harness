@@ -22,9 +22,9 @@
   }
  ],
  "halted": [],
- "head": "653e29ce107800df7e0d2c00ec2f33834c86dc96",
+ "head": "dca881ea477fb6ed492f443a04d510c75a1cd52d",
  "outside": [],
- "positions": 95,
+ "positions": 96,
  "tasks": [
   {
    "id": "t1",
@@ -1404,8 +1404,8 @@
     "PLAN.md",
     "REHEARSAL.md"
    ],
-   "status": "open"
+   "status": "landed"
   }
  ],
- "version": 229
+ "version": 230
 }
