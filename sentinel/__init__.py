@@ -73,7 +73,7 @@ NAMES = ("HARNESS_SENTINEL_SOURCES", "HARNESS_SENTINEL_COOLDOWN_MINUTES", "HARNE
 DOWN_LOOKS = 2  # looks in a row without an answer before "down" is an alert
 KEPT = 5  # log IDs and goal names carried by one alert
 STATE_KINDS = ("down", "deploy-record", "spend-cap", "spend-rate", "spend-unreadable", "mode-unreadable",
-               "task-slow", "task-waits", "task-refused", "line-outside", "ledger-unreadable")  # true now or not
+               "task-slow", "task-waits", "task-refused", "line-outside", "ledger-unreadable", "queue-empty", "queue-unreadable")  # true now or not
 # The rest are events and are never dropped: "hit", "unjudged", "not-recorded".
 
 
@@ -143,6 +143,9 @@ def words(kind: str, facts: dict) -> str:
         "task-refused": "REFUSED: the landing of {task} ({owner}) has been refused {times} times on this laptop. Its session may be going round in circles.",
         "line-outside": "MAIN MOVED OUTSIDE THE RULES: a commit reached main without a landing. Every claim and landing is stopped until a person has looked at it and run: uv run python -m ops.team resync --by <name>.",
         "ledger-unreadable": "The team ledger cannot be read: nothing can be claimed or landed until a person has looked.",
+        "queue-empty": "QUEUE EMPTY: no task in the queue is ready or being worked on ({waiting} waiting, {done} done). A dispatcher starts nothing "
+                       "until an entry is added or a wait is lifted. See: uv run python -m ops.queue",
+        "queue-unreadable": "The queue file breaks its rules: a dispatcher starts nothing until it is mended. See: uv run python -m ops.queue",
         "test": "Test alert from the sentinel. Nothing is wrong.",
     }[kind].format(**facts) + held
 
@@ -407,6 +410,17 @@ class Sentinel:
                 if isinstance(task.get("refused"), int) and task["refused"] >= REFUSED_TIMES:
                     raised.append(Alert("task-refused", f"task-refused:{who['task']}", {**who, "times": task["refused"]}))
 
+            lined_up = team.get("queue")
+            if isinstance(lined_up, dict) and not team.get("outside") and team.get("readable") is not False and team.get("reached", True):
+                if lined_up.get("readable") is False:
+                    raised.append(Alert("queue-unreadable", "queue-unreadable"))
+                elif lined_up.get("ready") == 0 and lined_up.get("held") == 0:
+                    # Said once, not once per cooldown: a queue can rightly stay empty for hours. Said again after it has had work in between.
+                    if "queue-empty" not in state["sent"]:
+                        raised.append(Alert("queue-empty", "queue-empty", {k: int(lined_up.get(k) or 0) for k in ("waiting", "done")}))
+                else:
+                    state["sent"].pop("queue-empty", None)
+
         sent, held_back, failed = self._deliver(state, raised, now)
         self._write(state)
         return {
@@ -416,7 +430,8 @@ class Sentinel:
             "findings_rebuilt": rebuilt, "release_live": deploy.get("live"), "release_answers": deploy.get("answers"), "down_looks": state["down_looks"],
             "spend_total_usd": spend.get("total_usd"), "spend_in_window_usd": spent_in_window, "spend_refusing": spend.get("refusing"),
             "mode": mode.get("level"), "team_watched": team is not None, "team_reached": None if team is None else team.get("reached", True),
-            "team_open_tasks": None if team is None else len(team.get("tasks") or []), "alerts_sent": [a.text for a in sent], "alerts_held_back": held_back, "alerts_not_delivered": failed,
+            "team_open_tasks": None if team is None else len(team.get("tasks") or []),
+            "queue_ready": team["queue"].get("ready") if team and isinstance(team.get("queue"), dict) else None, "alerts_sent": [a.text for a in sent], "alerts_held_back": held_back, "alerts_not_delivered": failed,
         }
 
     def _deliver(self, state: dict, raised: list[Alert], now: float) -> tuple[list[Alert], list[str], list[str]]:

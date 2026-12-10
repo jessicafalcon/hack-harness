@@ -8,11 +8,17 @@ what agents cannot settle among themselves:
 - an open task with no landing for longer than the limit (its session may be stuck);
 - a task whose work is proved and published and waits for an owner's `approve`;
 - a landing refused twice or more on this laptop;
-- `main` moved outside the rules (a person runs `resync`), or a ledger that cannot be read.
+- `main` moved outside the rules (a person runs `resync`), or a ledger that cannot be read;
+- a queue with nothing ready and nothing being worked on, or a queue file that breaks its rules (task 8.6b):
+  a dispatcher then starts nothing, and only a person or code adding an entry, or a person lifting a wait, changes that.
 
 An overlapping claim is not here: `open` refuses it and the session takes other work. A halted session's
-task is not called slow: a person already stopped it. Not built yet, because what they read does not exist:
-a loop at 80% of its budget (5.3d, 5.4a) and an empty queue (8.5a).
+task is not called slow: a person already stopped it. Not built yet, because what it reads does not exist:
+a loop at 80% of its budget (5.3d, 5.4a).
+
+The queue is read from this checkout (`ops/queue.json`, and the files that say an entry is done), so a checkout
+behind `main` can call the queue empty or not empty wrongly; a dispatcher on the same laptop pulls every round. A
+checkout with no queue file says nothing about a queue.
 
 How long a task has been open is read from the time of the ledger commit that claimed it, which is the clock
 of the laptop that claimed. Everything returned is names and numbers from the ledger; the sentinel passes each
@@ -25,7 +31,7 @@ import re
 import time
 from pathlib import Path
 
-from ops import team, team_cli, team_git
+from ops import queue, team, team_cli, team_git
 from ops.team import Approval, Refused
 from ops.team_git import Outside, Repo
 
@@ -56,6 +62,19 @@ def _waits_for(repo: Repo, seen: team_git.Read, task: team.Task) -> list[str]:
     return sorted(person for person in needed if Approval(task.id, person, change) not in seen.shared.approvals)
 
 
+def queue_status(root: Path, open_tasks) -> dict | None:
+    """How many entries of the queue are ready, held, waiting (for a person, a date or another entry) and done.
+    None if this checkout has no queue file. Never raises: a file that breaks its rules is said in the answer."""
+    if not (root / queue.FILE).is_file():
+        return None
+    try:
+        rows = queue.states(queue.load(root / queue.FILE), root, tuple(open_tasks))
+    except Exception:  # noqa: BLE001 - queue.Bad, or a file that cannot be read
+        return {"readable": False}
+    count = lambda *kinds: sum(state in kinds for _, state, _ in rows)  # noqa: E731
+    return {"readable": True, "ready": count(queue.READY), "held": count(queue.HELD), "waiting": count(queue.WAITS, queue.AFTER), "done": count(queue.DONE)}
+
+
 def team_status(root: Path | None = None, now: float | None = None) -> dict:
     """The open tasks as the remote has them now. Never raises: what could not be read is said in the answer."""
     repo, now = Repo(root or ROOT), time.time() if now is None else now
@@ -81,4 +100,7 @@ def team_status(root: Path | None = None, now: float | None = None) -> dict:
             "waits_for": waits, "refused": refused.get(task.id, 0), "halted": team.halted_by(seen.shared, task.owner) is not None,
         })
     out["halted"] = [h.name for h in seen.shared.halted]
+    found = queue_status(repo.path, seen.shared.open_tasks())
+    if found is not None:
+        out["queue"] = found
     return out

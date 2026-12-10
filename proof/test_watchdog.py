@@ -211,6 +211,48 @@ def test_main_moved_outside_the_rules_an_unreadable_ledger_and_a_remote_that_is_
     assert watchdog.team_status(laptop)["reached"] is False
 
 
+def test_a_queue_with_nothing_ready_and_nothing_worked_on_is_one_alert_until_an_entry_is_ready_again(world):
+    world.team["queue"] = {"readable": True, "ready": 0, "held": 0, "waiting": 2, "done": 5}
+    report = world.look()
+    assert [a.kind for a in world.pushed] == ["queue-empty"] and report["queue_ready"] == 0
+    assert "QUEUE EMPTY" in world.pushed[0].text and "2 waiting, 5 done" in world.pushed[0].text and "ops.queue" in world.pushed[0].text
+    world.look(after=3600)
+    assert len(world.pushed) == 1  # still empty: said once
+    world.team["queue"] = {"readable": True, "ready": 0, "held": 1, "waiting": 2, "done": 5}  # one is being worked on: not empty
+    world.look(after=60)
+    world.team["queue"] = {"readable": True, "ready": 1, "held": 0, "waiting": 2, "done": 5}
+    assert world.look(after=60)["queue_ready"] == 1 and len(world.pushed) == 1
+    world.team["queue"] = {"readable": True, "ready": 0, "held": 0, "waiting": 2, "done": 6}
+    world.look(after=3600)
+    assert [a.kind for a in world.pushed] == ["queue-empty", "queue-empty"]  # empty again: said again
+
+
+def test_a_broken_queue_file_is_an_alert_and_no_queue_or_an_unread_ledger_says_nothing_about_one(world):
+    world.team["queue"] = {"readable": False}
+    world.look()
+    assert [a.kind for a in world.pushed] == ["queue-unreadable"] and "breaks its rules" in world.pushed[0].text
+    for team in ({"reached": True, "readable": True, "outside": False, "tasks": [], "halted": []},  # a checkout with no queue file
+                 {"reached": False, "queue": {"readable": True, "ready": 0, "held": 0, "waiting": 0, "done": 0}},
+                 {"reached": True, "outside": True, "queue": {"readable": True, "ready": 0, "held": 0, "waiting": 0, "done": 0}},
+                 {"reached": True, "readable": True, "queue": "not a table"}):
+        fresh = World(world.settings.dir.parent / f"w{len(world.pushed)}{id(team)}", world.log_file)
+        fresh.team = team
+        fresh.look()
+        assert not any(a.kind.startswith("queue") for a in fresh.pushed), team
+
+
+def test_the_queue_is_counted_from_this_checkout_and_the_ledgers_open_tasks(repos):
+    origin, laptop, tasks = repos
+    assert "queue" not in watchdog.team_status(laptop)  # no queue file here
+    entry = lambda id, scope, done, waits="": {"id": id, "title": f"Stand-in {id}", "scope": [scope], "after": [], "waits": waits, "done": [done]}  # noqa: E731
+    (laptop / "ops/queue.json").write_text(json.dumps({"entries": [entry("1.1", "ops/a.py", "ops/a.py"), entry("1.2", "proof/", "proof/new.py"), entry("1.3", "suite/", "suite/x.py", "a person")]}))
+    assert watchdog.team_status(laptop)["queue"] == {"readable": True, "ready": 1, "held": 0, "waiting": 1, "done": 1}
+    assert team_cli.main(["open", "--as", "bob-1", "--scope", "proof/"], cwd=laptop) == 0
+    assert watchdog.team_status(laptop)["queue"] == {"readable": True, "ready": 0, "held": 1, "waiting": 1, "done": 1}
+    (laptop / "ops/queue.json").write_text("not json")
+    assert watchdog.team_status(laptop)["queue"] == {"readable": False}
+
+
 def test_the_watchdog_changes_nothing_shared():
     source = (ROOT / "sentinel" / "watchdog.py").read_text()
     for forbidden in ("team_git.claim(", "team_git.land(", "team_git.release(", "team_git.halt(", "team_git.unhalt(", "team_git.approve(", "team_git.take_over(", "team_git.resync(", "team_git.send(", "team_git.publish(", '"push"'):
