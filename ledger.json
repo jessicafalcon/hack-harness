@@ -1009,7 +1009,16 @@
     "recorder/"
    ],
    "status": "released"
+  },
+  {
+   "id": "t167",
+   "owner": "jessica-1",
+   "scope": [
+    "notes/jessica-1/",
+    "ops/queue.json"
+   ],
+   "status": "open"
   }
  ],
- "version": 166
+ "version": 167
 }
