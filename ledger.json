@@ -21,7 +21,12 @@
    "task": "t108"
   }
  ],
- "halted": [],
+ "halted": [
+  {
+   "by": "jessica",
+   "name": "jessica-11"
+  }
+ ],
  "head": "d73d8aa2647c4b4cd5cea0a79a062d01bbb4a14d",
  "outside": [],
  "positions": 60,
@@ -914,5 +919,5 @@
    "status": "landed"
   }
  ],
- "version": 146
+ "version": 147
 }
