@@ -6,9 +6,9 @@
    "task": "t70"
   }
  ],
- "head": "c412ebb8bf94ec4c70444d9dafed562fcbcb457d",
+ "head": "e1c0d11d6dfb58479f05a2f51a234b176c4d7509",
  "outside": [],
- "positions": 33,
+ "positions": 34,
  "tasks": [
   {
    "id": "t1",
@@ -541,8 +541,8 @@
     "REHEARSAL.md",
     "SETUP.md"
    ],
-   "status": "open"
+   "status": "landed"
   }
  ],
- "version": 76
+ "version": 77
 }
