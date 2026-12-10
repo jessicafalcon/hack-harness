@@ -811,7 +811,17 @@
     "proof/test_queue_fill.py"
    ],
    "status": "released"
+  },
+  {
+   "id": "t127",
+   "owner": "jessica-11",
+   "scope": [
+    "fanout/",
+    "notes/jessica-11/",
+    "proof/test_fanout_allow.py"
+   ],
+   "status": "open"
   }
  ],
- "version": 126
+ "version": 127
 }
