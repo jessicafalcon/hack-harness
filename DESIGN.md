@@ -684,6 +684,8 @@ Steps 1–3 run without a person and end with an alert that carries the confirme
 
 *Changed again 2026-12-10 (A9, confirmed by Jessica; `notes/jessica-1/t108-halt.md`): the sentinel is to start the reproduction itself, under a budget of $0.25 per cooldown until the asset is known. Not built yet (task 5.3d); until it is, the paragraph above is how it works.*
 
+*Built 2026-12-10 (task 5.3d, t183): with `HARNESS_SENTINEL_REPRO_USD` set the sentinel runs steps 2 and 3 once for a delivered hit alert and sends the result as a second alert; with it unset the paragraph above still holds. See "Sentinel".*
+
 **Steps 2 and 3 as built (`suite/hotfix.py`, task 5.3c).** Chosen in the task; confirmed by Jessica 2026-12-09:
 
 - **Save first, then run.** The fixture exists whatever the reproduction does, and `suite.replay --fixtures` includes it from then on.
@@ -700,6 +702,8 @@ Steps 1–3 run without a person and end with an alert that carries the confirme
 - Action: run hotfix steps 1–3, then send one deduplicated phone push to Ops and the Defence lead. Rate-limited so a flood of attacks is one alert, not hundreds.
 - It never patches or deploys. Reasons: opponents could trigger it on purpose to make us churn or break availability, and an automatic patch means an agent writing defence code from hostile traffic, which principle 6 forbids. Cheap redeploys would not change either reason, so this is not up for revisiting on Friday.
 - If we cannot see incoming traffic: the sentinel polls the scoreboard instead.
+
+**Reproductions started by the sentinel (task 5.3d, built 2026-12-10, t183).** It is still alert only but for one thing: with `HARNESS_SENTINEL_REPRO_USD` set it starts one fixed command, `python -m suite.hotfix`, for a delivered hit alert (A9). Off until set. Chosen in the task and confirmed by Jessica 2026-12-10 ("ok to the choices"): two alerts, not one: the hit alert goes out at once and the result follows (the other way was one alert sent after the reproduction); the look waits for the reproduction, with a limit of 120 seconds (the other way was to pick the result up at a later look); a process of its own, not a call inside the sentinel; one reproduction per delivered hit alert, of its first log ID, one trial; one budget for all assets, summed over the last cooldown, kept in the sentinel's state file; `0` means free targets only, and with nothing left the command is still run without a limit, so that `suite.hotfix` stays the one place that says which targets cost money; a timeout counts as the whole limit spent; the setting is not on `RUNNER_ONLY` in `proof/conftest.py`; the test that the sentinel can change nothing allows `subprocess` in `sentinel/repro.py` alone, once, with the command fixed. Note: `notes/jessica-3/t183-sentinel-starts-reproduction.md`.
 
 ### The read side as built (task 5.3, first part, 2026-12-07)
 

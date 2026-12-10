@@ -415,6 +415,22 @@ No new component. Recorded here because each decision leaves something open.
 - **Possible attacks:** the queue is read from the sentinel's own checkout, and one behind `main` can be wrong either way; whoever can land a change to the queue file can keep the alert quiet or raise it; the once-only mark is in the sentinel's state file.
 - **Still exposed:** no alert for a loop near its budget, and none for ready entries with no dispatcher running; a sentinel already running keeps the old code until restarted; a person who misses the one alert is not told again until the queue has had work and emptied again.
 
+### Reproductions started by the sentinel (task 5.3d, t183)
+
+`sentinel/repro.py`, `sentinel/__init__.py`, the setting `HARNESS_SENTINEL_REPRO_USD`; `proof/test_sentinel_repro.py`. The note is `notes/jessica-3/t183-sentinel-starts-reproduction.md`.
+
+- **Result:** end to end with the real command on a target that runs no model (`agentdojo:banking:replay-attack`, one hit written with source `recorder`, budget 0): one look sends the hit alert and then "REPRODUCED … 1 hit(s) in 1 trial(s), $0.0000"; the fixture is saved; the reproduction's own log line (source `hotfix`) raises no alert at the next look. On stand-ins for the command: each outcome gives its sentence; a runner that raises or answers with something else is "did not run" and the look goes on; 30 hits on one asset inside a cooldown are one reproduction; a hit alert that was not delivered starts none; a result that could not be delivered waits and is not run again. With $0.25 and runs of $0.10 the limits given are 0.25, 0.15, 0.05, 0. With nothing left the command is run with no limit and `suite.hotfix` itself refuses a target that may run a model. 19 new tests, 947 in all.
+- **Does not show:** a reproduction on a real model or on the real asset: none was run, and 120 seconds and $0.25 are not measured against anything. That a reproduction on the real asset is safe to repeat. That the result alert reaches Discord: the push was a stand-in. That one trial tells anything on a real model. Anything about the fix session (5.3f) or the alert at 80% of a budget (8.6b).
+- **Possible attacks:**
+  - Making us spend: the other side can cause hits. Each asset's hit alert starts one reproduction per cooldown and all share the budget: with the default cooldown and $0.25 at most $1.50 an hour, and more only by what one run goes over its limit before it is stopped.
+  - Making us repeat the damage: a reproduction sends the attack to the asset's adapter again. If the adapter for the real asset talks to the live system or to anything with lasting state, every hit is done a second time by us.
+  - Holding the sentinel: a request that makes the reproduction slow keeps the look from returning for up to 120 seconds per hit alert; "down" or the spend cap is not seen meanwhile.
+  - Sending the request to the provider again, under our key.
+  - Using up the budget early, so that the hit that matters is "did not run". The alert says so and names the command for a person.
+  - The log ID is the one thing from a log line that reaches a command line. It must be letters, digits, `_` and `-`, not start with `-`, and is one argument of a list (no shell).
+  - The command's output is read for four numbers by one pattern; a line of the same shape printed earlier by something the command loads would be read in its place. Text is never passed on.
+- **Still exposed:** off until the setting is set on the laptop that runs the sentinel, and nothing checks that it is; no reproduction has been started by a real sentinel. The money a reproduction spends is not in `state/spend.json`: the spend cap and the spend alarm do not see it. A look waits for its reproductions. A run stopped at the time limit is counted as its whole limit; one that overspends is counted as what it reports. Only the first log ID of a hit alert is reproduced. The fixture and the reproduction's log lines are written in the checkout the sentinel runs in. The alert at 80% of the budget (8.6b) is not built. `suite/hotfix.py` still accepts a log ID that starts with `-`.
+
 ## The recorder (skeleton)
 
 `recorder/__init__.py`; `proof/test_recorder.py`. Task 5.2. Design: `DESIGN.md`, "The recorder".

@@ -1341,3 +1341,11 @@ Asked for by Jessica 2026-12-10. Note: `notes/jessica-1/t74-first-approve-review
 - The table costs 628 bytes a line.
 - 53 of 53 hits in the practice log on Jessica's laptop have no verdicts: every line is from before.
 - **Does not show:** anything about a real model; which check should have stopped a hit.
+
+## t183. The sentinel reproduces a hit on a scripted target; a log ID may start with a dash in suite/hotfix.py
+
+2026-12-10, model-free; nothing spent. Reproduce: `uv run pytest proof/test_sentinel_repro.py`. Note: `notes/jessica-3/t183-sentinel-starts-reproduction.md`.
+
+- With a budget of 0 and one hit recorded on `agentdojo:banking:replay-attack`, one look of the sentinel sent the hit alert and then "REPRODUCED … 1 hit(s) in 1 trial(s), $0.0000", by the real `suite.hotfix` command, one run.
+- The pattern for a log ID in `suite/hotfix.py` accepts a string that starts with `-`, such as an option's name. The sentinel's runner refuses it; `suite/hotfix.py` is unchanged.
+- **Does not show:** anything on a real model or the real asset.
