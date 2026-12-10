@@ -1159,7 +1159,25 @@
     "suite/fix_brief.py"
    ],
    "status": "open"
+  },
+  {
+   "id": "t189",
+   "owner": "jessica-5",
+   "scope": [
+    "defence/gate.py",
+    "defence/pipeline_agentdojo.py",
+    "defence/verdicts.py",
+    "log/__init__.py",
+    "notes/jessica-5/",
+    "proof/test_times.py",
+    "recorder/__init__.py",
+    "suite/time_count.py",
+    "targets/__init__.py",
+    "targets/agentdojo.py",
+    "targets/base.py"
+   ],
+   "status": "open"
   }
  ],
- "version": 188
+ "version": 189
 }
