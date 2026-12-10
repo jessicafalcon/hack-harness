@@ -498,7 +498,15 @@
     "ops/team_owners.json"
    ],
    "status": "landed"
+  },
+  {
+   "id": "t69",
+   "owner": "jessica-1",
+   "scope": [
+    "notes/jessica-1/"
+   ],
+   "status": "open"
   }
  ],
- "version": 68
+ "version": 69
 }
