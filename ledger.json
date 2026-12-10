@@ -590,7 +590,17 @@
     "SETUP.md"
    ],
    "status": "landed"
+  },
+  {
+   "id": "t87",
+   "owner": "jessica-1",
+   "scope": [
+    "log/findings.py",
+    "notes/jessica-1/",
+    "proof/test_findings.py"
+   ],
+   "status": "open"
   }
  ],
- "version": 86
+ "version": 87
 }
