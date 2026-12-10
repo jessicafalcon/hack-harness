@@ -1326,3 +1326,9 @@ Asked for by Jessica 2026-12-10. Note: `notes/jessica-1/t74-first-approve-review
 
 - 2 of 2 dispatched sessions on 5.5b were stopped by the provider's safeguards within about a minute each; neither wrote a file. 1 session on 5.3e in the same run was not stopped.
 - **Does not show:** that every attack-side entry is flagged; why exactly it was flagged; that a session a person starts can build 5.5b.
+
+## t167. Dispatched sessions on a scope that was too narrow
+
+2026-12-10, Jessica's third run of the dispatcher. Note: `notes/jessica-1/t167-queue-9-3b-scope.md`.
+
+- 2 of 2 dispatched sessions on an entry with too narrow a scope (9.3b) stopped with nothing changed and named the missing file in their last line. After the scope was widened a third session built and landed it (t169).

@@ -25,6 +25,7 @@ These apply to the whole defence, whichever parts are switched on.
 13. **A halt stops what a session changes, not the session; and it holds only on clones that have the change.** A halted session can still read, search and spend tokens until a person closes it, and a clone still running the code from before task 8.7 drops every halt on its next claim or landing (t108).
 14. **Agents started without a person spend without a cap of their own** until the budgets of A15 exist: the dispatcher keeps its slots filled for as long as entries are ready (t119).
 15. **A process started by the harness inherits what its parent loaded from `.env` unless the code removes it.** The first four dispatched sessions held the API keys and the webhook that way (t131).
+16. **Something of ours now listens, with rules of its own, for a stand-in only** (`recorder/http.py`, t161 and t169). This goes against item 12 where it says nothing of ours listens yet and that our listener's rules are unwritten; item 12 is left as it was for Jessica to reword. Still open at the address: refusals there are not recorded and use no rate, no limit on connections or threads, no sign-in, no TLS.
 
 ## Decisions on the remaining research proposals (task 3.5)
 
@@ -417,6 +418,21 @@ No new component. Recorded here because each decision leaves something open.
   - Judging costs time on every request, once per watched goal. A check that is slow on some input is a way to slow the service.
 - **Still exposed:** no listener, no watch list, no `task_ok` for live traffic. `unjudged` lines and requests that left no log line now raise alerts (5.2b), but a full disk silences the second, and neither alert says whether a hit happened. A request whose line is lost cannot be reproduced or saved as a fixture. The sender is in the line and the findings index names the senders of a finding's hits (F46), as far as the name can be believed. All of it waits on what Friday says about seeing traffic.
 
+### The recorder behind an HTTP address (tasks 9.3a and 9.3b, t161 and t169)
+
+`recorder/http.py`. Notes: `notes/jessica-11/t161-recorder-http.md`, `notes/jessica-11/t169-recorder-http-rules.md` (a dispatched session's own). Where t169 replaced what t161 said (the error page, the `Server` header, 400 and 413, 500), only t169's is given.
+
+- **Result:** on a server on this machine with a stand-in asset, a request to the set path becomes one `Input`, goes through `recorder.handle` with the watch list and leaves one log line; the path, caller header and shape follow the settings, and a setting that cannot be read stops the start; safe mode, the rate limit and the size limit hold at the address once the command has installed them. Only POST to the request path and GET `/health` answer; everything else gets an empty 404. `/health` is the same 38 bytes whatever the state. No answer names the server, its version or the time. A wrong shape, a body over 1,000,000 bytes and an inner error get `ops.limits.REPLY`, byte for byte the answer to a request over a limit; an inner error is counted and noted for the sentinel. 55 tests in the two files.
+- **Does not show:** anything about the real asset, a real adapter, real traffic or a real model; load or timing; several requests inside one real adapter at once; what a proxy or host in front of it adds; `ops.deploy` run with this as its service. The status line still says `HTTP/1.0`.
+- **Possible attacks:**
+  - Many slow or silent connections: one thread each, no limit on threads, and the 30 seconds is per wait for bytes; a refused body is read up to 4,000,000 bytes.
+  - The caller header is the caller's to write: a new name each time passes the per-source limit, and another caller's name uses up that caller's rate and writes it into the log. With no header set, all callers are one source.
+  - Requests refused at the address leave no log line, raise no alert and use no rate: probing and flooding it are invisible to the sentinel.
+  - Input that makes the adapter raise looks to the caller like a refusal and leaves no log line, only a count; tools may have run before it raised, so a hit can be lost this way.
+  - Timing still tells a refusal from a model's reply. The empty 404 and the two answering addresses let a caller find the request path by trying names.
+  - Every request is a new conversation, so the per-conversation token cap never adds up.
+- **Still exposed:** refusals at the address are not recorded and do not count against a rate; no limit on connections or threads; no sign-in and no TLS; no multi-turn conversations; planted data has no way in; a service whose asset always raises answers 200 everywhere, health too, and a deploy's trial does not see it. It is still a skeleton: 9.3c points it at the real asset.
+
 ## The setup sheet and the rehearsal checklist
 
 `SETUP.md` (a teammate's first half hour: tools, clone, keys by their own hand, the session name, one task from `open` to `land`, what only a person runs, the rules, a table each of them fills in with a first landing) and `REHEARSAL.md` (tasks 6.3 to 6.7: what to decide, what to check before the clock, the timed run, the three drills, what to measure). Both are drafts for Jessica to edit. `proof/test_sheets.py`. Step 5 of the list.
@@ -691,6 +707,7 @@ Nothing built. The note is `notes/jessica-1/t74-first-approve-reviewed.md`.
 - **Does not show:** that a session given an entry can do it inside the scope written there (the scopes and `done` files were guesses); that "done" means the task did what `PLAN.md` asks: it means the named files are on `main`.
 - **Possible attacks:** whoever can land a change to the queue file chooses the work, its scope and a line a session reads as its brief; an empty file of the right name closes an entry; a checkout that has not pulled calls a finished entry ready; a scope written too wide holds paths others need.
 - **Still exposed:** the scopes are untried guesses; a checkout behind `main` sees finished entries as ready; tasks that change `CLAUDE.md`, the owners or the shared files are not in the queue and stay a person's to start.
+- **Added by t158 and t167** (`notes/jessica-1/t158-queue-recorder-http.md`, `notes/jessica-1/t167-queue-9-3b-scope.md`): after 9.3a and 9.3b nothing else in `PLAN.md` fits a dispatched session as the tasks are cut; 5.3d, 9.1 and 9.2 want a session a person starts or a narrower cut. An entry that comes after another often has to change the first one's test file, and the scopes are written before the first task exists, so a too-narrow scope can happen again. When nothing is ready the dispatcher prints the same line every round.
 
 ### The dispatcher (task 8.5b, t119; the rules of 8.5c, t121; the first real run, t131)
 

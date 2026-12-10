@@ -46,6 +46,19 @@ Last updated: 2026-12-06 (checks restated as enforceable rules, provenance check
 - **Serving comes first.** If the line cannot be written, the turn is still returned and the failure is counted in `recorder.counters()`.
 - **Not built:** anything that listens on a port, the watch list itself, and whether the normal task still worked.
 
+**The recorder behind an HTTP address (tasks 9.3a and 9.3b, t161 and t169, built by a dispatched session).** `recorder/http.py`: a request to the one request path becomes one `Input` and goes through `recorder.handle`; the path, the caller-name header and the request shape are three settings. All decided by the session, Jessica may reverse:
+
+- The shape setting is `text` or `json:<field>:<reply field>` (the other way: a template of the whole request and answer).
+- One request is one conversation (the other way: a conversation field and a store of open conversations).
+- With no caller header the source is unknown, not the client's address.
+- The target, the watch list, `--gated` and `--host` are arguments of the command, not settings. Without `--gated`, read-only mode refuses everything.
+- The command installs the rate limit, spend cap and safe mode. It listens on 127.0.0.1 unless told otherwise; requests are served in threads.
+- Text holding half a surrogate pair is refused as a wrong shape. The stand-in asset is chosen by name, never by default. `ops/deploy.py` was not changed.
+- The usual sentence is `ops.limits.REPLY`, sent with status 200 in the request's answer shape (the other way: keep 400 and 413 with the sentence as the body).
+- An inner error gets the same sentence with 200, not an empty 500 (the other way: the empty 500).
+- Everything that is not one of the two addresses gets one empty 404. An address must be as written; a query is ignored. No `Date` header.
+- A body cut short of its stated length is a wrong shape. A refused body is read and thrown away, up to 4,000,000 bytes.
+
 ## Principles
 
 1. **Asset-agnostic until Friday.** Only the adapter and the defence know what the asset is.
@@ -557,6 +570,10 @@ Asked for by Jessica: agents and small sessions take most decisions, and people 
 **Attack-side tasks and the dispatcher (t148).** 5.5b waits for a session a person starts: confirmed by Jessica 2026-12-10 ("mark it"). A12 to A14 are in doubt for dispatched sessions, since the provider's safeguards stopped both tries on 5.5b. For Jessica to decide, not chosen: whether attack-side sessions run on another model, and whether A12 to A14 stay agent-run. The brief was not reworded to get past the flag.
 
 **A session the provider refused (t152).** The dispatcher recognises it from the session's printed output by fixed phrases, in code, says so in one sentence and leaves the entry for a person. For Jessica to confirm: a refusal uses all the entry's tries at once (the other way was one try); no exit code is relied on; the brief is never changed after a refusal.
+
+**More entries, and a scope widened (t158, t167).** For Jessica to confirm: the entries 9.3a and 9.3b, their scopes and file names; 5.3d, 9.1 and 9.2 left out of the queue (the other way was to enter them and let a session stop if the scope does not fit); no attack-side entry added; the scope of 9.3b widened by `proof/test_recorder_http.py` after Jessica pasted the dispatcher's output without a word (the other way was to wait for her yes).
+
+**A landed note corrected (t170).** Asked for by Jessica 2026-12-10. For Jessica to confirm: the correction is made in the line, marked with the task and the old words, and not as a separate list of errata. For Jessica to decide: whether `CLAUDE.md` should say how a landed note is corrected.
 
 ## People
 
