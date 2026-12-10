@@ -1177,7 +1177,19 @@
     "targets/base.py"
    ],
    "status": "open"
+  },
+  {
+   "id": "t192",
+   "owner": "jessica-3",
+   "scope": [
+    "CLAUDE.md",
+    "DESIGN.md",
+    "EXPOSURES.md",
+    "FINDINGS.md",
+    "PLAN.md"
+   ],
+   "status": "open"
   }
  ],
- "version": 191
+ "version": 192
 }
