@@ -542,7 +542,16 @@
     "SETUP.md"
    ],
    "status": "landed"
+  },
+  {
+   "id": "t78",
+   "owner": "sofia-1",
+   "scope": [
+    "CLAUDE.md",
+    "notes/sofia-1/"
+   ],
+   "status": "open"
   }
  ],
- "version": 77
+ "version": 78
 }
