@@ -1298,7 +1298,19 @@
     "proof/test_sheets.py"
    ],
    "status": "landed"
+  },
+  {
+   "id": "t215",
+   "owner": "jessica-3",
+   "scope": [
+    "CLAUDE.md",
+    "DESIGN.md",
+    "EXPOSURES.md",
+    "FINDINGS.md",
+    "PLAN.md"
+   ],
+   "status": "open"
   }
  ],
- "version": 214
+ "version": 215
 }
