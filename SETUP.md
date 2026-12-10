@@ -43,7 +43,7 @@ It shows each setting as set or missing, never the value.
 - **Never paste a key** into a Claude session, the Discord channel, a commit or a screenshot. If an agent asks you for one, the answer is no.
 - **Never ask an agent to open `.env`,** and do not open it in a window an agent can read.
 - **Which keys:** **[Jessica: does each person use their own Anthropic key, or one team key handed over in person? Same question for Featherless, which only the two attack roles need.]**
-- **Leave `HARNESS_SENTINEL_DISCORD_WEBHOOK` empty** unless you are the one person who runs the sentinel. Two laptops with the webhook set send every alert twice. **[Jessica: who runs it, on which laptop.]**
+- **Leave `HARNESS_SENTINEL_DISCORD_WEBHOOK` empty** unless you are the one person who runs the sentinel. Two laptops with the webhook set send every alert twice. Jessica runs it, on her laptop, which also runs the service (decided 2026-12-10); everyone else leaves it empty.
 - **Spend:** no run against a real model without a limit agreed with Jessica. `HARNESS_SPEND_LIMIT_USD` stops one measurement run; it is not a budget. **[Jessica: the budget per person, if any.]**
 
 ## 4. Who you are

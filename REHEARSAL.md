@@ -51,7 +51,7 @@ Read this first: three of the things the rehearsal exercises are not built, and 
 
 - [ ] The spend cap and the alarm for Thursday, in dollars: **[Jessica]**
 - [ ] The real-model spend limit for Thursday's measurements: **[Jessica]**
-- [ ] Who runs the sentinel, and on which one laptop: **[Jessica]**. Once a findings file is brought over from another laptop, `uv run python -m log.findings --with <label>=<file>` shows its findings beside this laptop's
+- [x] Who runs the sentinel, and on which one laptop: Jessica, on her laptop, which also runs the service (decided 2026-12-10). Once a findings file is brought over from another laptop, `uv run python -m log.findings --with <label>=<file>` shows its findings beside this laptop's
 - [ ] Whether the stand-ins are agreed (Jessica and Sofia for each other, Carlos and Gabe for each other)
 - [ ] Who keeps the times: **[Jessica: one person with a clock, not an agent]**
 
