@@ -22,9 +22,9 @@
   }
  ],
  "halted": [],
- "head": "399f8114d4cf289e8aab5b81770612ad4d91b66c",
+ "head": "a2f2ebf2cf2354592f92c7f086639a00b58a95be",
  "outside": [],
- "positions": 78,
+ "positions": 79,
  "tasks": [
   {
    "id": "t1",
@@ -1176,7 +1176,7 @@
     "targets/agentdojo.py",
     "targets/base.py"
    ],
-   "status": "open"
+   "status": "landed"
   },
   {
    "id": "t192",
@@ -1191,5 +1191,5 @@
    "status": "open"
   }
  ],
- "version": 192
+ "version": 193
 }
