@@ -22,9 +22,9 @@
   }
  ],
  "halted": [],
- "head": "1f73f471d9c41d72a087e6cb1f4ad4908aead4bd",
+ "head": "d73d8aa2647c4b4cd5cea0a79a062d01bbb4a14d",
  "outside": [],
- "positions": 59,
+ "positions": 60,
  "tasks": [
   {
    "id": "t1",
@@ -911,8 +911,8 @@
     "proof/test_fix_check.py",
     "suite/fix_check.py"
    ],
-   "status": "open"
+   "status": "landed"
   }
  ],
- "version": 145
+ "version": 146
 }
