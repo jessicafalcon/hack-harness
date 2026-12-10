@@ -34,6 +34,11 @@ is started while a landing freeze is on, or when the freeze file cannot be read:
 gathered. A gathering that ends without landing counts tries as an entry does, and after `TRIES` it is left
 for a person; one that lands clears the count.
 
+**A session that ended waiting for an owner's yes** (t217) is not a failed try. Its task stays open and its
+work stays published; the dispatcher says once which two commands a person runs (`approve`, then `land` in the
+session's folder) and leaves the slot alone, as it leaves any name that holds a task. A dispatched session's
+change to `CLAUDE.md` always ends this way: the ledger asks the file's owner even of their own slot.
+
 **What a session is given of the environment** (`session_env`, after the first real run, t131): everything the
 dispatcher has except every secret `ops/env.py` lists and every `HARNESS_` setting. The dispatcher reads `.env`
 for its own settings, and a session that inherited them had the API keys in its hands and ran the proof under the
@@ -320,6 +325,10 @@ class Dispatcher:
                 if done:
                     self._note_try(run.entry, forget=True)
                 continue
+            if self._awaits_approval(run.task):
+                said.append(f"{name} ended on {run.entry}: {run.task} waits for an owner's yes and stays open. A person runs `uv run python -m ops.team approve {run.task} --by <name>`, "
+                            f"then, in {team_cli.folder_of(self.root, name)}: `uv run python -m ops.team land -m \"<what the change does>\"`")
+                continue  # not a failed try, and nothing is put aside: the published work is what the owner reads
             if provider_refused(said_file(self.root, name, run.task)):
                 self._note_try(run.entry, last=True)
                 said.append(f"{name} ended on {run.entry} without landing {run.task}: the model provider's safeguards refused the session. Not tried again; left for a person")
@@ -354,6 +363,13 @@ class Dispatcher:
         if not self.running and not entries:
             said.append("nothing running and nothing ready in the queue")
         return said
+
+    def _awaits_approval(self, task_id: str) -> bool:
+        """Did the session's `land` publish the work for an owner. Only that publishes, and a landing takes it down."""
+        try:
+            return bool(team_git.published(Repo(self.root), task_id))
+        except (Refused, RuntimeError, subprocess.TimeoutExpired):
+            return False
 
     def _known(self, entry_id: str) -> bool:
         try:

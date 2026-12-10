@@ -429,6 +429,36 @@ def test_the_gathering_brief_is_fixed_words_and_one_number():
     assert dispatch.GATHER_AT == 5  # A3, confirmed by Jessica 2026-12-10
 
 
+def test_a_session_that_ended_waiting_for_an_owners_yes_keeps_its_task_and_is_not_a_failed_try(world):
+    """t217: a dispatched gathering that changes the rules file ends this way every time."""
+    (world.laptop / "ops/team_owners.json").write_text(json.dumps({"owners": {"CLAUDE.md": "jessica"}}))
+    (world.laptop / "CLAUDE.md").write_text("# Rules\n\n## Commands\n\n- one\n")
+    git(world.laptop, "add", "-A")
+    git(world.laptop, "commit", "--quiet", "-m", "rules and an owner")
+    git(world.laptop, "push", "--quiet", "origin", "HEAD:main")
+    team_git.resync(Repo(world.laptop), "jessica")
+    world.settings = Settings(command=("agent",), slots=1)
+    g = Gathering(world, 5)
+
+    def gathers(argv, folder, name, out=None):
+        (folder / "CLAUDE.md").write_text("# Rules\n\n## Commands\n\n- one\n- two\n")
+        assert team_cli.main(["land", "-m", "a gathering"], cwd=folder, proof=lambda where, changed: True) == 1  # waiting for approval
+        return Session(1)
+
+    d = g.dispatcher()
+    d.start = gathers
+    started = d.tick()
+    task = started[0].split()[-1]
+    said = d.tick()
+    assert len(said) == 1 and f"{task} waits for an owner's yes and stays open" in said[0] and f"approve {task} --by <name>" in said[0] and "ops.team land" in said[0]
+    assert d.tried() == {} and world.open_tasks()["jessica-11"].id == task  # no try counted, nothing released
+    assert not any("stash" in line or "aside" in line for line in said)
+    assert d.tick() == [] and d.tick() == []  # said once; the slot is left alone while its name holds the task
+    team_cli.approve(world.laptop, task, "jessica", lambda text: True)
+    assert team_cli.main(["land", "-m", "a gathering"], cwd=world.tasks / "jessica-11", proof=lambda where, changed: True) == 0  # a person, in the folder
+    assert "- two" in git(world.laptop, "show", "origin/main:CLAUDE.md") and "jessica-11" not in world.open_tasks()
+
+
 def test_the_land_command_knows_the_dispatchers_slots_by_the_same_number():
     """`ops/team_cli.py` holds the rules file from a session whose number is a slot's (t209); it cannot import this module, so the number is written twice."""
     assert team_cli.DISPATCHED_FROM == dispatch.FIRST_SLOT

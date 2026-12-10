@@ -50,15 +50,10 @@ TRIES = 3
 FULL_WHEN = ("ops/team", "suite/team_", "proof/test_team", "proof/conftest.py", "pyproject.toml", "uv.lock")
 
 
-RULES = "CLAUDE.md"  # loaded into every session as instructions
+RULES = team.RULES  # loaded into every session as instructions
 RULES_OPEN = "## Commands"  # the last section of it, and the only one a session the dispatcher started may change
-DISPATCHED_FROM = 11  # the number of the dispatcher's first slot (`ops/dispatch.py`, FIRST_SLOT): jessica-11 and above
-
-
-def dispatched(owner: str) -> bool:
-    """Is this the name of a session the dispatcher starts: a person and a number from 11 up."""
-    number = owner.rsplit("-", 1)[-1]
-    return number.isdigit() and int(number) >= DISPATCHED_FROM
+DISPATCHED_FROM = team.DISPATCHED_FROM
+dispatched = team.dispatched
 
 
 def rules_part(text: str | None) -> str | None:

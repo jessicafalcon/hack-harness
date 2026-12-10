@@ -180,6 +180,32 @@ def test_a_session_belongs_to_a_person_and_the_most_specific_entry_names_the_own
     assert team.approvers_needed(GUARDS, frozenset({"PLAN.md"}), "carlos-1") == set()
 
 
+def test_a_dispatched_sessions_change_to_the_rules_file_needs_its_own_persons_yes_and_nothing_else_of_theirs_does():
+    """t217: nobody reads a session the dispatcher started, and the rules file is what every session reads."""
+    guards = (("CLAUDE.md", "jessica"), ("defence/", "jessica"))
+    assert [team.dispatched(n) for n in ("jessica-11", "sofia-12", "jessica-10", "jessica-3", "sofia", "all", "-11", "x-011")] == [True, True, False, False, False, False, False, True]
+    both = frozenset({"CLAUDE.md", "defence/g.py", "PLAN.md"})
+    assert team.approvers_needed(guards, both, "jessica-3") == set()  # a session she started: she is reading it
+    assert team.approvers_needed(guards, both, "jessica-11") == {"jessica"}
+    assert team.approvers_needed(guards, frozenset({"defence/g.py", "PLAN.md"}), "jessica-11") == set()  # the defence, as before: a fix session lands its fix
+    assert team.approvers_needed(guards, both, "sofia-11") == {"jessica"} and team.approvers_needed((), both, "jessica-11") == set()
+    shared = team.claim(team.start(team.tree({"CLAUDE.md": "0", "PLAN.md": "0"})), 0, "jessica-11", frozenset({"CLAUDE.md", "PLAN.md"}))
+    head, new = shared.line[-1].tree, team.tree({"CLAUDE.md": "1", "PLAN.md": "1"})
+    with pytest.raises(team.NeedsApproval) as waiting:
+        team.land(shared, 1, "t1", "jessica-11", new, Proof(new, 0), guards)
+    assert waiting.value.people == ("jessica",)
+    approved = team.approve(shared, 1, "t1", "jessica", team.change_of(head, new))
+    assert team.land(approved, 2, "t1", "jessica-11", new, Proof(new, 1 - 1), guards).head == 1
+    other = team.tree({"CLAUDE.md": "2", "PLAN.md": "1"})  # changed after the yes
+    with pytest.raises(team.NeedsApproval):
+        team.land(approved, 2, "t1", "jessica-11", other, Proof(other, 0), guards)
+    records = team.tree({"CLAUDE.md": "0", "PLAN.md": "1"})  # a gathering that leaves the rules file alone lands with nobody asked
+    assert team.land(shared, 1, "t1", "jessica-11", records, Proof(records, 0), guards).head == 1
+    mine = team.claim(team.start(team.tree({"CLAUDE.md": "0"})), 0, "jessica-3", frozenset({"CLAUDE.md"}))
+    with pytest.raises(Refused, match="own"):
+        team.approve(mine, 1, "t1", "jessica", "x")
+
+
 def test_a_change_to_someone_elses_path_lands_only_with_their_yes_to_exactly_that_change():
     shared = team.claim(team.start(team.tree({"ops/a.py": "0", "defence/g.py": "0"})), 0, "sofia-1", frozenset({"ops/", "defence/"}))
     head = shared.line[-1].tree

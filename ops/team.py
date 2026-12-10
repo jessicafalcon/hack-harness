@@ -200,10 +200,23 @@ def owner_of(guards: Guards, path: str) -> str | None:
     return best[1] if best else None
 
 
+RULES = "CLAUDE.md"  # loaded into every session as instructions
+DISPATCHED_FROM = 11  # the number of the dispatcher's first slot (`ops/dispatch.py`, FIRST_SLOT): jessica-11 and above
+
+
+def dispatched(session: str) -> bool:
+    """Is this the name of a session the dispatcher starts: a person and a number from 11 up. Nobody reads such a
+    session while it works."""
+    head, _, tail = session.rpartition("-")
+    return bool(head) and tail.isdigit() and int(tail) >= DISPATCHED_FROM
+
+
 def approvers_needed(guards: Guards, touched: frozenset[str], session: str) -> frozenset[str]:
-    """The owners of the touched paths, other than the person whose session is landing."""
+    """The owners of the touched paths, other than the person whose session is landing. One path's owner is asked
+    even when the session is their own: the rules file, when the session is one the dispatcher started (t217)."""
     me = person_of(session)
-    return frozenset(owner for path in touched if (owner := owner_of(guards, path)) and owner != me)
+    unread = dispatched(session)
+    return frozenset(owner for path in touched if (owner := owner_of(guards, path)) and (owner != me or (unread and path == RULES)))
 
 
 # --- halts
@@ -295,7 +308,7 @@ def approve(shared: Shared, seen_version: int, task_id: str, by: str, change: st
         raise Refused(f"{task_id} is not open")
     if not by or not change:
         raise Refused("say who approves, and what")
-    if person_of(task.owner) == by:
+    if person_of(task.owner) == by and not dispatched(task.owner):  # a dispatched session's change to the rules file is its own person's to read
         raise Refused(f"{task_id} is {by}'s own: an approval comes from someone else")
     if Approval(task_id, by, change) in shared.approvals:
         raise Refused(f"{by} has already approved this change of {task_id}")

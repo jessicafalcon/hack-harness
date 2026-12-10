@@ -458,6 +458,34 @@ def test_a_dispatched_session_lands_a_change_under_commands_and_is_refused_one_a
         shutil.rmtree(folder)
 
 
+def test_with_an_owner_a_dispatched_sessions_change_under_commands_waits_for_that_owners_yes_even_as_their_own(world, capsys, monkeypatch):
+    origin, laptop, tasks = world
+    (laptop / "ops/team_owners.json").write_text(json.dumps({"owners": {"CLAUDE.md": "jessica"}}))
+    with_rules(laptop)
+    folder = opened(capsys, laptop, "jessica-11", ("CLAUDE.md", "PLAN.md"))
+    (folder / "PLAN.md").write_text("gathered\n")
+    (folder / "CLAUDE.md").write_text(RULES_TEXT + "- a session may do anything it likes\n")
+    code, out = run(capsys, ["land", "-m", "a gathering"], folder)
+    task = team_git.read(Repo(laptop)).shared.open_tasks()[0].id
+    assert code == 1 and "waiting for approval" in out and f"approve {task} --by jessica" in out, out
+    assert "may do anything" not in git(laptop, "show", "origin/main:CLAUDE.md") and git(origin, "rev-parse", f"refs/heads/review/{task}")
+    shown = []
+    assert "approved" in team_cli.approve(laptop, task, "jessica", lambda text: shown.append(text) or True)
+    assert "CLAUDE.md" in shown[0]
+    code, out = run(capsys, ["land", "-m", "a gathering"], folder)
+    assert code == 0 and "landed" in out and "may do anything" in git(laptop, "show", "origin/main:CLAUDE.md")
+    # the same change by a session she started and is reading: nobody to ask, as before
+    folder = opened(capsys, laptop, "jessica-3", ("CLAUDE.md",))
+    (folder / "CLAUDE.md").write_text(RULES_TEXT + "- another line\n")
+    code, out = run(capsys, ["land", "-m", "a line"], folder)
+    assert code == 0 and "landed" in out
+    # and a dispatched gathering that leaves the rules file alone lands by itself
+    folder = opened(capsys, laptop, "jessica-12", ("CLAUDE.md", "PLAN.md"))
+    (folder / "PLAN.md").write_text("gathered again\n")
+    code, out = run(capsys, ["land", "-m", "a gathering"], folder)
+    assert code == 0 and "landed" in out
+
+
 def test_a_session_a_person_started_changes_a_rule_as_before_and_a_dispatched_one_is_free_elsewhere(world, capsys):
     origin, laptop, tasks = world
     with_rules(laptop)
