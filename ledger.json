@@ -16,9 +16,9 @@
    "task": "t91"
   }
  ],
- "head": "df7e15c3067b401fc526e4e31024dde475bab088",
+ "head": "a52c56d38f35083caf87cbd0bd1212c8ba3b5d1a",
  "outside": [],
- "positions": 47,
+ "positions": 48,
  "tasks": [
   {
    "id": "t1",
@@ -694,8 +694,8 @@
    "scope": [
     "PLAN.md"
    ],
-   "status": "open"
+   "status": "landed"
   }
  ],
- "version": 106
+ "version": 107
 }
