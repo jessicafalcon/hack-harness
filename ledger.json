@@ -855,7 +855,17 @@
     "proof/test_queue_fill.py"
    ],
    "status": "landed"
+  },
+  {
+   "id": "t137",
+   "owner": "jessica-1",
+   "scope": [
+    "fanout/",
+    "notes/jessica-1/",
+    "proof/test_fanout_allow.py"
+   ],
+   "status": "open"
   }
  ],
- "version": 136
+ "version": 137
 }
