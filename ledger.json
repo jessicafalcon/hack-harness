@@ -22,9 +22,9 @@
   }
  ],
  "halted": [],
- "head": "119d5fce1322cab0e00b195a677a5f5807a21636",
+ "head": "ca46275e343f03a6bc74393f2eb339700b488982",
  "outside": [],
- "positions": 82,
+ "positions": 83,
  "tasks": [
   {
    "id": "t1",
@@ -1222,8 +1222,8 @@
     "ops/team_owners.json",
     "proof/test_team_git.py"
    ],
-   "status": "open"
+   "status": "landed"
   }
  ],
- "version": 199
+ "version": 200
 }
