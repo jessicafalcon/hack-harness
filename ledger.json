@@ -1223,7 +1223,20 @@
     "proof/test_team_git.py"
    ],
    "status": "landed"
+  },
+  {
+   "id": "t201",
+   "owner": "jessica-3",
+   "scope": [
+    "CLAUDE.md",
+    "DESIGN.md",
+    "EXPOSURES.md",
+    "FINDINGS.md",
+    "PLAN.md",
+    "REHEARSAL.md"
+   ],
+   "status": "open"
   }
  ],
- "version": 200
+ "version": 201
 }
