@@ -971,7 +971,16 @@
     "PLAN.md"
    ],
    "status": "landed"
+  },
+  {
+   "id": "t158",
+   "owner": "jessica-1",
+   "scope": [
+    "notes/jessica-1/",
+    "ops/queue.json"
+   ],
+   "status": "open"
   }
  ],
- "version": 157
+ "version": 158
 }
