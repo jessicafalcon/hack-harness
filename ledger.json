@@ -1337,7 +1337,21 @@
     "SETUP.md"
    ],
    "status": "released"
+  },
+  {
+   "id": "t221",
+   "owner": "jessica-3",
+   "scope": [
+    "CLAUDE.md",
+    "DESIGN.md",
+    "EXPOSURES.md",
+    "FINDINGS.md",
+    "PLAN.md",
+    "SETUP.md",
+    "notes/jessica-3/t217-owners-yes-for-dispatched-rules-change.md"
+   ],
+   "status": "open"
   }
  ],
- "version": 220
+ "version": 221
 }
