@@ -22,9 +22,9 @@
   }
  ],
  "halted": [],
- "head": "e55f9a50e37d3a04b9e59780706bfbd6221e91d4",
+ "head": "1f73f471d9c41d72a087e6cb1f4ad4908aead4bd",
  "outside": [],
- "positions": 58,
+ "positions": 59,
  "tasks": [
   {
    "id": "t1",
@@ -901,7 +901,7 @@
     "PLAN.md",
     "SETUP.md"
    ],
-   "status": "open"
+   "status": "landed"
   },
   {
    "id": "t144",
@@ -914,5 +914,5 @@
    "status": "open"
   }
  ],
- "version": 144
+ "version": 145
 }
