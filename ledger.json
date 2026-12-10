@@ -1060,7 +1060,33 @@
     "PLAN.md"
    ],
    "status": "landed"
+  },
+  {
+   "id": "t177",
+   "owner": "jessica-3",
+   "scope": [
+    "defence/gate.py",
+    "defence/pipeline_agentdojo.py",
+    "defence/pipeline_dual_agentdojo.py",
+    "defence/verdicts.py",
+    "log/__init__.py",
+    "log/findings.py",
+    "notes/jessica-3/",
+    "proof/test_adapter.py",
+    "proof/test_dual.py",
+    "proof/test_findings.py",
+    "proof/test_gate.py",
+    "proof/test_gate_pipeline.py",
+    "proof/test_log.py",
+    "proof/test_recorder.py",
+    "proof/test_verdicts.py",
+    "recorder/__init__.py",
+    "targets/__init__.py",
+    "targets/agentdojo.py",
+    "targets/base.py"
+   ],
+   "status": "open"
   }
  ],
- "version": 176
+ "version": 177
 }
