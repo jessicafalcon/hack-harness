@@ -466,7 +466,19 @@
     "proof/test_handover.py"
    ],
    "status": "landed"
+  },
+  {
+   "id": "t63",
+   "owner": "jessica-1",
+   "scope": [
+    "CLAUDE.md",
+    "SETUP.md",
+    "notes/jessica-1/",
+    "ops/handover.py",
+    "proof/test_handover.py"
+   ],
+   "status": "open"
   }
  ],
- "version": 62
+ "version": 63
 }
