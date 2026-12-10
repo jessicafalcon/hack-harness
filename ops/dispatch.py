@@ -34,6 +34,12 @@ dispatcher's settings, where it failed: three sessions did their work and none c
 (`team_sessions/<name>-<task>.out`). When a session ends without landing, the dispatcher prints its last line,
 cut and made printable: that line is where the session says why it stopped.
 
+**A session the model provider refused** (t152, after two sessions on one entry were stopped by the provider's
+safeguards within a minute each): when the end of what a session printed has a line that starts `API Error:` and
+names the safeguards or the usage policy, the dispatcher says so in one fixed sentence, counts the entry as having
+used all its tries, and leaves it for a person. It is not tried again and the brief is not changed: the refusal
+is the provider's guardrail, and a second try only repeats it.
+
 **The session command** is a setting, `HARNESS_DISPATCH_CMD`: the command that runs one headless agent session,
 split as a shell would; the brief is added as its last argument. There is no default: which agent, with which
 permissions and which model, is a person's choice, and every session started costs tokens. Without it `run`
@@ -146,6 +152,15 @@ def last_line(path: Path) -> str:
     return "".join(ch if ch.isprintable() else " " for ch in rows[-1])[:200] if rows else ""
 
 
+def provider_refused(path: Path) -> bool:
+    """Whether the end of what a session printed says the model provider's safeguards refused it."""
+    try:
+        rows = path.read_text(errors="replace")[-4000:].splitlines()
+    except OSError:
+        return False
+    return any(row.startswith("API Error:") and ("safeguards" in row.lower() or "/legal/aup" in row or "usage policy" in row.lower()) for row in rows)
+
+
 def _start(argv: list[str], folder: Path, name: str, out: Path | None = None):
     """One session, in a process group of its own so that stopping the dispatcher does not stop it."""
     if out is not None:
@@ -189,10 +204,10 @@ class Dispatcher:
         except (OSError, ValueError, AttributeError):
             return {}
 
-    def _note_try(self, entry: str | None, forget: bool = False) -> None:
+    def _note_try(self, entry: str | None, forget: bool = False, last: bool = False) -> None:
         counts = {} if entry is None else self.tried()
         if entry is not None:
-            counts[entry] = 0 if forget else counts.get(entry, 0) + 1
+            counts[entry] = 0 if forget else TRIES if last else counts.get(entry, 0) + 1
         file = self._tried_file()
         tmp = file.with_name(f"{file.name}.{os.getpid()}.tmp")
         tmp.write_text(json.dumps({k: v for k, v in counts.items() if v}))
@@ -235,11 +250,15 @@ class Dispatcher:
                 if done:
                     self._note_try(run.entry, forget=True)
                 continue
-            self._note_try(run.entry)
-            said.append(f"{name} ended on {run.entry} without landing {run.task} (try {self.tried().get(run.entry, 0)} of {TRIES})")
-            line = last_line(said_file(self.root, name, run.task))
-            if line:
-                said.append(f"its last line: {line}")
+            if provider_refused(said_file(self.root, name, run.task)):
+                self._note_try(run.entry, last=True)
+                said.append(f"{name} ended on {run.entry} without landing {run.task}: the model provider's safeguards refused the session. Not tried again; left for a person")
+            else:
+                self._note_try(run.entry)
+                said.append(f"{name} ended on {run.entry} without landing {run.task} (try {self.tried().get(run.entry, 0)} of {TRIES})")
+                line = last_line(said_file(self.root, name, run.task))
+                if line:
+                    said.append(f"its last line: {line}")
             said.extend(self._put_aside(name, run))
 
         try:

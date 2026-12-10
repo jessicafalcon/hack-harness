@@ -79,6 +79,11 @@ class World:
             out.parent.mkdir(parents=True, exist_ok=True)
             out.write_text("working\n\nStopped: land was refused twice, the proof fails\x1b[0m\n\n")
             return Session(1)
+        if what == "refused":  # the provider ends the session before it does anything: stand-in words in the shape of the real message
+            (folder / made).unlink()
+            out.parent.mkdir(parents=True, exist_ok=True)
+            out.write_text("API Error: the model's safeguards flagged this session (stand-in)\n\nRequest ID: stand-in\n\nMessage ID: stand-in\n")
+            return Session(1)
         if what == "lands":
             assert team_cli.main(["land", "-m", "the stand-in session's work"], cwd=folder, proof=lambda where, changed: True) == 0
             return Session(0)
@@ -183,6 +188,21 @@ def test_work_a_refused_landing_left_as_a_commit_is_kept_as_a_branch_and_the_ses
     assert "ops/one.py" in git(world.laptop, "show", "--name-only", "--format=", "aside/t1")
     d.tick()  # the second try is kept under its own task's name; the first is still there
     assert git(world.laptop, "rev-parse", "--verify", "aside/t1") and git(world.laptop, "rev-parse", "--verify", "aside/t4")
+
+
+def test_a_session_the_provider_refused_is_said_in_one_line_and_its_entry_is_not_tried_again(world, tmp_path):
+    world.behave = {"1.1": "refused", "1.2": "runs", "1.3": "runs"}
+    d = world.dispatcher()
+    d.tick()
+    said = d.tick()
+    assert said[0] == "jessica-11 ended on 1.1 without landing t1: the model provider's safeguards refused the session. Not tried again; left for a person"
+    assert not any(line.startswith("its last line") for line in said) and "t1 released" in said
+    assert d.tried() == {"1.1": dispatch.TRIES} and said[-1].startswith("jessica-11 started on 1.3")  # one session spent on it, not two
+    for words, refused in (("API Error: safeguards flagged", True), ("API Error: see https://example.invalid/legal/aup", True), ("API Error: overloaded", False),
+                           ("I read about API Error: safeguards", False), ("", False)):
+        (tmp_path / "s.out").write_text(f"working\n{words}\nMessage ID: stand-in\n")
+        assert dispatch.provider_refused(tmp_path / "s.out") is refused, words
+    assert dispatch.provider_refused(tmp_path / "none.out") is False
 
 
 def test_a_session_inherits_no_secret_and_no_setting_of_the_harness_only_its_name(monkeypatch):
