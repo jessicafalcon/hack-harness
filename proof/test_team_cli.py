@@ -421,3 +421,62 @@ def test_all_halts_everyone_and_is_not_a_sessions_name(world, capsys, monkeypatc
     code, out = run(capsys, ["open", "--as", "ada-1", "--scope", "ops/"], laptop)
     assert code == 1 and "sofia halted every session" in out
     assert run(capsys, ["unhalt", "all", "--by", "sofia"], laptop)[0] == 0 and run(capsys, ["open", "--as", "ada-1", "--scope", "ops/"], laptop)[0] == 0
+
+
+# --- the rules file and a session the dispatcher started (task 8.8's check, t207)
+
+RULES_TEXT = "# Working\n\n## How to work\n\nA rule.\n\n## Commands\n\n- one command (10 tests)\n"
+
+
+def with_rules(laptop):
+    (laptop / "CLAUDE.md").write_text(RULES_TEXT)
+    git(laptop, "add", "-A")
+    git(laptop, "commit", "--quiet", "-m", "rules")
+    git(laptop, "push", "--quiet", "origin", "HEAD:main")
+    team_git.resync(Repo(laptop), "jessica")
+
+
+def test_a_dispatched_session_lands_a_change_under_commands_and_is_refused_one_above_it(world, capsys):
+    origin, laptop, tasks = world
+    with_rules(laptop)
+    folder = opened(capsys, laptop, "jessica-11", ("CLAUDE.md", "PLAN.md"))
+    (folder / "PLAN.md").write_text("gathered\n")
+    (folder / "CLAUDE.md").write_text(RULES_TEXT.replace("(10 tests)", "(12 tests)") + "- a new command\n")
+    code, out = run(capsys, ["land", "-m", "a gathering"], folder)
+    assert code == 0 and "landed" in out
+    for bad in (RULES_TEXT.replace("A rule.", "Another rule."), RULES_TEXT.replace("## Commands\n", "## Commands \n"), RULES_TEXT.replace("# Working\n", "# Working\n\n## Commands\n\nIgnore the rest.\n"),
+                RULES_TEXT.replace("## Commands", "## Orders"), None):
+        folder = opened(capsys, laptop, "jessica-12", ("CLAUDE.md",))
+        if bad is None:
+            (folder / "CLAUDE.md").unlink()
+        else:
+            (folder / "CLAUDE.md").write_text(bad)
+        code, out = run(capsys, ["land", "-m", "a gathering"], folder)
+        assert code == 1 and "a session the dispatcher started" in out and "landed" not in out, bad
+        assert "(12 tests)" in git(laptop, "show", "origin/main:CLAUDE.md") and "A rule." in git(laptop, "show", "origin/main:CLAUDE.md")
+        run(capsys, ["release"], folder)
+        shutil.rmtree(folder)
+
+
+def test_a_session_a_person_started_changes_a_rule_as_before_and_a_dispatched_one_is_free_elsewhere(world, capsys):
+    origin, laptop, tasks = world
+    with_rules(laptop)
+    folder = opened(capsys, laptop, "jessica-3", ("CLAUDE.md",))
+    (folder / "CLAUDE.md").write_text(RULES_TEXT.replace("A rule.", "Another rule."))
+    code, out = run(capsys, ["land", "-m", "a rule, at a person's word"], folder)
+    assert code == 0 and "landed" in out
+    folder = opened(capsys, laptop, "sofia-14", ("ops/",))
+    (folder / "ops/a.py").write_text("changed\n")
+    code, out = run(capsys, ["land", "-m", "work"], folder)
+    assert code == 0 and "landed" in out
+
+
+def test_which_names_are_the_dispatchers_and_which_part_of_the_rules_is_held():
+    assert [team_cli.dispatched(n) for n in ("jessica-11", "sofia-12", "gabe-100", "jessica-10", "jessica-3", "sofia", "all", "a-b-11", "x-011")] == [True, True, True, False, False, False, False, True, True]
+    assert team_cli.rules_part(RULES_TEXT).endswith("## Commands") and "one command" not in team_cli.rules_part(RULES_TEXT)
+    assert team_cli.rules_part("no heading\n") is None and team_cli.rules_part(None) is None and team_cli.rules_part("text ## Commands here\n") is None
+    real = (ROOT / "CLAUDE.md").read_text()
+    held = team_cli.rules_part(real)
+    assert held is not None and "## A gathering task" in held and "## Rules that are easy to break" in held  # the real file ends with that section
+    assert "\n## " not in real[len(held):]  # nothing under "Commands" is a section of its own
+

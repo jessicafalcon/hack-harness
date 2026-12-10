@@ -50,6 +50,44 @@ TRIES = 3
 FULL_WHEN = ("ops/team", "suite/team_", "proof/test_team", "proof/conftest.py", "pyproject.toml", "uv.lock")
 
 
+RULES = "CLAUDE.md"  # loaded into every session as instructions
+RULES_OPEN = "## Commands"  # the last section of it, and the only one a session the dispatcher started may change
+DISPATCHED_FROM = 11  # the number of the dispatcher's first slot (`ops/dispatch.py`, FIRST_SLOT): jessica-11 and above
+
+
+def dispatched(owner: str) -> bool:
+    """Is this the name of a session the dispatcher starts: a person and a number from 11 up."""
+    number = owner.rsplit("-", 1)[-1]
+    return number.isdigit() and int(number) >= DISPATCHED_FROM
+
+
+def rules_part(text: str | None) -> str | None:
+    """What a dispatched session may not change of the rules file: everything up to its last section's heading.
+    None when there is no file or no such heading on a line of its own."""
+    if text is None:
+        return None
+    lines = text.split("\n")
+    return "\n".join(lines[: lines.index(RULES_OPEN) + 1]) if RULES_OPEN in lines else None
+
+
+def check_rules(folder: Path, owner: str, before: str, after: str, changed: list[str]) -> None:
+    """Task 8.8's check (t207): a session nobody reads while it works does not change the rules every session reads.
+    A gathering the dispatcher started holds the rules file in its scope for the command list alone."""
+    if RULES not in changed or not dispatched(owner):
+        return
+
+    def held(commit: str) -> str | None:
+        shown = _git(folder, "show", f"{commit}:{RULES}", ok=(0, 128))
+        return rules_part(shown.stdout if shown.returncode == 0 else None)
+
+    was, now = held(before), held(after)
+    if was is None or now is None or was != now:
+        raise Refused(
+            f"{owner} is a session the dispatcher started, and its change alters {RULES} above \"{RULES_OPEN}\" (or removes or adds the file or that heading). "
+            f"Such a session changes the lines under \"{RULES_OPEN}\" only. Put {RULES} back as it was above that heading; a rule is changed by a session a person started"
+        )
+
+
 def proof_command(changed: Iterable[str]) -> list[str]:
     full = any(path.startswith(FULL_WHEN) for path in changed)
     return ["uv", "run", "pytest", "-q"] + ([] if full else ["-m", "not team"])
@@ -248,6 +286,7 @@ def land(cwd: Path, message: str, proof: Callable[[Path, list[str]], bool] = run
         commit = _one_commit(folder, marker, seen.line_commit, message.strip())
         changed = _git(folder, "diff", "--name-only", seen.line_commit, commit).stdout.split("\n")
         changed = [path for path in changed if path]
+        check_rules(folder, marker["owner"], seen.line_commit, commit, changed)
 
         def proved(what: str) -> bool:
             if not proof(folder, changed):

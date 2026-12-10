@@ -429,6 +429,13 @@ def test_the_gathering_brief_is_fixed_words_and_one_number():
     assert dispatch.GATHER_AT == 5  # A3, confirmed by Jessica 2026-12-10
 
 
+def test_the_land_command_knows_the_dispatchers_slots_by_the_same_number():
+    """`ops/team_cli.py` holds the rules file from a session whose number is a slot's (t209); it cannot import this module, so the number is written twice."""
+    assert team_cli.DISPATCHED_FROM == dispatch.FIRST_SLOT
+    made = Dispatcher(ROOT, "jessica", Settings(slots=8))
+    assert all(team_cli.dispatched(name) for name in made.slots()) and not team_cli.dispatched("jessica-10")
+
+
 def test_the_dispatcher_cannot_land_approve_halt_take_over_or_change_the_queue():
     source = (ROOT / "ops" / "dispatch.py").read_text()
     code = source[source.index('"""', 3) + 3 :]
