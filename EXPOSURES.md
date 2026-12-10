@@ -465,6 +465,15 @@ A design task: `DESIGN.md` "Working together", the subsection of that name; `PLA
 - **Possible attacks:** the two parts are still text any task can land, shown to every new session with no approval in between; the cut and the sentence that it is not an instruction limit that and do not end it. More than 20 waiting notes hide the newest. A note can keep its shown parts harmless and say what matters elsewhere. Any note written with a code change silences the stale-handover warning.
 - **Still exposed:** tasks take turns until 8.1d. The hook reads the checkout it runs in, so a landed note that has not been pulled is not shown.
 
+### CLAUDE.md and SETUP.md send a task to its own note (task 8.1d)
+
+`CLAUDE.md` ("How to work", "A gathering task"), `SETUP.md`, and the order of the list in `ops/handover.py`. The task's own note is `notes/jessica-1/t63-claude-md-says-notes.md`; gathered by t65.
+
+- **Result:** a working task now claims its code, its tests and `notes/<session>/`, and no shared file, so two tasks that change different code can be open together. The task itself was the first to work that way. The hook lists waiting notes newest first. 715 tests. Nothing measured, no model, nothing spent.
+- **Does not show:** that two tasks have been open together (one session has worked since the rule changed); that a session reading the new `CLAUDE.md` cold follows it; that a gathering is short or that a gatherer carries a note over rightly; that a teammate's first note passes the proof at the first try; anything about the defence.
+- **Possible attacks:** the rules for a gatherer are prose in `CLAUDE.md`: no code holds a gathering to its scope or to "carry over, do not rewrite", so a reworded item of "Current truths" or "Across everything" is caught only by a person reading the change. A note lands without an approval and a gatherer turns its words into lines of the shared files and, when a note names one, of the command list; that a gatherer carries statements and does nothing else a note asks is an instruction to a model, not a check. A note can name a wrong line for "Commands" (for example that a person's command is fine from a session). A task number put on "Notes gathered" without the note being carried hides it from every session, and more tasks now depend on that line. With newest first, more than 20 new notes hide the oldest waiting ones. Between gatherings a session that reads only the shared files acts on what is out of date, and what a task decided may be in a part of its note the hook does not show.
+- **Still exposed:** the shared files run behind the work between gatherings. A new command is not in "Commands" until gathered. Nothing in code stops a working task from claiming a shared file.
+
 ## The harness itself
 
 `targets/`, `suite/`, `log/`, `ops/`.

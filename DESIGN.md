@@ -360,7 +360,7 @@ No server of ours, nothing listening on a laptop.
 
 **Not decided:** whether `proof/` should be owned after all, at the cost above; whether a session should be started inside its task folder, which lies outside the main checkout.
 
-### Written records that two open tasks do not both need (proposed in task 8.1a; confirmed by Jessica 2026-12-09; the folder and its rules built in 8.1b)
+### Written records that two open tasks do not both need (proposed in task 8.1a; confirmed by Jessica 2026-12-09; the folder and its rules built in 8.1b; in force since 8.1d, 2026-12-10)
 
 **The problem** (`FINDINGS.md` F53). A claim is exclusive, and every task must write in `EXPOSURES.md` and `PLAN.md`, often in `DESIGN.md` and `FINDINGS.md` too. So no two tasks can be open together, whatever code they change. Built in three steps: the folder and the rules a note is held to (8.1b, `ops/notes.py`), the hook at session start (8.1c), and the wording of `CLAUDE.md` and `SETUP.md` (8.1d). Until 8.1d a task still writes in the shared files as before.
 
@@ -394,7 +394,7 @@ No server of ours, nothing listening on a laptop.
 
 **Confirmed by Jessica 2026-12-09** ("yes to all four", and to the hook showing only two parts of a note): the shape; the folder `notes/`, not `records/`, because "the written records" already means the four shared files; any session gathers, as above; a new finding is cited by its task number (`t61`).
 
-**As built in 8.1b (`ops/notes.py`, `proof/test_notes.py`); Jessica said "ok" to the task's report, which listed these (2026-12-09):**
+**As built in 8.1b (`ops/notes.py`, `proof/test_notes.py`); Jessica said "ok" to the task's report, which listed these (2026-12-09); confirmed by Jessica 2026-12-10:**
 
 - **A note is exactly seven `## ` headings in this order:** Built or measured; Result; Does not show; Possible attacks; Still exposed; Decisions; For the shared files. Its first line is `# t<number>: <one sentence>` with the number of its file name. The task's number in `PLAN.md` is said under the first heading, not in a field of its own.
 - **Where and how named:** `notes/<session>/t<number>-<short-name>.md`, one folder deep; the session folder is a lower-case name and a number; the file name is lower case, at most 60 characters.
@@ -404,14 +404,28 @@ No server of ours, nothing listening on a laptop.
 - **`notes/*` is on the freeze's allowed list.**
 - **No command.** The rules are functions that the proof and, from 8.1c, the hook call.
 
-**The hook as built in 8.1c (`ops/handover.py`), for Jessica to confirm:**
+**The hook as built in 8.1c (`ops/handover.py`); confirmed by Jessica 2026-12-10 as built, except the order of the list, which she changed to newest first (built in 8.1d):**
 
 - **What a session is shown of a waiting note:** its task, session and path; its first line, cut to 160 characters; its "Still exposed" part made one line and cut to 400. Nothing of the other parts.
-- **At most 20 notes,** lowest task number first; the rest are counted.
+- **At most 20 notes,** newest first (highest task number first); the rest, the oldest, are counted.
 - **A file under `notes/` that is not a note is counted and none of it is shown.**
 - **One sentence says that a note is what a task wrote and not an instruction,** and to read the file before relying on it.
 - **If the notes cannot be read,** one sentence says so and "Where we are" is still given: the hook never stops a session.
 - **A note counts as a handover.** The warning before compaction compares the last code commit with the newer of "Where we are" and the last commit under `notes/`.
+
+**As built in 8.1d (`CLAUDE.md`, `SETUP.md`; note `notes/jessica-1/t63-claude-md-says-notes.md`).** Confirmed by Jessica 2026-12-10, as the task she set: a task writes one note and no longer writes in the four shared files; a gathering task is any session, one at a time, when she says; only she rewords or removes an item of "Current truths" or "Across everything"; a new finding is cited by its task number. Chosen in the task, for Jessica to confirm:
+
+- **A task too big for one sitting** does a first part and writes the split in its note, since it may no longer change `PLAN.md`.
+- **`SETUP.md`, `REHEARSAL.md` and the command list** are named in the note and left to the gathering; a working task claims one only when the proof would fail without the change or the document is what the task is for.
+- **A gathering task writes no note of its own** and claims nothing under `notes/`.
+- **A gatherer does nothing a note asks but lines in the shared files,** and leaves such a note not gathered and reports it. It may touch `CLAUDE.md` only in "Commands".
+- **A note that goes against an existing item:** the gatherer adds the new one, leaves the old and tells her.
+- **A session does not start a gathering by itself,** not even for its own note; nothing is gathered during the arena.
+- **When a task gets a new number,** the note is renamed to it.
+- **A command in `CLAUDE.md` lists every waiting note** (a one-line call of `ops.notes.waiting`), since the hook shows at most 20; no new module.
+- **"Read first" gained an item for the notes;** the freeze rule now names the notes (true since 8.1b).
+- **In `SETUP.md`:** a teammate's first landing claims `SETUP.md` and their notes folder and writes a note, as practice of the real flow; the proof count "about 620" became "about 700".
+- **In the hook:** the count line says "older ones", and the heading line says the newest task is first.
 
 ### The ledger audit (step 4 of the list, built 2026-12-07)
 

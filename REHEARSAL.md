@@ -164,7 +164,7 @@ A number from a real model is written with the model, how many tasks and trials,
 
 - [ ] One entry in `FINDINGS.md` per drill and one for the run: the command, the model, tasks and trials, the cost, what it showed and what it does not show
 - [ ] "Current truths" updated if a number changed one
-- [ ] The four parts in `EXPOSURES.md` for the rehearsal: result, does not show, possible attacks, still exposed
+- [ ] The four parts for the rehearsal (result, does not show, possible attacks, still exposed) in a note of the rehearsal's task under `notes/`, gathered into `EXPOSURES.md` afterwards
 - [ ] 6.3 to 6.7 ticked in `PLAN.md`, and "Where we are" brought up to date
 - [ ] The questions for Friday in `DESIGN.md` gain whatever the run showed we do not know
 - [ ] The three things to change before Saturday, in order, with a name on each: **[all four]**
