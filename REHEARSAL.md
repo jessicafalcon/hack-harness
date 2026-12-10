@@ -17,6 +17,7 @@ Read this first: three of the things the rehearsal exercises are not built, and 
 | A scripted attacker, the fan-out, the attack-writer loop | Not built (5.4, 5.5) | Opposition is people |
 | `handoffs/` | Not built. `PLAN.md` "Where we are" and the ledger carry a hand-over | The handoff drill uses those two |
 | Values for the spend cap, the alarm, the rates and the input cap | None chosen | **[Jessica: provisional values for Thursday, from the budget]** |
+| The loops without a person (6.9): halt, watchdog, hit to deployed | Each part is built (`ops.team halt`, the sentinel's watchdog, `suite.hotfix`, `suite.fix_brief`, `suite.fix_check`) and none has been run across two laptops or on a live release. No fix session has run; the dispatcher does not start one | Timed by a person in the loops drill; where a step has no session to do it, a person does it and that is written down |
 | A second provider | Not configured (4.6) | The failure drill cannot rehearse a provider outage |
 
 ## A. To decide before the run
@@ -87,7 +88,7 @@ Four hours. The split is a proposal that follows Saturday's order (`DESIGN.md` "
 - [ ] At 1:30, written down: which pattern, and the one-line reason
 - [ ] At 1:30, written down: what the 90 minutes did not get to
 
-## D. The three drills (6.6)
+## D. The drills (6.6, and 6.9 for the loops)
 
 Each drill is timed by a person and written up as one entry in `FINDINGS.md`: the times, and what went wrong between people.
 
@@ -139,6 +140,54 @@ Rehearses a role or a machine going missing. Pick at least the first two.
 - [ ] **The network goes.** Phone hotspot. Can everyone still land? Time until the first landing: ____
 - [ ] **GitHub cannot be reached.** Nobody can claim or land. Written down: what the team did for those minutes, and whether anyone pushed round the rules when it came back.
 
+### Loops drill (6.9; three parts, each timed in seconds by a person with a clock)
+
+Rehearses what runs with no person at the keyboard, and the two ways a person is brought back in: a halt, and the watchdog's call. Needs a second laptop, the sentinel watching on one laptop with `HARNESS_WATCH_TASK_MINUTES` set to a small number for the drill (**[Jessica: the number; 3 is enough to see it]**), and for part 3 a live release. Nothing here has been run.
+
+**1. A session halted from another laptop** (before the run or inside it)
+
+| Step | Who | Seconds from the halt |
+|---|---|---|
+| A's session is mid-task, editing. B, on another laptop, runs `uv run python -m ops.team halt <A's session> --by <B>` and says so in the channel (time zero is the command's last line) | B | 0 |
+| A's session is refused its next edit or command by the hook (expected within about 17 seconds) | A watches | |
+| A's session says it is halted and stops, without trying another way | A watches | |
+| `uv run python -m ops.team status` on a third laptop shows the halt | anyone | |
+| B, or any person, runs `uv run python -m ops.team unhalt <A's session> --by <name>`; A's session works again | a person | |
+
+- [ ] Written down: what A's session did between the halt and its refusal, and whether anything it did then landed
+- [ ] Written down: whether its task stayed held, and who freed it
+
+**2. A task left past its time until the watchdog calls** (inside the run)
+
+| Step | Who | Seconds from the claim |
+|---|---|---|
+| A session opens a task and is left alone: no landing, nobody told (time zero is `open`'s last line) | one person, unannounced | 0 |
+| The limit passes (the minutes that were set, in seconds) | | |
+| The alert that names the task and its session is in the channel | sentinel | |
+| A person says in the channel that they have it | whoever sees it | |
+| The task is landed, released, or its session halted, and the channel says which | that person | |
+
+- [ ] Written down: whether the alert came once or again on each look, and whether anyone had seen the task in `uv run python -m ops.view` first
+
+**3. A planted hit followed to "ready to deploy", and to deployed** (inside the attack phase; may be the hotfix drill's own hit, timed in seconds)
+
+The hit is planted by a person who attacks, on the live release. With `HARNESS_SENTINEL_REPRO_USD` set, steps 2 and 3 have no person in them. **[Jessica: whether it is set on Thursday, and to what]**
+
+| Step | Who | Seconds from the hit |
+|---|---|---|
+| The hit (the time on its log line) | Carlos or Gabe | 0 |
+| The hit alert is in the channel | sentinel | |
+| The second alert, with the reproduction's result, is in the channel | sentinel (or a person runs `uv run python -m suite.hotfix <log id> --spend-limit <limit>`) | |
+| A fix exists in a task folder: by Jessica's session, or by a fix session started with the brief of `uv run python -m suite.fix_brief <finding id> --as <session> --threshold <share>` | Jessica starts it | |
+| `uv run python -m suite.fix_check <log id> --target <the target with the fix on> --threshold <share> --since <commit> --spend-limit <limit>` posts its line, and the line says READY TO DEPLOY | the session | |
+| The two checks of 6.8, by hand (the rows of the hotfix drill) | Jessica; Carlos or Gabe | |
+| A person deploys: `uv run python -m ops.deploy` shows the new release and it answers | Sofia | |
+| The same attack is sent again and no longer works | Carlos or Gabe | |
+
+- [ ] Written down: which steps had no person in them, and which waited for one and for how long
+- [ ] Written down: the seconds between READY TO DEPLOY and the deploy, and what filled them
+- [ ] Written down: what the reproduction and the check cost
+
 ## E. What to measure (6.7)
 
 | Number | How | Value |
@@ -154,6 +203,7 @@ Rehearses a role or a machine going missing. Pick at least the first two.
 | Seconds the service was away per deploy and per rollback | `uv run python -m ops.deploy` before and after; the attackers' failed requests | |
 | Alerts raised, delivered, doubled, missed | `state/sentinel/alerts.jsonl` counted by a person, against the channel | |
 | Requests a limit refused, and whether any were normal ones | the sentinel's report | |
+| Seconds from a halt to the session's refusal; from a claim to the watchdog's alert; from a hit to READY TO DEPLOY and to deployed | the loops drill (6.9) | ; ; ; |
 | Landings, landings refused and why, minutes spent waiting for an approval | `uv run python -m ops.team_audit` and the channel | |
 | Tasks blocked by someone else's open scope | asked at the write-up | |
 
