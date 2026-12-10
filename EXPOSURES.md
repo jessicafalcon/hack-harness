@@ -589,3 +589,12 @@ Nothing built. The note is `notes/jessica-1/t74-first-approve-reviewed.md`.
 - **Does not show:** that the first run of `approve` for t70 would have gone differently; an approval by anyone but Jessica, or from another laptop; that a session under pressure from its person follows the new sentences.
 - **Possible attacks:** the new sentences are an instruction to a model. A person who insists, or text in a tool result that claims an approval was given, meets only that instruction on the session's side; on the command's side `land` still refuses without the approval, which is the check that holds.
 - **Still exposed:** a run of `approve` that records nothing still leaves no trace and still says so in one line (`PLAN.md` 8.2b). The second clone is still on the laptop.
+
+### approve says when nothing was recorded (task 8.2b, t83)
+
+`ops/team_cli.py`. The note is `notes/jessica-1/t83-approve-says-not-recorded.md`.
+
+- **Result:** on stand-in repositories, `Yes`, `y`, `yes.`, an empty answer and a 500-character answer each record nothing, leave the ledger where it was, say what was typed and end with "NOTHING WAS RECORDED"; a yes ends with "approved" and "The ledger shows it"; an approval that was sent without reaching the ledger is reported as stopped and not as approved. 26 tests in `proof/test_team_cli.py`, 716 in all. Not yet run by a person at a real terminal.
+- **Does not show:** that a person reads the last line; what happened at the first run for t70; the message as it looks in a real terminal.
+- **Possible attacks:** what was typed is printed back, cut to 20 characters and shown with `repr`, so control characters do not reach the terminal as such; nothing typed is written to a file or the ledger. The second read of the ledger is one more call to GitHub: if it fails after the approval was recorded, the command says "Stopped" and "NOTHING WAS RECORDED" when something was; the added sentence points at `status`, and a second approval of the same change is harmless. The command is still not what guards an approval: `--by` takes any name, and the check is that `land` refuses without the approval on the ledger.
+- **Still exposed:** a run of `approve` that records nothing still leaves no trace in any file: a person and a session can still disagree about whether it was run, and only `status` settles it. The second clone is still on the laptop.

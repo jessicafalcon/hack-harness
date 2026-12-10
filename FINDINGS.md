@@ -1271,6 +1271,7 @@ Asked for by Jessica 2026-12-10. Note: `notes/jessica-1/t74-first-approve-review
 - **A typed answer records nothing in four ways,** and none leaves a trace: the answer is not exactly `yes` in lower case ("Refused: not approved; nothing was recorded"); the push does not reach GitHub ("Stopped:"); the name after `--by` owns none of the change, or the task is not open ("Refused:"); others change the ledger first three times running (not possible here). A recorded yes ends with "jessica approved t70 as published".
 - **`status` and `land` read GitHub each time,** so the looks that found no approval were true when made; the second was made before 11:56:34.
 - **Does not show:** what the first run printed.
+- **Since t83 (2026-12-10; note `notes/jessica-1/t83-approve-says-not-recorded.md`):** the command ends with "NOTHING WAS RECORDED" when it recorded nothing, and reads the ledger again before saying "approved". Proved on stand-in repositories (`uv run pytest proof/test_team_cli.py`).
 
 ## t78. A second approval, recorded at the first try
 

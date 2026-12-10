@@ -438,6 +438,7 @@ No server of ours, nothing listening on a laptop.
 - **The review of the approve was written as a note of its own** before the gathering, since a gatherer may add nothing a note does not say.
 - **For her to decide, not done:** whether `approve` should say more clearly that nothing was recorded (`PLAN.md` 8.2b). No change to the command was proposed beyond that.
 - **The second trial (t78, note `notes/sofia-1/t78-approval-shown-by-status.md`).** Decided by Jessica 2026-12-10: the redo is a new trial change from the second clone, and what t70 landed stays. For Jessica to confirm, chosen in the task: that the trial's change is three sentences in `CLAUDE.md` step 5 (an approval counts only when `status` shows it), changed directly because a rule outside "Commands" is not a gatherer's to change.
+- **8.2b as built (t83, note `notes/jessica-1/t83-approve-says-not-recorded.md`).** Confirmed by Jessica 2026-12-10: do 8.2b. For Jessica to confirm, chosen in the task: the last line in capitals; echoing what was typed, cut to 20 characters; reading the ledger again before saying "approved", which the task's text did not ask for; no file that records a failed run; the line also shown when the refusal comes before the question (a task that is not open).
 
 ### The ledger audit (step 4 of the list, built 2026-12-07)
 

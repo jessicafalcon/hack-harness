@@ -106,7 +106,7 @@ These refuse when an agent runs them. Do not ask an agent to try, and do not run
 
 | Command | What it does | Whose call |
 |---|---|---|
-| `uv run python -m ops.team approve <task> --by <name>` | Says yes to one exact change in a folder you own. Read what it shows before typing yes. The answer is the word `yes` exactly, and the last line must say "approved": a line starting "Refused:" or "Stopped:" means nothing was recorded | The folder's owner |
+| `uv run python -m ops.team approve <task> --by <name>` | Says yes to one exact change in a folder you own. Read what it shows before typing yes. The answer is the word `yes` exactly, and the last line is one of two: "… approved …. The ledger shows it", or "NOTHING WAS RECORDED" under a line starting "Refused:" or "Stopped:" | The folder's owner |
 | `uv run python -m ops.team take-over <task> --by <name>` | Frees a task whose session is gone. The task is released, not handed on | **[Jessica: the session's own person, or only you?]** |
 | `uv run python -m ops.team resync --by <name>` | Records a commit that reached `main` outside the rules | Jessica |
 | `uv run python -m ops.mode set <normal\|read-only\|off> --by <name>` | Safe mode for the service | Sofia; Jessica stands in |

@@ -111,7 +111,7 @@ A session describes the hit by its log ID, its finding ID and a sentence a perso
 
 ## Commands
 
-- `uv run pytest`: the whole proof (about 60 seconds, no model; 715 tests on 2026-12-10).
+- `uv run pytest`: the whole proof (about 60 seconds, no model; 716 tests on 2026-12-10).
 - `uv run python suite/provenance_count.py`: the provenance measurement.
 - `uv run python suite/gate_count.py`: what the gate, scope and plan cost and stop, with a scripted agent (about 2.5 minutes).
 - `uv run python suite/dual_count.py`: what the dual-LLM pattern costs and leaves open, with scripted models (about 15 seconds).
