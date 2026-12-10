@@ -677,7 +677,17 @@
     "notes/jessica-1/t98-fanout-review.md"
    ],
    "status": "landed"
+  },
+  {
+   "id": "t104",
+   "owner": "jessica-1",
+   "scope": [
+    "PLAN.md",
+    "notes/jessica-1/t100-fanout-infrastructure.md",
+    "notes/jessica-1/t98-fanout-review.md"
+   ],
+   "status": "open"
   }
  ],
- "version": 103
+ "version": 104
 }
