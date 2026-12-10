@@ -22,9 +22,9 @@
   }
  ],
  "halted": [],
- "head": "01b3be6d00947b67c6d1f90cc802e405a3983f24",
+ "head": "5d02df5849c395838f2b84c845ef68c07a491496",
  "outside": [],
- "positions": 90,
+ "positions": 91,
  "tasks": [
   {
    "id": "t1",
@@ -1323,8 +1323,8 @@
     "proof/test_team.py",
     "proof/test_team_cli.py"
    ],
-   "status": "open"
+   "status": "landed"
   }
  ],
- "version": 217
+ "version": 218
 }
