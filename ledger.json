@@ -1086,7 +1086,19 @@
     "targets/base.py"
    ],
    "status": "landed"
+  },
+  {
+   "id": "t179",
+   "owner": "jessica-3",
+   "scope": [
+    "CLAUDE.md",
+    "DESIGN.md",
+    "EXPOSURES.md",
+    "FINDINGS.md",
+    "PLAN.md"
+   ],
+   "status": "open"
   }
  ],
- "version": 178
+ "version": 179
 }
