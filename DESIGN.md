@@ -369,13 +369,13 @@ No server of ours, nothing listening on a laptop.
 
 **Approval by the owner (task 4.8g).**
 
-- **Who owns what** is `ops/team_owners.json`: a path or folder and a person. The most specific entry wins, so `ops/` is Sofia's and `ops/team.py` is Jessica's.
+- **Who owns what** is `ops/team_owners.json`: a path or folder and a person. The most specific entry wins. *(Put right 2026-12-10, t201, after t199: this ended "so `ops/` is Sofia's and `ops/team.py` is Jessica's". Since task 8.9 the table holds ten paths, all Jessica's, and `ops/` has no owner; see "The owners table narrowed" below.)*
 - **A landing that changes a path owned by someone other than the lander's person waits for that person's approval.** A person's own sessions need none for their own paths: `jessica-2` lands in `defence/` freely, `sofia-1` does not.
 - **How it goes:** `land` checks everything else, runs the proof, publishes the work as the branch `review/<task>` and says who must approve. The owner, in their own terminal, runs `python -m ops.team approve <task> --by <name>`: it shows what changes and how to read all of it, and records a yes only when they type `yes`. The session runs `land` again.
 - **An approval is for one exact change:** which paths, and what each holds afterwards. Work altered after the yes needs a new one. A replay on a newer head does not, because the fingerprint does not depend on the rest of the tree.
 - **The owners are read from the head of the line, never from the work being landed,** so a task cannot remove its own approver in the same change. A change to the owners file needs its owner's approval like any other.
 - **An owners file that cannot be read refuses everything.** No file means nobody owns anything.
-- **Until the teammates are set up, Jessica holds every owned folder** (decided 2026-12-07; she will not have the team before Thursday 10 Dec and is building alone until then, and she is already Sofia's stand-in). `ops/team_owners.json` has two tables: `owners`, which is read, names Jessica for every entry; `from_thursday` holds the split below. Handing over is replacing the first with the second, in a task of Jessica's.
+- **Until the teammates are set up, Jessica holds every owned folder** (decided 2026-12-07; she will not have the team before Thursday 10 Dec and is building alone until then, and she is already Sofia's stand-in). `ops/team_owners.json` has two tables: `owners`, which is read, names Jessica for every entry; `from_thursday` holds the split below. Handing over is replacing the first with the second, in a task of Jessica's. *(Put right 2026-12-10, t201, after t199: no longer so. The file has one table of ten paths, all Jessica's, and nothing is handed over; the split below is history.)*
 - **The split to hand over** (chosen 2026-12-07, Jessica's to change):
   - Jessica: `defence/`, `suite/`, `skills/`, `AGENTS.md`, `proof/conftest.py`, and the files that decide how everyone lands: the four `ops/team*.py`, `ops/team_owners.json`, `.claude/`, `CLAUDE.md`, `pyproject.toml`, `uv.lock`.
   - Sofia: `targets/`, `ops/` (the rest of it), `recorder/`, `sentinel/`.
@@ -511,9 +511,14 @@ A7's companion, A8: any of the four may halt any session, and only a person lift
 - She builds alone and takes her teammates' roles on her own laptop to check the build, then the team rehearses. Confirmed by Jessica 2026-12-10.
 - Chosen in the task, for Jessica to confirm: `from_thursday` kept as it is, so the hand-over is the same one-line change as before; no change to A4 (the narrower table, task 8.9), which is a different table from both. Note: `notes/jessica-2/t110-owners-back-to-jessica.md`.
 
+### The owners table narrowed (task 8.9, A4; t199, 2026-12-10)
+
+- `owners` holds ten entries, all Jessica's: `defence/`, `CLAUDE.md`, `.claude/`, `pyproject.toml`, `uv.lock`, `ops/team.py`, `ops/team_cli.py`, `ops/team_git.py`, `ops/team_hook.py`, `ops/team_owners.json`. Every other path is owned by nobody and lands on the proof alone.
+- Chosen in the task and confirmed by Jessica 2026-12-10 ("ok to the choices"): `.claude/` stays owned though A4 does not name it, since `.claude/settings.json` runs the hook on every laptop (the other way: A4 to the letter); "the team files" are the four `ops/team*.py` and the owners file, not `ops/team_audit.py`, `ops/dispatch.py`, `ops/queue.json` or `ops/freeze.json`; `from_thursday` removed, the split by person being in the note of t67 and in Git; `AGENTS.md` dropped, no such file existing; `SETUP.md` claimed and its last column renamed "Where you work"; the 8.8 wording landed in the same task. Note: `notes/jessica-3/t199-owners-table-narrowed.md`.
+
 ### Loops run by agents: the decisions of 2026-12-10 (A1 to A15)
 
-Asked for by Jessica: agents and small sessions take most decisions, and people are called only when needed. Each of these was recommended by a session and confirmed by Jessica 2026-12-10 ("ok lets go with all your recommendations"); recorded in `notes/jessica-1/t108-halt.md`. None but A7 and A8 is built or in force: the rules in `CLAUDE.md` change only when the tasks that change them land (8.5c, 8.8, 8.9).
+Asked for by Jessica: agents and small sessions take most decisions, and people are called only when needed. Each of these was recommended by a session and confirmed by Jessica 2026-12-10 ("ok lets go with all your recommendations"); recorded in `notes/jessica-1/t108-halt.md`. None but A7 and A8 is built or in force: the rules in `CLAUDE.md` change only when the tasks that change them land (8.5c, 8.8, 8.9). *(Put right 2026-12-10, t201: 8.8 and 8.9 have landed (t197, t199), so the rules of `CLAUDE.md` they changed are in force; this sentence was written before any of the three.)*
 
 - A1: a session working from the queue does not stop after each task. Confirmed by Jessica 2026-12-10.
 - A2: a choice that can be undone is made by the session and marked "decided by the session, Jessica may reverse". Never a session's: spend beyond a budget, the owners, the freeze, the rules in `CLAUDE.md`, deploy, rollback, safe mode, the spend lift. Confirmed by Jessica 2026-12-10.
@@ -531,6 +536,11 @@ Asked for by Jessica: agents and small sessions take most decisions, and people 
 - A14: the attack writer picks the next attempt inside the allowed targets and the budget; people keep the list and the budget. Confirmed by Jessica 2026-12-10.
 - A15: one standing budget in dollars per loop; the values wait for the event's budget. The rule against full or multi-trial runs before the asset is known stays. Confirmed by Jessica 2026-12-10.
 - The order of building: 8.7, then 8.6, then 8.5a and 8.5b, with 5.5a beside them. Confirmed by Jessica 2026-12-10.
+
+### A gathering that starts by itself (task 8.8, A3; t197, wording in `CLAUDE.md` by t199, 2026-12-10)
+
+- At 5 notes waiting the dispatcher gives its first free slot a gathering task; "Who and when" in `CLAUDE.md` says so in words Jessica said yes to on 2026-12-10.
+- Chosen in the task and confirmed by Jessica 2026-12-10 ("yes to the wording, ok to the choices"): the gathering is made by the dispatcher and not written into `ops/queue.json`, since an entry there has a `done` list of files and a gathering has none (the other way: a new kind of entry); it goes before the queue's entries; its scope always holds `CLAUDE.md`, `SETUP.md` and `REHEARSAL.md` beside the four shared files; none in a freeze, and an unreadable freeze file counts as one; none while any open task holds one of the seven files; two tries, as for an entry; a dispatched gatherer adds to "Current truths" and "Across everything" only where a note says to without leaving it to Jessica, removes nothing and confirms nothing; 5 is a constant in the code (`GATHER_AT`), not a setting. Note: `notes/jessica-3/t197-gathering-starts-by-itself.md`.
 
 ### The queue, the dispatcher and a task from the queue (tasks 8.5a to 8.5d, built 2026-12-10; t117, t119, t121, t131, t135)
 
@@ -590,7 +600,7 @@ Asked for by Jessica: agents and small sessions take most decisions, and people 
 
 - **Why Defence lead is the most intensive:** it is the only role on every path. Every defence landing, every learned skill and every hotfix decision goes through it, on top of picking the pattern on Friday night and keeping "Current truths".
 - **The stand-ins are a proposal, not yet agreed with the three.** A stand-in takes the role's decisions when its person is away or cannot be reached (the failure drill rehearses this).
-- **Ownership comes from "Repo layout"** and is enforced at landing since task 4.8g ("Working together", approvals). The table the code reads is `ops/team_owners.json`, which is narrower than this one on purpose: see there.
+- **Ownership comes from "Repo layout"** and is enforced at landing since task 4.8g ("Working together", approvals). The table the code reads is `ops/team_owners.json`, which is narrower than this one on purpose: see there. *(Since t199, 2026-12-10: ten paths, one owner; the layout says who works where, not whose yes is needed.)*
 
 **Who decides what between the roles (decided by Jessica 2026-12-07, task 6.2).**
 

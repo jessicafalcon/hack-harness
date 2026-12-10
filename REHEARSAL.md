@@ -43,7 +43,7 @@ Read this first: three of the things the rehearsal exercises are not built, and 
 | What | Day and time | Who | Minutes |
 |---|---|---|---|
 | Setup sheet done on all three laptops (`SETUP.md`, section 10) | **[Jessica]** | Sofia, Carlos, Gabe | 30 each |
-| Folders handed over (`from_thursday` in `ops/team_owners.json`) | **[Jessica]** | Jessica | 5 |
+| A teammate's landing outside the ten owned paths goes through with no yes; one inside waits for Jessica (`ops/team_owners.json`) *(Put right 2026-12-10, t201, after t199: this row was "Folders handed over (`from_thursday` in `ops/team_owners.json`)"; nothing is handed over since the table was narrowed.)* | **[Jessica]** | Jessica | 5 |
 | Handoff drill | **[Jessica]** | two people | 20 |
 | Timed run, with the hotfix drill and the failure drill inside it | Thu 10 Dec, **[Jessica: start]** | all four | 240 |
 | Write-up | straight after | all four | 20 |
