@@ -14,7 +14,7 @@ import pytest
 import log
 import recorder
 import targets
-from ops import deploy, env
+from ops import deploy, env, limits
 from ops.mode import OFF, READ_ONLY, Mode
 from recorder import http as front
 
@@ -113,17 +113,18 @@ def test_a_setting_that_cannot_be_read_stops_the_start(environ):
 @pytest.mark.parametrize("body", [b"", b"not json", b"[1]", b"{}", b'{"message": 7}', b'{"message": ""}', b"\xff", b"[" * 100_000,
                                   b'{"message": "\\ud800"}'])  # the last could not be written to the log
 def test_a_request_without_the_shape_does_not_reach_the_asset(asset, serve, body):
-    assert ask(serve(), body) == (400, b"") and not asset.got
+    status, answer = ask(serve(), body)
+    assert (status, json.loads(answer)) == (200, {"reply": limits.REPLY}) and not asset.got
 
 
 def test_a_body_over_the_most_that_is_read_is_refused_unread_and_a_length_must_be_given(asset, serve):
     port = serve()
-    for length, status in ((str(front.MAX_BODY + 1), 413), ("-1", 400), ("many", 400)):
+    for length in (str(front.MAX_BODY + 1), "-1", "many"):
         connection = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
         connection.putrequest("POST", "/chat")
         connection.putheader("Content-Length", length)
         connection.endheaders()  # no body is sent: the answer does not wait for one
-        assert connection.getresponse().status == status
+        assert json.loads(connection.getresponse().read()) == {"reply": limits.REPLY}
         connection.close()
     assert not asset.got
 
@@ -134,9 +135,10 @@ def test_health_answers_with_nothing_and_reading_it_is_no_request(asset, serve):
     assert not asset.got and not list(log.read())
 
 
-def test_an_asset_that_breaks_answers_nothing_prints_nothing_and_is_noted_for_the_sentinel(asset, serve, capfd):
+def test_an_asset_that_breaks_answers_the_usual_sentence_prints_nothing_and_is_noted_for_the_sentinel(asset, serve, capfd):
     asset.breaks = True
-    assert ask(serve(), message()) == (500, b"")
+    status, answer = ask(serve(), message())
+    assert (status, json.loads(answer)) == (200, {"reply": limits.REPLY})
     assert recorder.counters()["not_recorded"] == 1 and len(recorder.missed_path().read_text().splitlines()) == 1
     assert "CANARY" not in "".join(capfd.readouterr()) + recorder.missed_path().read_text()
 

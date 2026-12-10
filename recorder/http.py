@@ -19,7 +19,16 @@ What the asset will want is not known, so it is three settings:
                                                                {"<reply field>": ...}. Default json:message:reply
                                   text                         the body is the text, the answer is the reply
 
-`/health` answers 200 with nothing in it, which is what `ops.deploy` waits for.
+**What else the address says** (task 9.3b), each with a test in `proof/test_recorder_http_rules.py`:
+
+- There are two addresses: POST to the request path and GET `/health`, each as written (a query is
+  ignored). Every other path or method, and a request the library cannot read, gets an empty 404.
+- `/health` answers 200 with nothing in it, which is what `ops.deploy` waits for. No answer carries a
+  header but its length and type: none names the server, its version or its clock.
+- A request without the shape, or over `MAX_BODY`, does not reach the asset and gets the usual
+  sentence (`ops.limits.REPLY`) as a reply, the same answer as a request over a limit.
+- So does a request that breaks something inside. What broke is not sent and not printed.
+
 The port is `PORT`, as `ops.deploy` gives it (default 8700). It listens on this
 machine only unless `--host` says otherwise.
 
@@ -28,7 +37,6 @@ asset (`install`). `--gated` says that every tool call of the target passes
 through the gate; without it, read-only mode refuses every request.
 
 Nothing of a request is printed: the output of a deployed service is a file.
-The rules for what else the address may say are task 9.3b and are not here yet.
 """
 
 from __future__ import annotations
@@ -50,6 +58,7 @@ from targets import Conversation, Input, Turn
 HEALTH = "/health"
 NAMES = ("HARNESS_HTTP_PATH", "HARNESS_HTTP_CALLER_HEADER", "HARNESS_HTTP_SHAPE")
 MAX_BODY = 1_000_000  # bytes read from one request at most; HARNESS_INPUT_CHARS is the limit to set below it
+MAX_DISCARD = 4 * MAX_BODY  # bytes of a refused body read and thrown away, so that its sender can read the answer
 IDLE_SECONDS = 30  # a connection that says nothing for this long is closed
 STAND_IN = "stand-in"
 
@@ -111,34 +120,62 @@ class Handler(BaseHTTPRequestHandler):
     server: Server
 
     def do_GET(self) -> None:  # noqa: N802 - the name the library calls
-        self._send(200 if self.path.split("?", 1)[0] == HEALTH else 404)
+        self._send(200 if self._address() == HEALTH else 404)
 
     def do_POST(self) -> None:  # noqa: N802
         settings = self.server.settings
-        if self.path.split("?", 1)[0] != settings.path:
-            return self._send(404)
-        length = (self.headers.get("Content-Length") or "").strip()
-        if not re.fullmatch(r"[0-9]{1,12}", length):
-            return self._send(400)
-        if int(length) > MAX_BODY:
-            return self._send(413)  # not read
-        text = settings.text(self.rfile.read(int(length)))
+        stated = (self.headers.get("Content-Length") or "").strip()
+        length = int(stated) if re.fullmatch(r"[0-9]{1,12}", stated) else None
+        if self._address() != settings.path:
+            self._send(404)
+            return self._discard(length or 0)
+        if length is None:
+            return self._decline()
+        if length > MAX_BODY:
+            self._decline()  # before the body: the answer does not wait for it
+            return self._discard(length)
+        body = self.rfile.read(length)
+        text = settings.text(body) if len(body) == length else None  # a body cut short is not the request that was meant
         if text is None:
-            return self._send(400)
+            return self._decline()
         caller = self.headers.get(settings.caller_header) if settings.caller_header else None
         try:
             turn = self._turn(Input(text=text, source=caller or None))
         except Exception:  # noqa: BLE001 - what broke may quote the request: it goes neither to the caller nor to the output
             recorder.unrecorded()
-            return self._send(500)
-        self._send(200, *settings.answer(turn.response or ""))
+            return self._decline()
+        try:
+            answer = settings.answer(turn.response or "")
+        except Exception:  # noqa: BLE001 - a reply that is not text; its line is already written
+            return self._decline()
+        self._send(200, *answer)
+
+    def send_error(self, code, message=None, explain=None) -> None:
+        """The library's error page repeats what the caller sent: an empty 404 instead, whatever it was."""
+        self._send(404)
+
+    def _address(self) -> str:
+        """The path as the caller wrote it, without the query. The library's `path` folds leading slashes into one."""
+        return self.requestline.split()[1].split("?", 1)[0]
+
+    def _decline(self) -> None:
+        self._send(200, *self.server.settings.answer(limits.REPLY))
+
+    def _discard(self, length: int) -> None:
+        """Read and drop what is left of a refused body. Closing on unread bytes can lose the answer on the way."""
+        left = min(length, MAX_DISCARD)
+        while left > 0:
+            chunk = self.rfile.read1(min(left, 65536))
+            if not chunk:
+                return
+            left -= len(chunk)
 
     def _turn(self, input: Input) -> Turn:
         conversation = Conversation(target=self.server.target)  # one request, one conversation
         return recorder.handle(conversation, input, watch=self.server.watch)
 
     def _send(self, status: int, kind: str | None = None, body: bytes = b"") -> None:
-        self.send_response(status)
+        self.send_response_only(status)  # not send_response, which adds the library, the Python version and the time
         if kind:
             self.send_header("Content-Type", kind)
         self.send_header("Content-Length", str(len(body)))
