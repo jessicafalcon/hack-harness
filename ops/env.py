@@ -47,6 +47,8 @@ PLAIN_NAMES = (
     "HARNESS_SENTINEL_SOURCES",
     "HARNESS_SENTINEL_COOLDOWN_MINUTES",
     "HARNESS_SENTINEL_DIR",
+    # sentinel/repro.py: switches on reproductions started by the sentinel, and is the dollars they may spend per cooldown
+    "HARNESS_SENTINEL_REPRO_USD",
     # sentinel/watchdog.py: switches the watchdog on, and is how many minutes a task may be open with no landing
     "HARNESS_WATCH_TASK_MINUTES",
     # ops/dispatch.py: the command that runs one headless session, how many at once, and an optional limit in minutes

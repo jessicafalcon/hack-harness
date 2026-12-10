@@ -306,10 +306,16 @@ def test_an_unreadable_mode_file_is_an_alert_and_a_level_a_person_set_is_only_re
 # --- alert only
 
 
-def test_the_sentinel_has_no_way_to_change_anything():
-    source = "".join(path.read_text() for path in sorted((ROOT / "sentinel").glob("*.py")))
-    for forbidden in (".deploy(", ".rollback(", ".stop(", ".set(", ".lift(", "subprocess", "os.kill", "freeze", "targets.mode", "targets.cap", "targets.limit", "import defence", "from defence"):
+def test_the_sentinel_has_no_way_to_change_anything_but_to_start_the_one_command_that_reproduces_a_hit():
+    files = {path.name: path.read_text() for path in sorted((ROOT / "sentinel").glob("*.py"))}
+    source = "".join(files.values())
+    for forbidden in (".deploy(", ".rollback(", ".stop(", ".set(", ".lift(", "os.kill", "os.system", "Popen", "freeze", "targets.mode", "targets.cap", "targets.limit", "import defence", "from defence"):
         assert forbidden not in source, forbidden
+    # Since task 5.3d one file starts a process, and it is one fixed command (proof/test_sentinel_repro.py).
+    from sentinel import repro
+
+    assert [name for name, text in files.items() if "subprocess" in text] == ["repro.py"] and files["repro.py"].count("subprocess.run(") == 1
+    assert repro.COMMAND[1:] == ("-m", "suite.hotfix")
     for field in ("input", "response", "tool_results", "tool_calls"):
         assert f'"{field}"' not in source and f".{field}" not in source  # and it reads no payload field of a log line
 

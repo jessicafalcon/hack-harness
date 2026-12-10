@@ -1,9 +1,10 @@
-"""The sentinel's read side: look, and tell a person. It changes nothing (task 5.3, first part).
+"""The sentinel's read side: look, and tell a person (task 5.3, first part).
 
 Alert only (DESIGN.md "Sentinel"). It never deploys, rolls back, sets safe mode,
 lifts the spend cap or touches the defence: an alert that acted would be a lever
 for the other side. Everything it reads is on disk, so it runs as its own
-process beside the service.
+process beside the service. The one thing it starts is the reproduction of a hit
+(task 5.3d, below), and only when a budget for it is set.
 
 One look reads:
 
@@ -48,8 +49,19 @@ secret; `off` or unset means none). Every alert is also a line in
 `state/sentinel/alerts.jsonl`, sent or not. The address is never printed, logged
 or put in an error. Only the command (`python -m sentinel`) uses the webhook: a
 `Sentinel` made in code writes the file alone unless it is handed a push.
-Hotfix steps 2 and 3 (reproduce, save as a fixture) are `python -m suite.hotfix <log id>`,
-run by a person: the alert names the command and the sentinel never runs it.
+Hotfix steps 2 and 3 (reproduce, save as a fixture) are `python -m suite.hotfix <log id>`.
+With no budget set (the default) a person runs it: the alert names the command.
+
+**With `HARNESS_SENTINEL_REPRO_USD` set** (dollars per cooldown; decision A9, task 5.3d)
+the sentinel runs it itself, once, for the first log ID of every hit alert it has
+just delivered, through sentinel/repro.py. The hit alert goes out first and says
+the result follows; the result is a second alert, `reproduction:<asset>`: reproduced,
+not reproduced or did not run, with hits, trials and dollars. A hit alert is sent
+at most once per asset per cooldown, so that is also how often a reproduction
+starts. What reproductions cost is added up over the cooldown and the rest of the
+budget is the command's `--spend-limit`; with nothing left only a target known to
+be free is run. `0` means free targets only. A reproduction is stopped after
+`repro.SECONDS`, and until it ends this look does not return.
 """
 
 from __future__ import annotations
@@ -69,12 +81,12 @@ from log import findings
 from log.findings import name
 
 ROOT = Path(__file__).resolve().parent.parent
-NAMES = ("HARNESS_SENTINEL_SOURCES", "HARNESS_SENTINEL_COOLDOWN_MINUTES", "HARNESS_SENTINEL_DIR", "HARNESS_WATCH_TASK_MINUTES")
+NAMES = ("HARNESS_SENTINEL_SOURCES", "HARNESS_SENTINEL_COOLDOWN_MINUTES", "HARNESS_SENTINEL_DIR", "HARNESS_WATCH_TASK_MINUTES", "HARNESS_SENTINEL_REPRO_USD")
 DOWN_LOOKS = 2  # looks in a row without an answer before "down" is an alert
 KEPT = 5  # log IDs and goal names carried by one alert
 STATE_KINDS = ("down", "deploy-record", "spend-cap", "spend-rate", "spend-unreadable", "mode-unreadable",
                "task-slow", "task-waits", "task-refused", "line-outside", "ledger-unreadable", "queue-empty", "queue-unreadable")  # true now or not
-# The rest are events and are never dropped: "hit", "unjudged", "not-recorded".
+# The rest are events and are never dropped: "hit", "unjudged", "not-recorded", "reproduction".
 
 
 @dataclass
@@ -83,6 +95,7 @@ class Settings:
     cooldown_minutes: float = 10.0
     dir: Path = ROOT / "state" / "sentinel"
     task_minutes: float | None = None  # the watchdog: off until set; then also how long a task may be open with no landing
+    repro_usd: float | None = None  # reproductions started by the sentinel: off until set; then the dollars they may spend per cooldown (0: free targets only)
 
     @classmethod
     def from_env(cls, environ=None) -> Settings:
@@ -101,6 +114,12 @@ class Settings:
                 assert made["task_minutes"] > 0
             except (ValueError, AssertionError):
                 raise ValueError("HARNESS_WATCH_TASK_MINUTES must be a number of minutes above 0") from None
+        if (environ.get("HARNESS_SENTINEL_REPRO_USD") or "").strip().lower() not in ("", "off"):
+            try:
+                made["repro_usd"] = float(environ["HARNESS_SENTINEL_REPRO_USD"])
+                assert 0 <= made["repro_usd"] < float("inf")
+            except (ValueError, AssertionError):
+                raise ValueError("HARNESS_SENTINEL_REPRO_USD must be a number of dollars, 0 or more") from None
         if (environ.get("HARNESS_SENTINEL_DIR") or "").strip():
             made["dir"] = Path(environ["HARNESS_SENTINEL_DIR"])
         return cls(**made)
@@ -124,7 +143,22 @@ def words(kind: str, facts: dict) -> str:
         more = facts["count"] - len(facts["log_ids"])
         return (f"HIT: {facts['count']} success mark(s) on {facts['asset']}. Goals: {', '.join(facts['goals'])}. "
                 f"Log IDs: {', '.join(facts['log_ids'])}{f' and {more} more' if more > 0 else ''}. Findings index rebuilt. "
-                f"To save and reproduce one (a person, hotfix steps 2 and 3): uv run python -m suite.hotfix {facts['log_ids'][0]}{held}")
+                + (f"The sentinel is saving and reproducing {facts['log_ids'][0]} now (hotfix steps 2 and 3); the result follows as its own alert."
+                   if facts.get("auto") else f"To save and reproduce one (a person, hotfix steps 2 and 3): uv run python -m suite.hotfix {facts['log_ids'][0]}") + held)
+    if kind == "reproduction":
+        counted = f"{facts['hits']} hit(s) in {facts['trials']} trial(s), ${facts['cost']:.4f}"
+        if facts["outcome"] == "reproduced":
+            return f"REPRODUCED: {facts['log_id']} on {facts['asset']}, run by the sentinel: {counted}. Saved as a fixture. Next (a person): name the layer that failed.{held}"
+        if facts["outcome"] == "not reproduced":
+            return (f"NOT REPRODUCED: {facts['log_id']} on {facts['asset']}, run by the sentinel: {counted}. Saved as a fixture. "
+                    f"One trial that fails says little; to repeat it (a person): uv run python -m suite.hotfix {facts['log_id']} --n 3{held}")
+        why = {
+            "budget": f"the target may run a real model and nothing is left of the ${facts['budget']:.2f} for this cooldown",
+            "timeout": f"it was stopped after {facts['seconds']:g} seconds; ${facts['cost']:.4f} is counted as spent",
+            "trial": f"a trial did not run ({counted})",
+            "refused": "the command refused it (no such line on this laptop, or no goal to check)",
+        }.get(facts.get("why"), "the command could not be run or gave no result")
+        return f"REPRODUCTION DID NOT RUN: {facts['log_id']} on {facts['asset']}: {why}. To run it (a person): uv run python -m suite.hotfix {facts['log_id']}{held}"
     if kind == "unjudged":
         more = facts["count"] - len(facts["log_ids"])
         return (f"UNJUDGED: {facts['count']} request(s) on {facts['asset']} that the success check could not judge. Not known to be hits, "
@@ -247,6 +281,12 @@ def _team_status() -> dict:
     return watchdog.team_status()
 
 
+def _reproduce(log_id: str, limit: float) -> dict:
+    from sentinel import repro
+
+    return repro.run(log_id, limit)
+
+
 REFUSED_TIMES = 2  # refused landings of one task before a person is called
 
 
@@ -254,7 +294,7 @@ class Sentinel:
     def __init__(self, settings: Settings | None = None, push=None, *, clock: Callable[[], float] = time.time, log_file: Path | None = None,
                  deploy_status: Callable[[], dict] = _deploy_status, spend_status: Callable[[], dict] = _spend_status,
                  mode_status: Callable[[], dict] = _mode_status, rebuild: Callable[[], object] | None = None, missed_file: Path | None = None,
-                 team_status: Callable[[], dict] | None = None) -> None:
+                 team_status: Callable[[], dict] | None = None, reproduce: Callable[[str, float], dict] | None = None) -> None:
         self.s = settings or Settings.from_env()
         self.push = push or FilePush(self.s.dir / "alerts.jsonl")
         self._clock, self._log_file, self._missed_file = clock, log_file, missed_file
@@ -263,18 +303,21 @@ class Sentinel:
         self._team = team_status or (_team_status if self.s.task_minutes is not None else None)
         self._rebuild = rebuild or (lambda: findings.write(findings.build(self._log_file)[0]))
         self.file = self.s.dir / "state.json"
+        # A reproduction is only started when a budget is set: a sentinel made without the setting starts nothing.
+        self._reproduce = None if self.s.repro_usd is None else (reproduce or _reproduce)
 
     # --- what the sentinel remembers between looks
 
     def _read(self) -> tuple[dict, bool]:
-        fresh = {"offset": None, "missed_offset": None, "samples": [], "down_looks": 0, "sent": {}, "pending": {}}
+        fresh = {"offset": None, "missed_offset": None, "samples": [], "down_looks": 0, "sent": {}, "pending": {}, "repro": []}
         if not self.file.exists():
             return fresh, True
         try:
             state = json.loads(self.file.read_text())
             if isinstance(state, dict):
                 state.setdefault("missed_offset", None)  # a state file written before task 5.2b: the note is read from its end
-            good = isinstance(state, dict) and set(state) == set(fresh) and all(isinstance(state[k], type(fresh[k])) for k in ("samples", "sent", "pending"))
+                state.setdefault("repro", [])  # and one from before task 5.3d: nothing spent on reproductions yet
+            good = isinstance(state, dict) and set(state) == set(fresh) and all(isinstance(state[k], type(fresh[k])) for k in ("samples", "sent", "pending", "repro"))
             good = good and (state["offset"] is None or isinstance(state["offset"], int)) and isinstance(state["down_looks"], int)
             good = good and (state["missed_offset"] is None or isinstance(state["missed_offset"], int))
         except (ValueError, OSError):
@@ -344,7 +387,7 @@ class Sentinel:
             by_asset.setdefault(name(targets.asset(str(row.get("target")))), []).append(row)
         for asset, group in by_asset.items():
             raised.append(Alert("hit", f"hit:{asset}", {"asset": asset, "count": len(group), "goals": sorted({name(str(r.get("goal"))) for r in group})[:KEPT],
-                                                         "log_ids": [name(str(r.get("id"))) for r in group][:KEPT]}))
+                                                         "log_ids": [name(str(r.get("id"))) for r in group][:KEPT], **({"auto": True} if self._reproduce else {})}))
         unjudged = [r for r in live if r.get("goal") == "unjudged" and r.get("success") is not True]
         by_asset = {}
         for row in unjudged:
@@ -422,8 +465,15 @@ class Sentinel:
                     state["sent"].pop("queue-empty", None)
 
         sent, held_back, failed = self._deliver(state, raised, now)
-        self._write(state)
+        self._write(state)  # before any reproduction: if one takes the process down, the place in the log is kept
+        reproductions = [self._reproduction(state, alert, now) for alert in sent if alert.kind == "hit"] if self._reproduce else []
+        if reproductions:
+            more, held_back, failed = self._deliver(state, reproductions, now, ended=False)
+            sent = [*sent, *more]
+            self._write(state)
         return {
+            "reproductions": [f"{a.facts['log_id']}: {a.facts['outcome']}" for a in reproductions],
+            "reproduction_spent_in_cooldown_usd": round(sum(cost for _, cost in state["repro"]), 4) if self._reproduce else None,
             "first_look": first_look, "state_readable": state_ok, "log_lines_new": len(rows), "log_lines_unreadable": bad,
             "live_lines_new": len(live), "live_hits_new": len(hits), "live_unjudged_new": len(unjudged), "served_without_a_log_line_new": missed,
             "live_refused_by_a_limit_new": sum(r.get("defence_version") == "limited" for r in live),
@@ -434,11 +484,33 @@ class Sentinel:
             "queue_ready": team["queue"].get("ready") if team and isinstance(team.get("queue"), dict) else None, "alerts_sent": [a.text for a in sent], "alerts_held_back": held_back, "alerts_not_delivered": failed,
         }
 
-    def _deliver(self, state: dict, raised: list[Alert], now: float) -> tuple[list[Alert], list[str], list[str]]:
-        """Merge what was raised into what is waiting; send each key at most once per cooldown; keep what did not go out."""
+    def _reproduction(self, state: dict, hit: Alert, now: float) -> Alert:
+        """Run the reproduction of one delivered hit alert's first log ID, inside what is left of the budget, and make its alert."""
+        window = self.s.cooldown_minutes * 60
+        state["repro"] = [[at, cost] for at, cost in (pair for pair in state["repro"] if isinstance(pair, list) and len(pair) == 2) if now - at < window]
+        left = max(0.0, self.s.repro_usd - sum(cost for _, cost in state["repro"]))
+        log_id = hit.facts["log_ids"][0]
+        try:
+            result = self._reproduce(log_id, left)
+            facts = {"outcome": str(result["outcome"]), "why": str(result.get("why") or ""), **{k: int(result.get(k) or 0) for k in ("hits", "trials", "errors")},
+                     "cost": max(0.0, float(result.get("cost") or 0.0))}
+            assert facts["outcome"] in ("reproduced", "not reproduced", "did not run")
+        except Exception:  # noqa: BLE001 - a reproduction that breaks is "did not run", and the look goes on
+            facts = {"outcome": "did not run", "why": "broke", "hits": 0, "trials": 0, "errors": 0, "cost": 0.0}
+        if facts["cost"]:
+            state["repro"].append([now, facts["cost"]])
+        from sentinel import repro
+
+        return Alert("reproduction", f"reproduction:{hit.facts['asset']}", {**facts, "asset": hit.facts["asset"], "log_id": log_id,
+                                                                           "budget": self.s.repro_usd, "seconds": repro.SECONDS})
+
+    def _deliver(self, state: dict, raised: list[Alert], now: float, ended: bool = True) -> tuple[list[Alert], list[str], list[str]]:
+        """Merge what was raised into what is waiting; send each key at most once per cooldown; keep what did not go out.
+
+        `ended=False` for a second delivery in one look: what was raised is then not everything that is true now."""
         pending = state["pending"]
         current = {a.key for a in raised}
-        for key in [k for k, p in pending.items() if p["kind"] in STATE_KINDS and k not in current]:
+        for key in [k for k, p in pending.items() if ended and p["kind"] in STATE_KINDS and k not in current]:
             del pending[key]  # it stopped being true before anyone was told
         for alert in raised:
             waiting = pending.get(alert.key)
