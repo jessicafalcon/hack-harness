@@ -58,7 +58,7 @@ It shows each setting as set or missing, never the value.
 - **The last column is where you work, not what you own** (since task 8.9, 2026-12-10). Nobody's yes is needed for a landing there.
 - **The stand-ins are a proposal.** Say on Thursday if yours does not suit you.
 - **A session name is you and a number,** one per agent session you have open. The part before the number is how the rules know whose session it is.
-- **A landing waits for Jessica's yes only when it changes** `defence/`, `CLAUDE.md`, `.claude/`, `pyproject.toml`, `uv.lock` or the team files (`ops/team.py`, `ops/team_cli.py`, `ops/team_git.py`, `ops/team_hook.py`, `ops/team_owners.json`). That is the whole owners table (`ops/team_owners.json`); everything else lands on the proof alone.
+- **A landing waits for Jessica's yes only when it changes** `defence/`, `CLAUDE.md`, `.claude/`, `pyproject.toml`, `uv.lock` or the team files (`ops/team.py`, `ops/team_cli.py`, `ops/team_git.py`, `ops/team_hook.py`, `ops/team_owners.json`). That is the whole owners table (`ops/team_owners.json`); everything else lands on the proof alone. One more case since t217: a change to `CLAUDE.md` by a session the dispatcher started (a number from 11 up) waits for her yes even when the session is her own.
 - **`proof/`, the notes under `notes/` and the four written records** (`PLAN.md`, `DESIGN.md`, `FINDINGS.md`, `EXPOSURES.md`) belong to nobody, so no task waits for an approval to add its tests or its note.
 
 ## 5. What to read, and what your agent reads
