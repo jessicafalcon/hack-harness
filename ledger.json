@@ -1,5 +1,11 @@
 {
- "approvals": [],
+ "approvals": [
+  {
+   "by": "jessica",
+   "change": "5705aeb967195363c6a3e599fbc9d97b1b474492418cfc53ed48496b9deb001c",
+   "task": "t70"
+  }
+ ],
  "head": "e6781522ab0aca8ea5f1519fbd3b6ded77fc71a6",
  "outside": [],
  "positions": 30,
@@ -517,5 +523,5 @@
    "status": "open"
   }
  ],
- "version": 70
+ "version": 71
 }
