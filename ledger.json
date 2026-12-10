@@ -721,7 +721,16 @@
     "suite/team_model.py"
    ],
    "status": "open"
+  },
+  {
+   "id": "t110",
+   "owner": "jessica-2",
+   "scope": [
+    "notes/jessica-2/",
+    "ops/team_owners.json"
+   ],
+   "status": "open"
   }
  ],
- "version": 109
+ "version": 110
 }
