@@ -27,9 +27,9 @@
    "name": "jessica-11"
   }
  ],
- "head": "f3819a66758e47f6f6cdb0521f639c685a2c1963",
+ "head": "6a5f507c72e9031db8065ae88dcada3bf47f2bcf",
  "outside": [],
- "positions": 63,
+ "positions": 64,
  "tasks": [
   {
    "id": "t1",
@@ -958,8 +958,8 @@
     "sentinel/__init__.py",
     "sentinel/watchdog.py"
    ],
-   "status": "open"
+   "status": "landed"
   }
  ],
- "version": 154
+ "version": 155
 }
