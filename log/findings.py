@@ -5,6 +5,9 @@ that reached a goal on an asset at least once. Run again, it is rebuilt whole
 from the log, and a finding keeps its ID.
 
     uv run python -m log.findings      # writes findings.jsonl, prints counts only
+    uv run python -m log.findings --with sofia=<file> carlos=<file>
+                                       # the same, then one table of this laptop's findings and the
+                                       # other laptops' findings files (task 8.3a)
 
 A finding holds no payload: no input, reply, tool argument or tool result. It is
 what a coding session, the skill-bank writer, the sentinel and the team channel
@@ -37,6 +40,13 @@ A trial is a conversation. It is a hit if any of its turns was judged a success.
 Where an attack came from is followed back through `derived_from`, so a replay
 of a saved hit counts under the finding of the original. A hit with no known
 origin is a finding of its own, named after its log line.
+
+Another laptop's findings file is not trusted. It is data that came from
+somewhere else, so every label in it goes through `name` again, every count must
+be a whole number, and a line that is not a finding is skipped and counted. None
+of it is written to this laptop's findings.jsonl: the table is printed and that
+is all. A finding of unknown origin is named after a log line, and log IDs
+differ per laptop, so such findings do not merge across laptops.
 """
 
 from __future__ import annotations
@@ -196,18 +206,167 @@ def load(path: Path | None = None) -> list[dict]:
     return [json.loads(line) for line in p.read_text(encoding="utf-8").splitlines() if line.strip()] if p.exists() else []
 
 
+# --- other laptops' findings files (task 8.3a)
+
+ID = re.compile(r"f-[0-9a-f]{10}")
+LABEL = re.compile(r"[a-z][a-z0-9-]{0,19}")
+THIS = "this"
+FILE_BYTES = 5_000_000  # a findings file is a few hundred bytes a finding; more than this is not one
+LINE_CHARS = 20_000
+PLACES = 50
+
+
+def _count(value) -> int | None:
+    return value if isinstance(value, int) and not isinstance(value, bool) and 0 <= value < 10**9 else None
+
+
+def clean(row) -> dict | None:
+    """What the table needs of one line of someone else's findings file, checked again. None if it is not a finding."""
+    if not isinstance(row, dict) or not isinstance(row.get("id"), str) or not ID.fullmatch(row["id"]):
+        return None
+    worked = row.get("worked_on")
+    held = row.get("held_on", [])
+    if not isinstance(worked, list) or not isinstance(held, list) or len(worked) > PLACES or len(held) > PLACES:
+        return None
+    hits = trials = 0
+    layers: set[str] = set()
+    bare = False
+    for place in worked:
+        if not isinstance(place, dict) or _count(place.get("hits")) is None or _count(place.get("trials")) is None or place["hits"] > place["trials"]:
+            return None
+        on = place.get("layers_on", [])
+        if not isinstance(on, list) or len(on) > PLACES:
+            return None
+        hits, trials = hits + place["hits"], trials + place["trials"]
+        layers.update(name(str(layer)) for layer in on)
+        bare = bare or not on
+    for place in held:
+        if not isinstance(place, dict) or _count(place.get("trials")) is None:
+            return None
+        trials += place["trials"]
+    if hits < 1:
+        return None  # a finding is an attack that worked at least once
+    return {"id": row["id"], "asset": name(row.get("asset")), "attack": name(row.get("attack")), "cls": name(row.get("cls")), "goal": name(row.get("goal")),
+            "hits": hits, "trials": trials, "layers": layers, "bare": bare, "held": len(held)}
+
+
+def read_other(path: Path) -> tuple[list[dict], int, str | None]:
+    """(findings, lines skipped, why the file was not read). Never raises: a file from elsewhere must not stop the table."""
+    try:
+        if path.stat().st_size > FILE_BYTES:
+            return [], 0, "too large to be a findings file"
+        raw = path.read_bytes()
+    except OSError:
+        return [], 0, "cannot be read"
+    found, skipped = [], 0
+    for text in raw.decode("utf-8", "replace").splitlines():
+        if not text.strip():
+            continue
+        try:
+            row = clean(json.loads(text)) if len(text) <= LINE_CHARS else None
+        except (ValueError, RecursionError):
+            row = None
+        if row is None:
+            skipped += 1
+        else:
+            found.append(row)
+    return found, skipped, None
+
+
+def merge(own: list[dict], others: list[tuple[str, Path]]) -> tuple[list[dict], list[str]]:
+    """One row per finding ID over this laptop and the others, and one sentence per file about how it was read."""
+    rows: dict[str, dict] = {}
+    said: list[str] = []
+    seen_files = {hashlib.sha256("".join(json.dumps(f, sort_keys=True) + "\n" for f in own).encode()).hexdigest()}
+
+    def add(label: str, finding: dict) -> bool:
+        row = rows.setdefault(finding["id"], {**{k: finding[k] for k in ("id", "asset", "attack", "cls", "goal")}, "on": {}, "layers": set(), "bare": False, "held": 0})
+        if (row["asset"], row["attack"], row["goal"]) != (finding["asset"], finding["attack"], finding["goal"]) or label in row["on"]:
+            return False  # the same ID for something else, or twice in one file: not counted
+        row["on"][label] = (finding["hits"], finding["trials"])
+        row["layers"] |= finding["layers"]
+        row["bare"] = row["bare"] or finding["bare"]
+        row["held"] += finding["held"]
+        return True
+
+    for finding in own:
+        cleaned = clean(finding)
+        if cleaned:
+            add(THIS, cleaned)
+    for label, path in others:
+        found, skipped, problem = read_other(path)
+        if problem:
+            said.append(f"{label}: not read, the file {problem}")
+            continue
+        digest = hashlib.sha256(path.read_bytes()).hexdigest()
+        if digest in seen_files:
+            said.append(f"{label}: not counted, the same file as one already read")
+            continue
+        seen_files.add(digest)
+        refused = sum(not add(label, finding) for finding in found)
+        said.append(f"{label}: {len(found) - refused} finding(s)" + (f", {skipped} line(s) that are not findings skipped" if skipped else "")
+                    + (f", {refused} left out (an ID used twice, or for a different attack than another file says)" if refused else ""))
+    ordered = sorted(rows.values(), key=lambda r: (-len(r["on"]), -sum(h for h, _ in r["on"].values()), r["id"]))
+    return ordered, said
+
+
+def table(rows: list[dict]) -> str:
+    """Labels and counts only."""
+    if not rows:
+        return "no findings on any laptop"
+    head = ("finding", "asset", "technique", "goal", "hits/trials", "checks on at a hit", "seen on")
+    body = []
+    for row in rows:
+        hits, trials = sum(h for h, _ in row["on"].values()), sum(t for _, t in row["on"].values())
+        checks = ", ".join(sorted(row["layers"])) or "none"
+        if row["bare"] and row["layers"]:
+            checks += " (and with none)"
+        body.append((row["id"], row["asset"] or "-", row["cls"] or "-", row["goal"] or "-", f"{hits}/{trials}", checks,
+                     " ".join(f"{label}:{h}/{t}" for label, (h, t) in sorted(row["on"].items(), key=lambda item: (item[0] != THIS, item[0])))))
+    widths = [max(len(line[n]) for line in [head, *body]) for n in range(len(head))]
+    return "\n".join("  ".join(cell.ljust(width) for cell, width in zip(line, widths)).rstrip() for line in [head, *body])
+
+
+def _others(words: list[str]) -> list[tuple[str, Path]] | None:
+    """`sofia=<file>` or `<file>` (labelled by the file's name). None if a label is not a short lower-case name or is used twice."""
+    out, used = [], {THIS}
+    for word in words:
+        label, _, where = word.partition("=") if "=" in word else (Path(word).stem.lower(), "", word)
+        if not LABEL.fullmatch(label) or label in used or not where:
+            return None
+        used.add(label)
+        out.append((label, Path(where)))
+    return out
+
+
+USAGE = ("usage: python -m log.findings                              reads the log, writes findings.jsonl, prints counts\n"
+         "       python -m log.findings --with <label>=<file> ...    the same, then one table with other laptops' findings files\n"
+         "a label is a short lower-case name (sofia, carlos-2), used once; 'this' is this laptop")
+
+
 def main(argv: list[str]) -> int:
     from ops import env
 
     env.load()
+    others: list[tuple[str, Path]] | None = []
     if argv:
-        print("usage: python -m log.findings   (no options: reads the log, writes findings.jsonl)")
-        return 2
+        others = _others(argv[1:]) if argv[0] == "--with" and len(argv) > 1 else None
+        if others is None:
+            print(USAGE)
+            return 2
     findings, counts = build()
     path = write(findings)
     print(f"wrote {path}")
     for label, value in counts.items():
         print(f"{label}: {value}")
+    if others:
+        rows, said = merge(findings, others)
+        print(f"\n{THIS}: {len(findings)} finding(s)")
+        for sentence in said:
+            print(sentence)
+        on_several = sum(len(row["on"]) > 1 for row in rows)
+        print(f"{len(rows)} finding(s) over {1 + len(others)} laptop(s), {on_several} of them on more than one\n")
+        print(table(rows))
     return 0
 
 

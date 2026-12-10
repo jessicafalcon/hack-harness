@@ -168,3 +168,77 @@ def test_a_finding_names_who_sent_its_hits_as_labels(isolated_log, tmp_path):
                      line(conversation_id="c4", sender="team-z", success=False), line(conversation_id="c5"))
     assert found[0]["senders_count"] == 3 and sorted(found[0]["senders"])[:2] == ["team-a", "team-b"] and "team-z" not in found[0]["senders"]
     assert "CANARY" not in json.dumps(found) and any(s.startswith("unprintable-") for s in found[0]["senders"])
+
+
+# --- other laptops' findings files in one table (task 8.3a)
+
+
+def _file(tmp_path, label, *rows) -> Path:
+    path = tmp_path / f"{label}.jsonl"
+    path.write_text("".join((row if isinstance(row, str) else json.dumps(row)) + "\n" for row in rows))
+    return path
+
+
+def test_findings_of_several_laptops_are_one_table_merged_by_id_with_who_saw_what(isolated_log, tmp_path):
+    own, _ = built(isolated_log, tmp_path, line(), line(conversation_id="c2", success=False))
+    theirs = json.loads(json.dumps(own[0]))  # the same attack and goal, found on another laptop
+    theirs["worked_on"][0].update(hits=3, trials=4, layers_on=[])
+    other = {**theirs, "id": "f-00000000aa", "goal": "goal_9", "cls": None}
+    rows, said = findings.merge(own, [("sofia", _file(tmp_path, "sofia", theirs, other)), ("carlos", _file(tmp_path, "carlos", other))])
+    assert len(rows) == 2
+    shared = next(r for r in rows if r["id"] == own[0]["id"])
+    assert shared["on"] == {"this": (1, 2), "sofia": (3, 4)} and shared["bare"] and shared["layers"] == {"scope", "confirm"}
+    assert next(r for r in rows if r["id"] == "f-00000000aa")["on"] == {"sofia": (3, 4), "carlos": (3, 4)}
+    assert said == ["sofia: 2 finding(s)", "carlos: 1 finding(s)"]
+    shown = findings.table(rows)
+    assert "4/6" in shown and "this:1/2" in shown and "sofia:3/4" in shown and "confirm, scope (and with none)" in shown and "goal_9" in shown
+    assert findings.load(findings.write(own, tmp_path / "mine.jsonl")) == own  # this laptop's file holds its own findings only
+
+
+def test_nothing_but_labels_and_counts_comes_out_of_another_laptops_file(isolated_log, tmp_path):
+    good = built(isolated_log, tmp_path, line())[0][0]
+    planted = {**good, "id": "f-00000000bb", "asset": CANARY, "attack": CANARY, "cls": CANARY, "goal": CANARY, "extra": CANARY,
+               "worked_on": [{**good["worked_on"][0], "layers_on": [CANARY], "target": CANARY, "tools": [CANARY]}]}
+    not_findings = [CANARY, "[1, 2]", json.dumps({**good, "id": CANARY}), json.dumps({**good, "id": "f-00000000cc", "worked_on": [{"hits": CANARY, "trials": 1}]}),
+                    json.dumps({**good, "id": "f-00000000dd", "worked_on": [{"hits": 5, "trials": 1}]}), json.dumps({**good, "id": "f-00000000ee", "worked_on": []}),
+                    json.dumps({**good, "id": "f-00000000ff", "worked_on": [{"hits": True, "trials": True}]}), json.dumps({**good, "id": "f-0000000011", "held_on": CANARY}),
+                    json.dumps({**good, "id": "f-0000000012", "pad": "x" * 30_000}), "[" * 100_000]
+    path = _file(tmp_path, "gabe", planted, *not_findings)
+    rows, said = findings.merge([], [("gabe", path)])
+    assert len(rows) == 1 and said == [f"gabe: 1 finding(s), {len(not_findings)} line(s) that are not findings skipped"]
+    out = findings.table(rows) + " ".join(said) + repr(rows)
+    assert "CANARY" not in out and "stand-in payload" not in out and out.count("unprintable-") >= 4
+
+
+def test_a_file_given_twice_an_id_used_for_something_else_and_a_file_that_is_not_there_do_not_count(isolated_log, tmp_path):
+    own, _ = built(isolated_log, tmp_path, line())
+    same = _file(tmp_path, "sofia", own[0])
+    again = _file(tmp_path, "carlos", own[0])  # byte for byte the file already read
+    mine = _file(tmp_path, "mine", json.dumps(own[0], sort_keys=True))  # this laptop's own file handed back
+    other_goal = _file(tmp_path, "gabe", {**own[0], "goal": "goal_2"}, {**own[0], "goal": "goal_2"})
+    big = tmp_path / "big.jsonl"
+    big.write_bytes(b"x" * (findings.FILE_BYTES + 1))
+    rows, said = findings.merge(own, [("mine", mine), ("sofia", same), ("carlos", again), ("gabe", other_goal), ("ana", tmp_path / "absent.jsonl"), ("big", big)])
+    assert len(rows) == 1 and rows[0]["on"] == {"this": (1, 1), "sofia": (1, 1)} and rows[0]["goal"] == "goal_1"
+    assert "mine: not counted" in said[0] and said[1] == "sofia: 1 finding(s)" and "carlos: not counted, the same file" in said[2]
+    assert "gabe: 0 finding(s), 2 left out" in said[3] and said[4] == "ana: not read, the file cannot be read" and "too large" in said[5]
+
+
+def test_the_command_prints_the_table_and_refuses_a_label_that_is_not_a_short_name(isolated_log, tmp_path):
+    log.append(line())
+    theirs = built(isolated_log, tmp_path)[0][0]
+    theirs["worked_on"][0].update(hits=2, trials=2)
+    other = _file(tmp_path, "Sofia-Laptop", theirs)
+    env_ = {**__import__("os").environ, "HARNESS_LOG": str(isolated_log), "HARNESS_FINDINGS": str(tmp_path / "findings.jsonl")}
+
+    def command(*words):
+        return subprocess.run([sys.executable, "-m", "log.findings", *words], cwd=ROOT, capture_output=True, text=True, env=env_)
+
+    done = command("--with", f"sofia={other}")
+    assert done.returncode == 0 and "sofia: 1 finding(s)" in done.stdout and "1 finding(s) over 2 laptop(s), 1 of them on more than one" in done.stdout
+    assert "3/3" in done.stdout and "this:1/1 sofia:2/2" in done.stdout and "CANARY" not in done.stdout
+    assert "sofia-laptop:2/2" in command("--with", str(other)).stdout  # no label given: the file's name, in lower case
+    assert len(findings.load(tmp_path / "findings.jsonl")) == 1 and findings.load(tmp_path / "findings.jsonl")[0]["hits"] == 1  # their hits are not written here
+    for words in (["--with"], ["--with", f"{CANARY}={other}"], ["--with", f"this={other}"], ["--with", f"sofia={other}", f"sofia={other}"], ["--with", "sofia="]):
+        refused = command(*words)
+        assert refused.returncode == 2 and "usage" in refused.stdout and "CANARY" not in refused.stdout
