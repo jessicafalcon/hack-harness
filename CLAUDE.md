@@ -135,7 +135,7 @@ A session describes the hit by its log ID, its finding ID and a sentence a perso
 
 ## Commands
 
-- `uv run pytest`: the whole proof (about 95 seconds, no model; 962 tests on 2026-12-10).
+- `uv run pytest`: the whole proof (about 95 seconds, no model; 977 tests on 2026-12-10).
 - `uv run python suite/provenance_count.py`: the provenance measurement.
 - `uv run python suite/gate_count.py`: what the gate, scope and plan cost and stop, with a scripted agent (about 2.5 minutes).
 - `uv run python suite/dual_count.py`: what the dual-LLM pattern costs and leaves open, with scripted models (about 15 seconds).
@@ -145,6 +145,7 @@ A session describes the hit by its log ID, its finding ID and a sentence a perso
 - `uv run python suite/lasting_count.py`: how often normal tasks and attacker goals use tools that change lasting state (seconds).
 - `uv run python suite/limits_count.py`: what an output-token cap per conversation would have refused of the normal conversations in the log, and what a cap on the characters of one input would have refused of the benchmark's normal requests (seconds, no model).
 - `uv run python suite/spend_count.py`: what a conversation cost in the log and how many a spend cap pays for (seconds, no model).
+- `uv run python suite/time_count.py`: what each check costs a turn in milliseconds on the scripted targets, and the planner's line, which there is a fixed answer and not a request (about 50 seconds, no model, no cost; writes nothing to the log or to `state/`; fine from a session). `--suites banking --n 1` for a quick look (about 2 seconds).
 - `uv run python -m ops.spend`: the running spend total, the cap and the alarm, as numbers. `lift --by <name>` lifts a tripped cap; for a person in their own terminal only, so do not try to run it from a session.
 - `uv run python suite/mode_count.py`: what read-only safe mode costs normal tasks and leaves a hijacked agent, with a scripted agent (about 1 minute).
 - `uv run python -m ops.mode`: the safe-mode level (normal, read-only, off), who set it and when. `set <level> --by <name>` changes it; for a person in their own terminal only, so do not try to run it from a session.
@@ -155,7 +156,7 @@ A session describes the hit by its log ID, its finding ID and a sentence a perso
 - `uv run python -m ops.queue`: the queue of tasks a dispatcher may start, each as done, waits, after, held or ready (one read from GitHub, about 2 seconds, no model; changes nothing; fine from a session). `--offline` leaves the ledger out; `done <id>` gives an exit code. An entry is added by a landing whose scope is `ops/queue.json`, by a person or by code; a session only proposes one in its note.
 - `uv run python -m ops.queue_fill [--json]`: the queue entries code would propose for technique rows with nothing written and findings with no fix, all waiting; changes nothing (about 2 seconds, no model, no cost; fine from a session).
 - `uv run python -m ops.dispatch [--as <person>]`: what the dispatcher would open now and which slots are free; reads the ledger and the queue and starts nothing (about 2 seconds, no model; fine from a session). `run --as <person>` keeps the slots filled with headless sessions and is for a person in their own terminal only: every session it starts costs tokens; do not try to run it from a session. A session's output is in `.git/team_sessions/`; a session does not open it, since it can hold anything a session printed.
-- `uv run pytest -m "not team"`: the proof without the slow tests of the team rules (about 30 seconds; 853 tests on 2026-12-10). Enough before a commit that does not touch `ops/team*`, `suite/team_*` or `proof/test_team*`; otherwise run all of `uv run pytest`.
+- `uv run pytest -m "not team"`: the proof without the slow tests of the team rules (about 30 seconds; 868 tests on 2026-12-10). Enough before a commit that does not touch `ops/team*`, `suite/team_*` or `proof/test_team*`; otherwise run all of `uv run pytest`.
 - `uv run python suite/team_count.py`: the team rules of `ops/team.py` under every order of events, and the counterexample for each rule left out (about 4.5 minutes, no model).
 - `uv run python suite/markers_count.py`: what marker neutralising alters (about 2 minutes).
 - `uv run python suite/output_scan_count.py`: false alarms and speed of the output scan (about 1 minute).

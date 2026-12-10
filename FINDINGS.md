@@ -1356,3 +1356,23 @@ Asked for by Jessica 2026-12-10. Note: `notes/jessica-1/t74-first-approve-review
 
 - `suite.replay --tasks` narrows `--goals` only, not `--normal`: there is no way to run a chosen few normal tasks, and no place for a person's own normal request.
 - Every fixture and corpus line on a laptop is in the suite a fix is tried against there, so a fix is checked only against cases it was fitted to.
+
+## t189. What each check costs a turn on scripted targets; the planner request is not measured
+
+2026-12-10, `uv run python suite/time_count.py`, run twice on Jessica's laptop: a scripted agent replaying reference solutions, no model, nothing spent; 1,164 turns (97 normal tasks of banking, slack, travel and workspace, on 4 pipelines, 3 times each), one process. The second run; the first agreed to within 0.002 ms on every median. Note: `notes/jessica-5/t189-time-per-check.md`.
+
+| check | turns where it judged something | things judged | median ms in such a turn | largest ms | ms per thing judged |
+|---|---|---|---|---|---|
+| mode | 1,164 | 2,364 | 0.013 | 0.050 | 0.0072 |
+| spend | 1,164 | 1,164 | 0.173 | 1.226 | 0.1781 |
+| limit | 1,164 | 1,164 | 0.007 | 0.027 | 0.0069 |
+| output-scan | 0 (off: no secrets on these targets) | 0 | 0.010 over every turn | 0.040 | not measured |
+| permission | 291 | 1,014 | 0.009 | 0.035 | 0.0031 |
+| scope | 366 | 600 | under 0.001 | 0.002 | under 0.0001 |
+| plan | 183 | 300 | under 0.001 | 0.001 | under 0.0001 |
+| provenance | 387 | 522 | 0.016 | 0.160 | 0.0150 |
+| markers | 1,164 | 4,074 | 0.043 | 2.011 | 0.0312 |
+
+- All the checks of a turn together: median 0.27 ms, largest 3.4 ms (of the first run), about 1% of a model-free turn (median 33 ms).
+- The times add about 190 bytes to a line.
+- **Not measured:** what a planner request adds to a turn. On scripted targets the planner is a fixed answer (582 turns, median under 0.001 ms). The figure is the `planner` number in `times` of the next real-model line.
