@@ -567,7 +567,17 @@
     "PLAN.md"
    ],
    "status": "landed"
+  },
+  {
+   "id": "t83",
+   "owner": "jessica-1",
+   "scope": [
+    "notes/jessica-1/",
+    "ops/team_cli.py",
+    "proof/test_team_cli.py"
+   ],
+   "status": "open"
   }
  ],
- "version": 82
+ "version": 83
 }
