@@ -16,9 +16,9 @@
    "task": "t91"
   }
  ],
- "head": "fa82a2344004ab3d567c3ff5d568d928ef137f2f",
+ "head": "dfb4de4c5af8b0794313b38badcdb8ffea6e1bca",
  "outside": [],
- "positions": 44,
+ "positions": 45,
  "tasks": [
   {
    "id": "t1",
@@ -667,8 +667,8 @@
    "scope": [
     "notes/jessica-1/"
    ],
-   "status": "open"
+   "status": "landed"
   }
  ],
- "version": 100
+ "version": 101
 }
