@@ -746,7 +746,20 @@
     "sentinel/watchdog.py"
    ],
    "status": "landed"
+  },
+  {
+   "id": "t115",
+   "owner": "jessica-1",
+   "scope": [
+    "CLAUDE.md",
+    "DESIGN.md",
+    "EXPOSURES.md",
+    "FINDINGS.md",
+    "PLAN.md",
+    "SETUP.md"
+   ],
+   "status": "open"
   }
  ],
- "version": 114
+ "version": 115
 }
