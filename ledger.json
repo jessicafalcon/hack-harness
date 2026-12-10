@@ -782,7 +782,16 @@
     "proof/test_dispatch.py"
    ],
    "status": "landed"
+  },
+  {
+   "id": "t121",
+   "owner": "jessica-1",
+   "scope": [
+    "CLAUDE.md",
+    "notes/jessica-1/"
+   ],
+   "status": "open"
   }
  ],
- "version": 120
+ "version": 121
 }
