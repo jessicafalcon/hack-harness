@@ -21,9 +21,10 @@
    "task": "t108"
   }
  ],
- "head": "9d2d31c9bf5206bca931d0665ed1e48b1bc160f2",
+ "halted": [],
+ "head": "7a145399c7e032733f6ea0795b53ff8a8bf0575b",
  "outside": [],
- "positions": 49,
+ "positions": 50,
  "tasks": [
   {
    "id": "t1",
@@ -720,7 +721,7 @@
     "suite/team_count.py",
     "suite/team_model.py"
    ],
-   "status": "open"
+   "status": "landed"
   },
   {
    "id": "t110",
@@ -732,5 +733,5 @@
    "status": "landed"
   }
  ],
- "version": 111
+ "version": 112
 }
