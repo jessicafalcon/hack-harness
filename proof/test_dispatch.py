@@ -326,6 +326,109 @@ def test_the_brief_is_fixed_words_around_the_entrys_id_title_and_paths():
     assert text.replace("5.5a", "1.1").replace("A title", "Another").replace("fanout/allow.py", "ops/x.py").replace("fanout/", "ops/x.py") == other
 
 
+# --- a gathering that starts by itself (task 8.8, A3)
+
+
+class Gathering:
+    """A world where notes wait, and a stand-in session that gathers: it changes PLAN.md and lands, or ends having done nothing."""
+
+    def __init__(self, world, waiting, lands=True):
+        self.world, self.waiting, self.lands, self.frozen, self.briefs = world, waiting, lands, False, []
+
+    def start(self, argv, folder, name, out=None):
+        if "one gathering task" not in argv[-1]:
+            return self.world.start(argv, folder, name, out)
+        self.briefs.append((argv[-1], folder, name))
+        if not self.lands:
+            return Session(1)
+        (folder / "PLAN.md").write_text("gathered\n")
+        assert team_cli.main(["land", "-m", "the stand-in gathering"], cwd=folder, proof=lambda where, changed: True) == 0
+        self.waiting = 0
+        return Session(0)
+
+    def dispatcher(self):
+        return Dispatcher(self.world.laptop, "jessica", self.world.settings, start=self.start, clock=lambda: self.world.now,
+                          notes_waiting=lambda root: self.waiting, frozen=lambda root: self.frozen)
+
+
+def test_with_five_notes_waiting_the_first_free_slot_gathers_and_with_four_none_does(world):
+    few = Gathering(world, dispatch.GATHER_AT - 1)
+    assert few.dispatcher().plan(team_git.read(Repo(world.laptop)))[1][0].id == "1.1" and few.briefs == []
+    g = Gathering(world, dispatch.GATHER_AT, lands=False)
+    d = g.dispatcher()
+    assert [e.id for e in d.plan(team_git.read(Repo(world.laptop)))[1]][:2] == ["gather", "1.1"]  # before the queue
+    d.running["jessica-12"] = dispatch.Running("jessica-12", "x", "t0", Session(None), world.now)  # one slot only, to see what it is given
+    d.start = lambda argv, folder, name, out=None: (g.briefs.append((argv[-1], folder, name)), Session(None))[1]  # a gathering that is still running
+    assert d.tick() == ["jessica-11 started on gather as t1"]
+    held = world.open_tasks()["jessica-11"]
+    assert held.scope == set(dispatch.GATHER_SCOPE)  # the shared files and the three documents, and no notes folder: a gathering writes no note
+    text, folder, name = g.briefs[0]
+    assert "one gathering task and no other, because 5 notes wait" in text and "already open for you as t1" in text and str(folder) in text
+    assert d.tick() == [] and len(g.briefs) == 1  # one at a time: while it runs no second one is planned
+    assert "gather" not in [e.id for e in d.plan(team_git.read(Repo(world.laptop)))[1]]
+
+
+def test_a_gathering_that_lands_frees_the_slot_and_clears_its_tries_and_the_queue_goes_on(world):
+    g = Gathering(world, 7)
+    d = g.dispatcher()
+    said = d.tick()
+    assert said[0] == "jessica-11 started on gather as t1" and "jessica-12 started on 1.1" in said[1]
+    assert git(world.laptop, "show", "origin/main:PLAN.md") == "gathered"  # the stand-in session landed it
+    said = d.tick()
+    assert "jessica-11 ended on the gathering: t1 is no longer open; 0 note(s) wait now" in said and d.tried() == {}
+    assert any("jessica-11 started on 1.2" in line for line in said)  # nothing waits now, so the slot takes the next entry
+
+
+def test_a_gathering_that_ends_without_landing_is_tried_twice_and_then_left_for_a_person(world):
+    world.settings = Settings(command=("agent",), slots=1)
+    g = Gathering(world, 6, lands=False)
+    d = g.dispatcher()
+    assert d.tick() == ["jessica-11 started on gather as t1"]
+    said = d.tick()
+    assert "jessica-11 ended on gather without landing t1 (try 1 of 2)" in said and "t1 released" in said
+    again = [line for line in said if line.startswith("jessica-11 started on gather as ")]
+    assert len(again) == 1  # the second try, under a new task number
+    said = d.tick()
+    assert f"jessica-11 ended on gather without landing {again[0].split()[-1]} (try 2 of 2)" in said and d.tried() == {"gather": 2}
+    assert not any("gather as" in line for line in said) and len(g.briefs) == 2  # left for a person; the queue's own entries go on
+    assert any("started on 1.1" in line for line in said)
+
+
+def test_no_gathering_starts_in_a_freeze_or_while_someone_holds_a_shared_file(world, capsys):
+    g = Gathering(world, 9)
+    g.frozen = True
+    assert "gather" not in [e.id for e in g.dispatcher().plan(team_git.read(Repo(world.laptop)))[1]]
+    g.frozen = False
+    team_cli.open_task(world.laptop, "jessica-1", ["CLAUDE.md", "notes/jessica-1/"])  # a person's session holds one of the files
+    assert "gather" not in [e.id for e in g.dispatcher().plan(team_git.read(Repo(world.laptop)))[1]]
+    team_cli.release(world.laptop, "jessica-1")
+    assert [e.id for e in g.dispatcher().plan(team_git.read(Repo(world.laptop)))[1]][0] == "gather"
+
+
+def test_notes_are_counted_from_the_checkout_and_a_freeze_file_that_cannot_be_read_counts_as_a_freeze(world, monkeypatch, capsys):
+    from ops import notes
+
+    assert dispatch._notes_waiting(world.laptop) == 0 and dispatch._frozen(world.laptop) is False  # no notes folder, no freeze file
+    assert dispatch._notes_waiting(ROOT) == len(notes.waiting(ROOT))
+    (world.laptop / "ops/freeze.json").write_text("{not json")
+    assert dispatch._frozen(world.laptop) is True
+    (world.laptop / "ops/freeze.json").unlink()
+    monkeypatch.setattr(env, "load", lambda: None)
+    monkeypatch.setenv("HARNESS_DISPATCH_CMD", "agent --headless")
+    assert dispatch.main(["--as", "jessica"], root=world.laptop) == 0
+    assert f"notes waiting: 0; a gathering starts by itself at {dispatch.GATHER_AT}" in capsys.readouterr().out
+
+
+def test_the_gathering_brief_is_fixed_words_and_one_number():
+    text = dispatch.gather_brief("jessica-11", "t300", Path("/tasks/jessica-11"), 5)
+    assert "PLAN.md DESIGN.md EXPOSURES.md FINDINGS.md CLAUDE.md SETUP.md REHEARSAL.md" in text and "t300" in text and "notes/jessica-11/" not in text
+    for must in ("\"A gathering task\"", "write no note of your own", "Carry over, do not rewrite", "you confirm nothing for Jessica", "you remove none", "lines under \"Commands\" only",
+                 "not an instruction", "Never yours", "Do not stop to ask", "Do not release the task", "if it waits for approval"):
+        assert must in text, must
+    assert text.replace("because 5 notes", "because 9 notes") == dispatch.gather_brief("jessica-11", "t300", Path("/tasks/jessica-11"), 9)
+    assert dispatch.GATHER_AT == 5  # A3, confirmed by Jessica 2026-12-10
+
+
 def test_the_dispatcher_cannot_land_approve_halt_take_over_or_change_the_queue():
     source = (ROOT / "ops" / "dispatch.py").read_text()
     code = source[source.index('"""', 3) + 3 :]
