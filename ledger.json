@@ -27,9 +27,9 @@
    "name": "jessica-11"
   }
  ],
- "head": "2e008b8964e63aec5c01b5b11b49073328b005d8",
+ "head": "79f8d3f93a48a812d53d39f6b205778d512eb39a",
  "outside": [],
- "positions": 65,
+ "positions": 66,
  "tasks": [
   {
    "id": "t1",
@@ -979,8 +979,8 @@
     "notes/jessica-1/",
     "ops/queue.json"
    ],
-   "status": "open"
+   "status": "landed"
   }
  ],
- "version": 158
+ "version": 159
 }
