@@ -695,7 +695,28 @@
     "PLAN.md"
    ],
    "status": "landed"
+  },
+  {
+   "id": "t108",
+   "owner": "jessica-1",
+   "scope": [
+    "SETUP.md",
+    "notes/jessica-1/",
+    "ops/team.py",
+    "ops/team_audit.py",
+    "ops/team_cli.py",
+    "ops/team_git.py",
+    "ops/team_hook.py",
+    "proof/test_team.py",
+    "proof/test_team_audit.py",
+    "proof/test_team_cli.py",
+    "proof/test_team_git.py",
+    "proof/test_team_hook.py",
+    "suite/team_count.py",
+    "suite/team_model.py"
+   ],
+   "status": "open"
   }
  ],
- "version": 107
+ "version": 108
 }
