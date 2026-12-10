@@ -1,8 +1,8 @@
 {
  "approvals": [],
- "head": "683a3494210ed5b026f9562c01807e8e5ff72159",
+ "head": "e6781522ab0aca8ea5f1519fbd3b6ded77fc71a6",
  "outside": [],
- "positions": 29,
+ "positions": 30,
  "tasks": [
   {
    "id": "t1",
@@ -497,8 +497,8 @@
     "notes/jessica-1/",
     "ops/team_owners.json"
    ],
-   "status": "open"
+   "status": "landed"
   }
  ],
- "version": 67
+ "version": 68
 }
