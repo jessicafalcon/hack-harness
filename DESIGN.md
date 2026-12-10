@@ -437,6 +437,7 @@ No server of ours, nothing listening on a laptop.
 - **The overlapping claim was tried on purpose;** the audit was run after the first real approval; the second clone was left in place.
 - **The review of the approve was written as a note of its own** before the gathering, since a gatherer may add nothing a note does not say.
 - **For her to decide, not done:** whether `approve` should say more clearly that nothing was recorded (`PLAN.md` 8.2b). No change to the command was proposed beyond that.
+- **The second trial (t78, note `notes/sofia-1/t78-approval-shown-by-status.md`).** Decided by Jessica 2026-12-10: the redo is a new trial change from the second clone, and what t70 landed stays. For Jessica to confirm, chosen in the task: that the trial's change is three sentences in `CLAUDE.md` step 5 (an approval counts only when `status` shows it), changed directly because a rule outside "Commands" is not a gatherer's to change.
 
 ### The ledger audit (step 4 of the list, built 2026-12-07)
 

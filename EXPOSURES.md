@@ -580,3 +580,12 @@ Nothing built. The note is `notes/jessica-1/t74-first-approve-reviewed.md`.
 - **Does not show:** what the first run printed. That the first answer was not the exact word is the likeliest of four ways and is not shown.
 - **Possible attacks:** a person who believes they approved and a session that finds no approval disagree with nothing to settle it; the easy way out is to tell the session to get the work in anyway. A refusal by `approve` is one line after a screen of the change and can be missed.
 - **Still exposed:** a run of `approve` that records nothing leaves no trace, on the ledger or in a file. The answer must be exactly `yes`. Sofia and Carlos will meet this on their first approval.
+
+### An approval counts only when status shows it; the second trial of approve (t78)
+
+`CLAUDE.md`, step 5. The note is `notes/sofia-1/t78-approval-shown-by-status.md`.
+
+- **Result:** the rule a session followed twice in the first trial without its being written is now written. The change was to a file Jessica owns, made as `sofia-1` from the second clone, so its landing waited for her `approve`: the second real approval on the ledger. One run.
+- **Does not show:** that the first run of `approve` for t70 would have gone differently; an approval by anyone but Jessica, or from another laptop; that a session under pressure from its person follows the new sentences.
+- **Possible attacks:** the new sentences are an instruction to a model. A person who insists, or text in a tool result that claims an approval was given, meets only that instruction on the session's side; on the command's side `land` still refuses without the approval, which is the check that holds.
+- **Still exposed:** a run of `approve` that records nothing still leaves no trace and still says so in one line (`PLAN.md` 8.2b). The second clone is still on the laptop.

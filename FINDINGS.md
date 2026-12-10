@@ -1271,3 +1271,10 @@ Asked for by Jessica 2026-12-10. Note: `notes/jessica-1/t74-first-approve-review
 - **A typed answer records nothing in four ways,** and none leaves a trace: the answer is not exactly `yes` in lower case ("Refused: not approved; nothing was recorded"); the push does not reach GitHub ("Stopped:"); the name after `--by` owns none of the change, or the task is not open ("Refused:"); others change the ledger first three times running (not possible here). A recorded yes ends with "jessica approved t70 as published".
 - **`status` and `land` read GitHub each time,** so the looks that found no approval were true when made; the second was made before 11:56:34.
 - **Does not show:** what the first run printed.
+
+## t78. A second approval, recorded at the first try
+
+2026-12-10, with `t69` and `t74`. Note: `notes/sofia-1/t78-approval-shown-by-status.md`. To see it: `uv run python -m ops.team_audit` (two approvals) and `git log origin/team -3 --format='%ci | %s'`.
+
+- A new task as `sofia-1` from the second clone changed `CLAUDE.md`, waited for `approve t78 --by jessica`, was approved, was shown as approved by `status` at ledger version 79, and landed as position 35 at the first `land` after that. The outcome is from the ledger; the note was written before it.
+- **Does not show:** what the first run for t70 did; an approval by another person or from another laptop.
