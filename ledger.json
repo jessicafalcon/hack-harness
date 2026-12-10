@@ -1112,7 +1112,22 @@
     "sentinel/__init__.py"
    ],
    "status": "released"
+  },
+  {
+   "id": "t183",
+   "owner": "jessica-3",
+   "scope": [
+    ".env.example",
+    "notes/jessica-3/",
+    "ops/env.py",
+    "proof/conftest.py",
+    "proof/test_sentinel.py",
+    "proof/test_sentinel_repro.py",
+    "sentinel/__init__.py",
+    "sentinel/repro.py"
+   ],
+   "status": "open"
   }
  ],
- "version": 182
+ "version": 183
 }
