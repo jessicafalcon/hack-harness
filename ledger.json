@@ -687,7 +687,15 @@
     "notes/jessica-1/t98-fanout-review.md"
    ],
    "status": "landed"
+  },
+  {
+   "id": "t106",
+   "owner": "jessica-1",
+   "scope": [
+    "PLAN.md"
+   ],
+   "status": "open"
   }
  ],
- "version": 105
+ "version": 106
 }
