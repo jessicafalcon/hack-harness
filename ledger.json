@@ -6,9 +6,9 @@
    "task": "t70"
   }
  ],
- "head": "9dd88241d90515eeddcd13b8c98048fcfc652c7e",
+ "head": "c412ebb8bf94ec4c70444d9dafed562fcbcb457d",
  "outside": [],
- "positions": 32,
+ "positions": 33,
  "tasks": [
   {
    "id": "t1",
@@ -528,8 +528,8 @@
    "scope": [
     "notes/jessica-1/"
    ],
-   "status": "open"
+   "status": "landed"
   }
  ],
- "version": 74
+ "version": 75
 }
