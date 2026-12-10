@@ -660,7 +660,15 @@
     "notes/jessica-1/"
    ],
    "status": "landed"
+  },
+  {
+   "id": "t100",
+   "owner": "jessica-1",
+   "scope": [
+    "notes/jessica-1/"
+   ],
+   "status": "open"
   }
  ],
- "version": 99
+ "version": 100
 }
