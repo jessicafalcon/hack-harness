@@ -519,6 +519,32 @@ Asked for by Jessica: agents and small sessions take most decisions, and people 
 - A15: one standing budget in dollars per loop; the values wait for the event's budget. The rule against full or multi-trial runs before the asset is known stays. Confirmed by Jessica 2026-12-10.
 - The order of building: 8.7, then 8.6, then 8.5a and 8.5b, with 5.5a beside them. Confirmed by Jessica 2026-12-10.
 
+### The queue, the dispatcher and a task from the queue (tasks 8.5a to 8.5d, built 2026-12-10; t117, t119, t121, t131, t135)
+
+**The queue (t117).** `ops/queue.json` holds one entry per task cut to one session: `id` (the number in `PLAN.md`), `title`, `scope`, `after`, `waits` and `done` (repo files; the entry is done when all are on `main`). `ops/queue.py` refuses the file whole on the first thing wrong and works out what each entry is now, storing nothing: done, waits, after, held (an open task overlaps its scope) or ready. For Jessica to confirm:
+
+- The queue is a file in the repo, changed only by a landing, and holds no state.
+- "The command that says it is done" is `python -m ops.queue done <id>`; an entry carries no command of its own.
+- An entry whose scope overlaps any open task is held, whoever holds it. Done wins over waiting.
+- The first seven entries, their scopes and file names; 5.4a entered as waiting for Friday's answer; tasks that change `CLAUDE.md` (8.5c, 8.8, 8.9) left out.
+
+**The dispatcher (t119, t131).** A6 is confirmed by Jessica 2026-12-10. Each round `ops/dispatch.py` pulls `main`, reads the ledger and the queue, looks at the sessions it started and fills the free slots. A slot is a session name of its own (`<person>-11`, `-12`; 2 unless `HARNESS_DISPATCH_SLOTS` says otherwise, 8 at most). It opens the first ready entry through `open` and starts the command in `HARNESS_DISPATCH_CMD` with a fixed brief, in the task folder. A session inherits the dispatcher's environment without every secret `ops/env.py` lists and without every `HARNESS_` setting, plus its own `HARNESS_TEAM_NAME` (t131). What a session prints goes to `team_sessions/<name>-<task>.out` in the Git folder the checkouts share, and its last line is printed when it ends without landing (t131). For Jessica to confirm:
+
+- `run` is a person's command, at a terminal; looking at what it would do is anyone's.
+- The session command is a setting with no default. Slot names start at `-11`.
+- The dispatcher closes only its own sessions, and only on a halt or past the optional `HARNESS_DISPATCH_MINUTES`.
+- A session that did not land: work kept (a stash for files, a branch `aside/<task>` for a commit a refused `land` left; t131), task released, two tries, then left for a person. A halted session's task is left open. Stopping the dispatcher leaves its sessions running.
+- The brief's wording. The pull of the main checkout by a fast-forward merge every round.
+- A session inherits no `HARNESS_` setting at all and no secret; the proof ignores the runner's settings by a list in `proof/conftest.py`; `off` as a value of `HARNESS_WATCH_TASK_MINUTES` (all t131).
+
+**The rules for a task from the queue (t121).** A1 and A2 are now in `CLAUDE.md`, "A task from the queue", for a session the dispatcher started only. For Jessica to confirm: a dispatched session that meets a wait for approval stops; it does not release and reopen with a wider scope; the list of what is never the session's adds running a real model, the queue file, the shared files and every command the file gives to a person; "choose the smaller thing when two would do".
+
+**The headless options, as read (t121).** From `claude --help` of Claude Code 2.1.341, none run: `-p` runs one prompt and exits; `--permission-mode` takes `acceptEdits`, `auto`, `bypassPermissions`, `manual`, `dontAsk` or `plan`; `--max-budget-usd` caps one session's spend; `--allowedTools` takes several values, so it must not be the last option before the brief; `--bare` skips hooks and must not be used.
+
+**Entries made by code (t135).** `ops/queue_fill.py` works out entries and never writes the queue file. Decided by the session, Jessica may reverse: both kinds always wait; ids in ranges 91 and 92; the module only proposes; "fixed" means a held run on another defence version.
+
+**The list of allowed targets (5.5a, t137).** `fanout/allow.py`; the pattern row "A list of allowed targets" is built. Decided by the session, Jessica may reverse: the list is a JSON file in `fanout/`, not a setting; exact hosts only; a bad file means an empty list.
+
 ## People
 
 **Assigned 2026-12-07 (task 6.1).** Jessica asked for the most intensive role and left the other three to be assigned arbitrarily.
@@ -803,7 +829,7 @@ Asked for by Jessica: a look at what was built against the objective, at how the
 | Pattern | Status proposed | Use in the harness |
 |---|---|---|
 | A verdict from every layer, with "absent" a state of its own | Adopt | 9.1 |
-| A list of allowed targets, checked when a sender is made, empty until a person fills it | Adopt | 5.5a |
+| A list of allowed targets, checked when a sender is made, empty until a person fills it | Adopt | 5.5a (built, t137) |
 | The tool manifest pinned by hash | Adopt | 9.4 |
 | A wrapper in front of the asset, fitted by settings and not by code | Adapt | 9.3 |
 | An address inside our own network refused as a tool argument | Adapt, if the asset fetches | 9.5 |

@@ -23,6 +23,8 @@ These apply to the whole defence, whichever parts are switched on.
 11. **One laptop holds what cannot be rebuilt.** The log, the spend total, the safe-mode level, the deploy record, the sentinel's place and the recorder's note of missed lines are under `state/` and `log/`, which Git ignores; work that has not landed is in a task folder on the laptop that opened it. A service moved to another laptop starts with spend at zero, safe mode at normal and an empty log, so a tripped cap is lifted by moving and a recorded hit is gone. A full disk stops both the log and the note of missed lines, and then the service still answers and nothing is told (F48, F51). Does not apply if the organisers host the system.
 12. **The system around the model is not looked at.** Every check here is about the model's requests, tool calls and replies. The asset will also have an address, perhaps a sign-in, tokens, error text and addresses meant for its operators, and another team's public material gives two of its five attack guides, and part of a third, to those (F53, by their headings). Nothing here tests or hardens them, and nothing of ours listens yet, so our own listener's rules are unwritten (task 9.3b). How much of this is in play is Friday question 23.
 13. **A halt stops what a session changes, not the session; and it holds only on clones that have the change.** A halted session can still read, search and spend tokens until a person closes it, and a clone still running the code from before task 8.7 drops every halt on its next claim or landing (t108).
+14. **Agents started without a person spend without a cap of their own** until the budgets of A15 exist: the dispatcher keeps its slots filled for as long as entries are ready (t119).
+15. **A process started by the harness inherits what its parent loaded from `.env` unless the code removes it.** The first four dispatched sessions held the API keys and the webhook that way (t131).
 
 ## Decisions on the remaining research proposals (task 3.5)
 
@@ -662,3 +664,49 @@ Nothing built. The note is `notes/jessica-1/t74-first-approve-reviewed.md`.
 - **Does not show:** that approval by an owner works between real laptops and real people (it has run with one person at one laptop only); anything about a session of Sofia's, Carlos's or Gabe's, whose landing on any owned path now waits for Jessica.
 - **Possible attacks:** with one owner the review by a second person is gone: a session of Jessica's can change the service's limits, the sentinel, the recorder and the deploy script and land with the proof as the only check. The table is one file a `jessica` session can change without approval, in either direction; the audit replays each landing against the owners file of the head before it, so a change of owners is in the history.
 - **Still exposed:** every path is Jessica's again, and nothing a `jessica` session lands waits for a second person. Handing over again is one small task (replace `owners` with `from_thursday`), for when the teammates' laptops are set up. `CLAUDE.md` step 5 and `SETUP.md` now say so beside the split.
+
+### The queue (task 8.5a, t117)
+
+`ops/queue.json`, `ops/queue.py`. Note: `notes/jessica-1/t117-queue.md`.
+
+- **Result:** the file follows its rules and every id is a task of `PLAN.md`; the five states are worked out from the checkout and the ledger, nothing stored; 24 tests.
+- **Does not show:** that a session given an entry can do it inside the scope written there (the scopes and `done` files were guesses); that "done" means the task did what `PLAN.md` asks: it means the named files are on `main`.
+- **Possible attacks:** whoever can land a change to the queue file chooses the work, its scope and a line a session reads as its brief; an empty file of the right name closes an entry; a checkout that has not pulled calls a finished entry ready; a scope written too wide holds paths others need.
+- **Still exposed:** the scopes are untried guesses; a checkout behind `main` sees finished entries as ready; tasks that change `CLAUDE.md`, the owners or the shared files are not in the queue and stay a person's to start.
+
+### The dispatcher (task 8.5b, t119; the rules of 8.5c, t121; the first real run, t131)
+
+`ops/dispatch.py`, and "A task from the queue" in `CLAUDE.md`. Notes: `notes/jessica-1/t119-dispatcher.md`, `notes/jessica-1/t121-rules-for-queue-tasks.md`, `notes/jessica-1/t131-dispatched-session-environment.md`.
+
+- **Result:** with a stand-in session every case behaves as designed (slots filled in order; a landing frees the slot; work kept, task released and two tries after no landing; a halted session closed and its slot left empty; the optional limit). The first real run (t131): four sessions built inside their scope and called `land`, none landed, because each ran the proof under the dispatcher's settings; after the fix the proof passes with those settings in the shell (802 tests), and a session's environment holds no secret and no `HARNESS_` name but its own.
+- **Does not show:** that a dispatched session now lands (none had been started since the fix when t131 was written); the quality of what the four built; what they cost; that a session follows the rules of "A task from the queue"; two dispatchers on two laptops; that closing the process stops everything it started.
+- **Possible attacks:**
+  - The dispatcher turns the queue file into running agents.
+  - A session runs with whatever permissions the session command gives it; the hook does not hold what a shell command does to files.
+  - Cost has no cap here; two tries bounds retries per entry, not the total.
+  - A session that never ends holds its slot and paths unless the limit is set or a person halts it.
+  - A session can land files of the right name with nothing useful in them.
+  - Until t131 a dispatched session held the API keys and the webhook; four ran that way and nothing was recorded that would show a use.
+  - The session's output file, the stash and the `aside/` branches keep whatever a failed session printed or wrote, attack text included if it had read any.
+  - A session can open `.env` in the main checkout by path; only the rule forbids it.
+  - A session a person started could claim the queue rules for itself; "a choice that can be undone" is judged by the session; nothing in code stops a script that calls a real model.
+  - The failed-tries file can be deleted by any session on the laptop; the list of settings the proof ignores is kept by hand.
+- **Still exposed:** no dispatched session had landed by itself when t131 was written; no spend cap on dispatched sessions (A15 not built); a halted or stuck session's slot stays empty until a person frees it; decisions a session makes are seen only when someone reads its note; the dispatcher does not record what a session cost.
+
+### Entries made by code (task 8.5d, t135)
+
+`ops/queue_fill.py`. Note: `notes/jessica-1/t135-queue-fill.md` (the dispatched session's own, landed by `jessica-1`).
+
+- **Result:** gap entries from coverage rows with nothing written and fix entries from findings with a hit and no held run on another defence version; each tagged in its title so it is not made twice; all wait; the module never writes the queue file; 13 tests.
+- **Does not show:** a run against a real corpus or log in the session's folder; "no fix" is read from the findings index only; ids do not hold across runs, the tag does.
+- **Possible attacks:** labels are the only thing copied and must match a name pattern; a forged findings file could make a flood of fix entries, bounded by 99 per range and all waiting; a person lifting `waits` without reading sends a session to `defence/`.
+- **Still exposed:** nothing consumes the output; the "fixed" test is rough; gap entries never read as done and leave the queue only when a person removes them.
+
+## The list of allowed targets: `fanout/allow.py` (task 5.5a, t137)
+
+Note: `notes/jessica-1/t137-allowed-targets.md` (the dispatched session's own, landed by `jessica-1`).
+
+- **Result:** the shipped list is empty and refuses every URL; a missing or malformed file means an empty list; matching is exact on host, an entry with a port allows only that port; wildcards, paths, credentials and other schemes are refused or dropped; 13 tests.
+- **Does not show:** anything sent (`Sender` holds only the check; dispatch is 5.5b); that the list is right; a name that resolves inside our own network, or an arena host that moves.
+- **Possible attacks:** a listed name made to resolve elsewhere after the check; a listed host that redirects to an unlisted one; an edit to the list file; a sender made some other way than `Sender`.
+- **Still exposed:** redirects, rebinding and a second path to the network, until 5.5b uses only `Sender` and refuses redirects; the check is at construction only; the list is empty, so nothing can be sent until a person fills it.

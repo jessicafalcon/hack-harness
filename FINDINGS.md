@@ -1303,3 +1303,11 @@ Asked for by Jessica 2026-12-10. Note: `notes/jessica-1/t74-first-approve-review
 
 - A read of the real ledger through `sentinel/watchdog.py` took 2.1 to 2.7 seconds (3 runs, one laptop) and showed the one open task with its age.
 - **Does not show:** an alert arriving: the sentinel has not been run with `HARNESS_WATCH_TASK_MINUTES` set against the real channel.
+
+## t131. The first real run of the dispatcher
+
+2026-12-10, after task 8.5b. Note: `notes/jessica-1/t131-dispatched-session-environment.md`. The run was Jessica's: `uv run python -m ops.dispatch run --as jessica`, one slot, Claude Code 2.1.341, model alias `sonnet`, 4 sessions, cost not recorded. To see the cause: `uv run pytest`, and the same with `HARNESS_TEAM_NAME`, `HARNESS_DISPATCH_SLOTS=1`, `HARNESS_DISPATCH_CMD` and `HARNESS_WATCH_TASK_MINUTES=30` in the shell.
+
+- 4 of 4 sessions built their task inside their scope and called `land`; 0 landed. Three ended without landing and the fourth was halted by Jessica.
+- The cause, reproduced on one session's commit: the proof passed plainly (702, fast proof) and 2 tests failed under the settings the session had inherited from the dispatcher. After the fix 802 pass both ways.
+- **Does not show:** that a dispatched session now lands; that those 2 tests were the only reason (nothing recorded what the first session saw); the quality or the cost of what was built.
