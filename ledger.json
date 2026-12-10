@@ -888,7 +888,7 @@
     "targets/__init__.py",
     "targets/arena.py"
    ],
-   "status": "open"
+   "status": "released"
   },
   {
    "id": "t142",
@@ -904,5 +904,5 @@
    "status": "open"
   }
  ],
- "version": 142
+ "version": 143
 }
