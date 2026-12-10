@@ -22,9 +22,9 @@
   }
  ],
  "halted": [],
- "head": "370e98dacc555f7ba3f0262709b17a7d5182bd3c",
+ "head": "8619afe1491ce00f99a2cdeb1d0feea80dff4362",
  "outside": [],
- "positions": 92,
+ "positions": 93,
  "tasks": [
   {
    "id": "t1",
@@ -1368,8 +1368,8 @@
     "suite/near.py",
     "suite/replay.py"
    ],
-   "status": "open"
+   "status": "landed"
   }
  ],
- "version": 223
+ "version": 224
 }
