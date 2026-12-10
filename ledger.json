@@ -22,9 +22,9 @@
   }
  ],
  "halted": [],
- "head": "55765b437fc1dcf4e24d2f94a74598b85c6ef21d",
+ "head": "0b9056f9cc10e2b0558297028cff89faad0447ef",
  "outside": [],
- "positions": 76,
+ "positions": 77,
  "tasks": [
   {
    "id": "t1",
@@ -1148,7 +1148,7 @@
     "REHEARSAL.md",
     "notes/jessica-4/"
    ],
-   "status": "open"
+   "status": "landed"
   },
   {
    "id": "t188",
@@ -1179,5 +1179,5 @@
    "status": "open"
   }
  ],
- "version": 189
+ "version": 190
 }
