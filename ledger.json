@@ -22,9 +22,9 @@
   }
  ],
  "halted": [],
- "head": "79f8d3f93a48a812d53d39f6b205778d512eb39a",
+ "head": "e7499533e83ed096caa40202e9695af8efb34f13",
  "outside": [],
- "positions": 66,
+ "positions": 67,
  "tasks": [
   {
    "id": "t1",
@@ -988,8 +988,8 @@
     "proof/test_recorder_http.py",
     "recorder/"
    ],
-   "status": "open"
+   "status": "landed"
   }
  ],
- "version": 161
+ "version": 162
 }
