@@ -1127,7 +1127,20 @@
     "sentinel/repro.py"
    ],
    "status": "landed"
+  },
+  {
+   "id": "t185",
+   "owner": "jessica-3",
+   "scope": [
+    "CLAUDE.md",
+    "DESIGN.md",
+    "EXPOSURES.md",
+    "FINDINGS.md",
+    "PLAN.md",
+    "REHEARSAL.md"
+   ],
+   "status": "open"
   }
  ],
- "version": 184
+ "version": 185
 }
