@@ -1310,7 +1310,21 @@
     "PLAN.md"
    ],
    "status": "landed"
+  },
+  {
+   "id": "t217",
+   "owner": "jessica-3",
+   "scope": [
+    "notes/jessica-3/",
+    "ops/dispatch.py",
+    "ops/team.py",
+    "ops/team_cli.py",
+    "proof/test_dispatch.py",
+    "proof/test_team.py",
+    "proof/test_team_cli.py"
+   ],
+   "status": "open"
   }
  ],
- "version": 216
+ "version": 217
 }
