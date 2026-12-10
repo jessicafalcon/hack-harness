@@ -11,9 +11,9 @@
    "task": "t78"
   }
  ],
- "head": "1873fdab37ef8609ccec1bfaf61811eb30e80a3f",
+ "head": "71e2ccfa48db4a696e038d1d1ad4a4285a82b280",
  "outside": [],
- "positions": 36,
+ "positions": 37,
  "tasks": [
   {
    "id": "t1",
@@ -576,8 +576,8 @@
     "ops/team_cli.py",
     "proof/test_team_cli.py"
    ],
-   "status": "open"
+   "status": "landed"
   }
  ],
- "version": 83
+ "version": 84
 }
