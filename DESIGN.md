@@ -679,6 +679,8 @@ Each drill records time from hit to patch and what went wrong between people, in
 - **It says first what is not built** (a listener, hotfix steps 2 and 3, scripted opposition, a second provider, `handoffs/`), and two things known before the drills: unlanded work and the service's state each live on one laptop (`FINDINGS.md` F48).
 - **Not on the freeze's allowed list.** A correction to a sheet during a freeze needs an exception.
 
+**The loops drill (task 6.9, t203, 2026-12-10).** Chosen in the task and confirmed by Jessica 2026-12-10 ("ok to the choices"): one drill in three parts with a table each, not the two lines the plan names, since each part has its own time zero; part 3 may use the hotfix drill's own hit; part 3 runs to "deployed and the attack sent again", with the two checks of 6.8 inside it; no minutes given to the drill, and section C left as it is; the watchdog's number for the drill is her blank (3 suggested); the row in "What exists", the row in section E, the seven boxes and the new heading of section D; the sheet's title and "Each drill is timed by a person…" left as they were. Note: `notes/jessica-3/t203-loops-drill-in-the-rehearsal.md`.
+
 ## Hotfix loop
 
 1. Spot the successful attack in the log. *(automated: sentinel)*
