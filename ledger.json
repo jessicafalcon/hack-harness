@@ -1149,7 +1149,17 @@
     "notes/jessica-4/"
    ],
    "status": "open"
+  },
+  {
+   "id": "t188",
+   "owner": "jessica-3",
+   "scope": [
+    "notes/jessica-3/",
+    "proof/test_fix_brief.py",
+    "suite/fix_brief.py"
+   ],
+   "status": "open"
   }
  ],
- "version": 187
+ "version": 188
 }
