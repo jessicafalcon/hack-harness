@@ -65,6 +65,7 @@ Read this first: three of the things the rehearsal exercises are not built, and 
 - [ ] `uv run python -m ops.mode` says normal; `uv run python -m ops.spend` shows the cap and the alarm that were chosen
 - [ ] `uv run python -m ops.deploy drill` passes on the laptop that will run the service
 - [ ] The sentinel runs on one laptop: `uv run python -m sentinel --watch 30`
+- [ ] On the laptop that runs the service, in the main checkout: `uv run python -m ops.view` shows the live release, the mode, the spend and the last alerts on one screen
 - [ ] One test alert reaches the channel, run by the person at that laptop when Jessica says so
 - [ ] Everyone has read the channel rules (`SETUP.md`, section 8)
 
@@ -167,4 +168,5 @@ A number from a real model is written with the model, how many tasks and trials,
 - [ ] The four parts for the rehearsal (result, does not show, possible attacks, still exposed) in a note of the rehearsal's task under `notes/`, gathered into `EXPOSURES.md` afterwards
 - [ ] 6.3 to 6.7 ticked in `PLAN.md`, and "Where we are" brought up to date
 - [ ] The questions for Friday in `DESIGN.md` gain whatever the run showed we do not know
+- [ ] Was the one screen of `uv run python -m ops.view` enough? If not, 8.4b in `PLAN.md` (a page that redraws itself) is next
 - [ ] The three things to change before Saturday, in order, with a name on each: **[all four]**

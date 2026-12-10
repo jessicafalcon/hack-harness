@@ -25,7 +25,7 @@ Last updated: 2026-12-06 (checks restated as enforceable rules, provenance check
 - **The asset of a target** (`targets.asset(name)`) is the name without its defence variant: the suite for AgentDojo, the first part elsewhere. Friday's adapters fit that or change the one function.
 - **Not committed.** The log is per laptop and not in Git, so the index is too. How four laptops' logs meet is open (below, and Friday question on seeing traffic).
 
-**Other laptops' findings files (task 8.3a, t87; note `notes/jessica-1/t87-findings-of-several-laptops.md`).** `python -m log.findings --with <label>=<file> ...` prints one table over this laptop's findings and the files named. Another laptop's file is read as untrusted data: every label goes through `name` again, counts must be whole numbers, and a line that is not a finding is skipped and counted. Nothing of it is written to this laptop's `findings.jsonl`. For Jessica to confirm, chosen in the task:
+**Other laptops' findings files (task 8.3a, t87; note `notes/jessica-1/t87-findings-of-several-laptops.md`).** `python -m log.findings --with <label>=<file> ...` prints one table over this laptop's findings and the files named. Another laptop's file is read as untrusted data: every label goes through `name` again, counts must be whole numbers, and a line that is not a finding is skipped and counted. Nothing of it is written to this laptop's `findings.jsonl`. Chosen in the task, and confirmed by Jessica 2026-12-10 ("ok to the 8.3a choices"):
 
 - **An option on the existing command** (`--with`), not a new command or module.
 - **Labels given as `sofia=<file>`,** and `this` for this laptop.
@@ -451,6 +451,22 @@ No server of ours, nothing listening on a laptop.
 - **The second trial (t78, note `notes/sofia-1/t78-approval-shown-by-status.md`).** Decided by Jessica 2026-12-10: the redo is a new trial change from the second clone, and what t70 landed stays. For Jessica to confirm, chosen in the task: that the trial's change is three sentences in `CLAUDE.md` step 5 (an approval counts only when `status` shows it), changed directly because a rule outside "Commands" is not a gatherer's to change.
 - **8.2b as built (t83, note `notes/jessica-1/t83-approve-says-not-recorded.md`).** Confirmed by Jessica 2026-12-10: do 8.2b. For Jessica to confirm, chosen in the task: the last line in capitals; echoing what was typed, cut to 20 characters; reading the ledger again before saying "approved", which the task's text did not ask for; no file that records a failed run; the line also shown when the refusal comes before the question (a task that is not open).
 
+### One view (task 8.4a, built 2026-12-10)
+
+`ops/view.py`, run as `uv run python -m ops.view`; note `notes/jessica-1/t91-one-view.md`. **Confirmed by Jessica 2026-12-10:** yes to 8.4, a view made by code with no state of its own, which narrows "Decided against: a dashboard". It reads, when run, the ledger on GitHub, the notes, the freeze file, the deploy record, the mode file, the spend file, the end of the sentinel's alerts file, the log's size and time (never a line), and the findings index, and it writes nothing. Each part is read on its own, so one that fails is one line and the rest is shown. Names read from files go through the name rule of the findings index.
+
+Chosen in the task, and **confirmed by Jessica 2026-12-10** ("yes to all", said after the task's report):
+
+- **The place and name, `ops/view.py`,** beside the other status commands, which makes it Sofia's.
+- **Nine parts in three groups, in this order, and no options.**
+- **Also shown though the task did not list them:** notes waiting, the freeze, the log's size and age, the findings count.
+- **The alert's sentence is shown,** cut to 240 characters, and not only its kind.
+- **Five alerts, twelve tasks, eight notes.**
+- **The spend rate is not shown,** since this command cannot know it: it is kept in the memory of the process that serves.
+- **The spend file is read without the guard,** so that no lock file is made.
+- **The line that says which folder was read,** and the two lines at the foot about where to run it.
+- **Exit code 0 whatever the screen says:** it is a look and not a check.
+
 ### The ledger audit (step 4 of the list, built 2026-12-07)
 
 `uv run python -m ops.team_audit`. The Git layer checks that the ledger is well formed and names the commit `main` is on, not how it got there. The audit reads the whole history of the ledger branch and asks `ops/team.py` about each step again. Chosen in the task; confirmed by Jessica as built ("ok"), see "Decisions confirmed" near the end:
@@ -622,7 +638,7 @@ Repeated dry runs are planned, so the payoff condition is met. `skills/learned/`
 - Cursor, Qovery, Gemini (unless the organisers fix it as the asset's model).
 - A model-based filter in front of the system, unless Friday's rules make it clearly worthwhile.
 - Training an RL attacker.
-- A dashboard. *Narrowed 2026-12-09 (Jessica's yes to the plan of the review): a screen made by code from what already exists, with no state of its own, is task 8.4. A page kept by hand, or one that holds state, stays decided against.*
+- A dashboard. *Narrowed 2026-12-09 (Jessica's yes to the plan of the review): a screen made by code from what already exists, with no state of its own, is task 8.4. A page kept by hand, or one that holds state, stays decided against.* *Built 2026-12-10 as `ops/view.py` (task 8.4a, t91), after Jessica's yes to 8.4 the same day: `uv run python -m ops.view` prints one screen read from where each thing lives and writes nothing. A page kept by hand, or one that holds state, stays decided against. See "One view" under "Working together".*
 - The Mosaic tool itself (macOS only; uploads sessions to third-party storage).
 - `cct` (claude-code-turbo): a local proxy is third-party code in the credential and prompt path, and it solves a bandwidth problem we have not observed.
 - A sentinel that patches or deploys on its own (see Sentinel).

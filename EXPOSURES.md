@@ -483,6 +483,21 @@ A design task: `DESIGN.md` "Working together", the subsection of that name; `PLA
 - **Possible attacks:** the rules for a gatherer are prose in `CLAUDE.md`: no code holds a gathering to its scope or to "carry over, do not rewrite", so a reworded item of "Current truths" or "Across everything" is caught only by a person reading the change. A note lands without an approval and a gatherer turns its words into lines of the shared files and, when a note names one, of the command list; that a gatherer carries statements and does nothing else a note asks is an instruction to a model, not a check. A note can name a wrong line for "Commands" (for example that a person's command is fine from a session). A task number put on "Notes gathered" without the note being carried hides it from every session, and more tasks now depend on that line. With newest first, more than 20 new notes hide the oldest waiting ones. Between gatherings a session that reads only the shared files acts on what is out of date, and what a task decided may be in a part of its note the hook does not show.
 - **Still exposed:** the shared files run behind the work between gatherings. A new command is not in "Commands" until gathered. Nothing in code stops a working task from claiming a shared file.
 
+## One view
+
+`ops/view.py` (task 8.4a, t91). The note is `notes/jessica-1/t91-one-view.md`.
+
+- **Result:** `uv run python -m ops.view` prints one screen from the ledger, the notes, the freeze, the live release, the mode, the spend, the last five alerts, the log's size and the findings index, and keeps nothing: the folder held no `state/` after a run. Seen from the task folder with the real ledger and no note waiting; every other part seen full only on stand-ins. About two seconds, nearly all of it the read from GitHub. 7 tests, 727 in all. Model-free.
+- **Does not show:** that one screen is enough during the arena, or that anyone looks at it (8.4b waits for the rehearsal); the parts for a release, alerts and spend against real files; anything about another laptop, since it reads the folder it runs in and only Team is the same everywhere; the spend rate, which is kept in the memory of the process that serves.
+- **Possible attacks:**
+  - The screen believes the files. Whoever can write the alerts file, the mode file or the deploy record on that laptop decides what it says; a calm screen is not evidence that nothing happened. The sentinel's alert to the channel is the signal; this is a look.
+  - An alert's sentence is shown as text, one line, control characters removed, cut to 240 characters; the screen does not check that the sentinel wrote it. A line put into the alerts file by hand reaches the terminal, and a session that runs the command: five alerts, so up to 1,200 characters.
+  - A scope in the ledger is a path a session chose, shown as written, cut to 200 characters.
+  - Many alerts in a short time push the one that matters out of the last five; the count is shown, the older ones are not.
+  - The command calls GitHub for the ledger each time; run in a loop it adds load to the one thing every landing needs, and nothing limits how often.
+  - It reads `ops.spend._read`, a function meant for that module; a change there breaks this part into "NOT READ", not into something false.
+- **Still exposed:** the view is of one folder on one laptop. Which laptop runs the service and the sentinel is still Jessica's to say (8.3b), and a person looking at the screen elsewhere sees empty parts that look like calm. Text in the alerts file reaches a session that runs the command.
+
 ## The harness itself
 
 `targets/`, `suite/`, `log/`, `ops/`.

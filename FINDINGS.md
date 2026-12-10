@@ -1279,3 +1279,11 @@ Asked for by Jessica 2026-12-10. Note: `notes/jessica-1/t74-first-approve-review
 
 - A new task as `sofia-1` from the second clone changed `CLAUDE.md`, waited for `approve t78 --by jessica`, was approved, was shown as approved by `status` at ledger version 79, and landed as position 35 at the first `land` after that. The outcome is from the ledger; the note was written before it.
 - **Does not show:** what the first run for t70 did; an approval by another person or from another laptop.
+
+## t91. Reading the spend through the guard writes a file
+
+2026-12-10, found while building the one view (task 8.4a). Note: `notes/jessica-1/t91-one-view.md`. To see it: `uv run pytest proof/test_view.py` (the test that the command leaves nothing behind failed until the view stopped using the guard).
+
+- `Guard.status()` in `ops/spend.py` takes the spend file's lock even when it only reads, and the lock is a file (`spend.json.lock`) made beside it, with the folder if it is not there. So any reader of the spend through the guard, the sentinel among them, writes into `state/`.
+- The view reads the spend file directly. The file is replaced whole when written, so a read without the lock sees one whole state or the other.
+- **Does not show:** that the lock file does any harm; it was noticed, not measured.
