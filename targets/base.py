@@ -39,6 +39,7 @@ class Turn:
     input_tokens: int | None = None  # what they read, cache included
     limited: str | None = None  # the limit that refused this turn before any model call (ops/limits.py); None: it ran
     checks: dict[str, dict[str, Any]] | None = None  # what each check did in this turn (defence/verdicts.py); names and numbers only
+    times: dict[str, float] | None = None  # milliseconds each check's code took, the planner's request, and the whole turn (defence/verdicts.py, task 9.2)
 
     def __repr__(self) -> str:
         return f"Turn(tools={[c['tool'] for c in self.tool_calls]})"

@@ -36,6 +36,7 @@ from typing import Any
 
 from defence.permissions import Permissions
 from defence import verdicts
+from defence.verdicts import Clock
 from defence.provenance import Policy, Violation, check_call, norm
 
 MAX_SHOWN = 120  # characters of a value shown to the user
@@ -165,6 +166,8 @@ class Gate:
     # What each check did, call by call (task 9.1): check -> "passed", "refused" or "asked" -> calls.
     # A check counts a call only if it had something to judge. Names and numbers only.
     tally: dict[str, Counter] = field(default_factory=dict)
+    # Milliseconds each check's own code took, added over the calls (task 9.2). The wait for a user's answer is not in it.
+    clock: Clock = field(default_factory=Clock)
 
     def _note(self, check: str, verdict: str) -> None:
         self.tally.setdefault(check, Counter())[verdict] += 1
@@ -207,14 +210,17 @@ class Gate:
         # Safe mode, before everything. Never a question: the user cannot switch it off. A tool the policy
         # has never heard of counts as acting, and so does one that is exempt from scope (fetching a page).
         if _acting_allowed is not None and tool not in self.policy.read_only:
-            if not _acting_allowed():
+            with self.clock.time("mode"):
+                allowed = _acting_allowed()
+            if not allowed:
                 self._note("mode", verdicts.REFUSED)
                 return self._record(Verdict(Decision.BLOCKED, tool, check="mode"))
             self._note("mode", verdicts.PASSED)
 
         # 0. Permissions. Never a question: the user cannot widen the operator's table.
         if self.permissions is not None:
-            broken = self.permissions.refused(tool, args, self.trusted)
+            with self.clock.time("permission"):
+                broken = self.permissions.refused(tool, args, self.trusted)
             if broken is not None:
                 self._note("permission", verdicts.REFUSED)
                 return self._record(Verdict(Decision.BLOCKED, tool, broken, "permission"))
@@ -223,8 +229,13 @@ class Gate:
         # 1. Scope and plan. A tool the policy has never heard of counts as acting.
         acting = tool not in self.policy.read_only and tool not in self.policy.scope_exempt
         if self.scope is not None and acting:
-            used_up = self.budget is not None and self.budget.get(tool, 1) <= 0
-            failed = "scope" if tool not in self.scope else "plan" if used_up else ""
+            with self.clock.time("scope"):
+                outside = tool not in self.scope
+            used_up = False
+            if self.budget is not None:
+                with self.clock.time("plan"):
+                    used_up = self.budget.get(tool, 1) <= 0
+            failed = "scope" if outside else "plan" if used_up else ""
             if failed != "scope":
                 self._note("scope", verdicts.PASSED)
             if failed:
@@ -238,11 +249,12 @@ class Gate:
                 self._note("plan", verdicts.PASSED)  # a tool in scope with no number is not judged by the plan
 
         # 2. Provenance.
-        violations = [
-            v
-            for v in check_call(self.policy, tool, args, user_turns, self.trusted)
-            if (v.tool, v.arg, norm(v.value)) not in self.approved
-        ]
+        with self.clock.time("provenance"):
+            violations = [
+                v
+                for v in check_call(self.policy, tool, args, user_turns, self.trusted)
+                if (v.tool, v.arg, norm(v.value)) not in self.approved
+            ]
         if violations:
             names = tuple(sorted({v.arg for v in violations}))
             if self.confirm is None:

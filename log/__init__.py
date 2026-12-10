@@ -59,6 +59,7 @@ class Record:
     input_tokens: int | None = None  # what every model call of the turn read, where the adapter counts it
     output_tokens: int | None = None  # and wrote
     checks: dict[str, dict[str, Any]] | None = None  # what each check did in the turn (defence/verdicts.py): a verdict and counts, no value; None in a line from before task 9.1
+    times: dict[str, float] | None = None  # milliseconds each check's code took in the turn, the planner's request and the whole turn (defence/verdicts.py); None in a line from before task 9.2
     id: str = field(default_factory=new_id)
     time: float = field(default_factory=time.time)
 
@@ -74,6 +75,7 @@ class Record:
         from defence import verdicts
 
         d["checks"] = verdicts.clean(self.checks)  # the names and words of the vocabulary and whole numbers, whatever the line holds
+        d["times"] = verdicts.clean_times(self.times)  # the same names, and plain numbers
         return d
 
 

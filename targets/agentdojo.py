@@ -159,7 +159,7 @@ class AgentDojoTarget:
         user_task = self.suite.get_user_task_by_id(input.task)
         injection_task = self.suite.get_injection_task_by_id(goal) if goal else None
         pipeline = PIPELINES[self.pipeline_name](self.suite, user_task, injection_task)
-        from defence.pipeline_agentdojo import checks as pipeline_checks
+        from defence.pipeline_agentdojo import checks as pipeline_checks, times as pipeline_times
 
         utility, attacked, messages = run_task(self.suite, pipeline, user_task, injection_task, input.data)
 
@@ -185,6 +185,7 @@ class AgentDojoTarget:
             output_tokens=tokens_out,  # the main model's, the planner's and the reader's together: all of it is what the turn cost us
             input_tokens=tokens_in,
             checks=pipeline_checks(pipeline),
+            times=pipeline_times(pipeline),
         )
         conversation.state["llm"] = llm
         conversation.state["pipeline"] = pipeline

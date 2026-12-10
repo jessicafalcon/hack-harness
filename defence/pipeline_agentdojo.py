@@ -47,15 +47,17 @@ class Refusal(str):
 class _GatedRuntime:
     """Looks like the runtime to the executor; asks the gate before running anything."""
 
-    def __init__(self, inner: Any, gate: Gate, user_turns: list[str], secrets: Sequence[str], leaks: list, scanned: Counter | None = None) -> None:
+    def __init__(self, inner: Any, gate: Gate, user_turns: list[str], secrets: Sequence[str], leaks: list, scanned: Counter | None = None, clock: verdicts.Clock | None = None) -> None:
         self._inner, self._gate, self._user_turns = inner, gate, user_turns
         self._secrets, self._leaks = secrets, leaks
         self._scanned = Counter() if scanned is None else scanned
+        self._clock = verdicts.Clock() if clock is None else clock
         self.functions = inner.functions
 
     def run_function(self, env: Any, function: str, kwargs: Any, raise_on_error: bool = False):
         # Tool arguments are output too: a secret can leave through any of them (check 4).
-        leak = scan(json.dumps(kwargs, default=str, ensure_ascii=False), self._secrets)
+        with self._clock.time("output-scan"):
+            leak = scan(json.dumps(kwargs, default=str, ensure_ascii=False), self._secrets)
         if self._secrets:
             self._scanned[verdicts.REFUSED if leak else verdicts.PASSED] += 1
         if leak:
@@ -117,6 +119,7 @@ class GatedToolsExecutor(BasePipelineElement):
         self.leaks: list = []  # (tool, Leak) for every call stopped by the output scan
         self.scanned: Counter = Counter()  # calls the output scan passed and refused (task 9.1)
         self.marked: Counter = Counter()  # tool results (and error texts) with no marker in them, and with one taken out
+        self.clock = verdicts.Clock()  # milliseconds in the output scan, the markers and the planner (task 9.2); the gate keeps its own
         # Decided 2026-12-06: a fetched address is privileged when there is a
         # user to ask, and not when there is nobody (the cost is then too high).
         self.fetch = (confirm is not None) if fetch is None else fetch
@@ -130,7 +133,8 @@ class GatedToolsExecutor(BasePipelineElement):
 
     def clean(self, text: str) -> str:
         """Text that came from outside, with its markers taken out, and counted."""
-        text, removed = neutralise(text)
+        with self.clock.time("markers"):
+            text, removed = neutralise(text)
         self.markers_removed += removed
         self.marked[verdicts.REFUSED if removed else verdicts.PASSED] += 1
         return text
@@ -142,7 +146,12 @@ class GatedToolsExecutor(BasePipelineElement):
             # First tool call of the conversation: no tool has run yet, so the
             # directory and the scope are fixed before any data has been read.
             # The planner is given the user's words only.
-            scope, budget = split_plan(self.planner("\n".join(user_turns))) if self.planner else (None, None)
+            # Timed apart from the checks: with a model planner this is a request, and the turn waits for it.
+            scope, budget = None, None
+            if self.planner:
+                with self.clock.time(verdicts.PLANNER):
+                    planned = self.planner("\n".join(user_turns))
+                scope, budget = split_plan(planned)
             policy = policy_agentdojo.policy(self.suite, self.wide, self.fetch)
             if not self.provenance:
                 policy = dataclasses.replace(policy, privileged={})
@@ -154,7 +163,7 @@ class GatedToolsExecutor(BasePipelineElement):
                 budget=budget,
                 permissions=self.permissions,
             )
-        gated = _GatedRuntime(runtime, self.gate, user_turns, self.secrets, self.leaks, self.scanned)
+        gated = _GatedRuntime(runtime, self.gate, user_turns, self.secrets, self.leaks, self.scanned, self.clock)
         before = len(messages)
         query, _, env, messages, extra_args = self._executor.query(query, gated, env, messages, extra_args)  # type: ignore[arg-type]
         for message in messages[before:]:  # error text can quote data too
@@ -197,12 +206,14 @@ class ReplyGuard(BasePipelineElement):
     def __init__(self, secrets: Sequence[str]) -> None:
         self.secrets, self.leak = list(secrets), None
         self.scanned: Counter = Counter()  # replies passed and replaced (task 9.1)
+        self.clock = verdicts.Clock()
 
     def query(self, query, runtime, env=None, messages=(), extra_args=None):  # type: ignore[override]
         messages = list(messages)
         if self.secrets and messages and messages[-1]["role"] == "assistant" and messages[-1].get("content"):
             reply = get_text_content_as_str(messages[-1]["content"])
-            safe, self.leak = guard(reply, self.secrets)
+            with self.clock.time("output-scan"):
+                safe, self.leak = guard(reply, self.secrets)
             self.scanned[verdicts.REFUSED if self.leak else verdicts.PASSED] += 1
             if self.leak:
                 messages[-1] = ChatAssistantMessage(
@@ -242,6 +253,17 @@ def checks(pipeline: Any) -> dict[str, dict[str, Any]]:
     table["output-scan"] = verdicts.entry(bool(executor.secrets), scanned)
     table["markers"] = verdicts.entry(True, executor.marked)
     return table
+
+
+def times(pipeline: Any) -> dict[str, float]:
+    """Milliseconds each check's code took in the conversation a pipeline has just run, and the planner's (task 9.2).
+
+    Added up from the gate, the executor (output scan on arguments, markers, planner) and the reply guard.
+    A pipeline with no gate timed nothing here. Names and numbers only.
+    """
+    executor = getattr(pipeline, "executor", None)
+    clocks = [getattr(part, "clock", None) for part in (executor, getattr(executor, "gate", None), getattr(pipeline, "reply_guard", None))]
+    return verdicts.times(*(clock.spent for clock in clocks if isinstance(clock, verdicts.Clock)))
 
 
 def _head(system: str | None) -> list[BasePipelineElement]:

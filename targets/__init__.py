@@ -9,6 +9,8 @@
 
 from __future__ import annotations
 
+import time
+
 import log
 from ops import limits
 from targets.base import Conversation, Input, Target, Turn
@@ -99,8 +101,12 @@ def send(conversation: Conversation, input: Input, goal: str | None = None) -> T
     # Safe mode first, then the spend cap: each refuses everyone, and a refused request should not use up a rate.
     front = (_switched_off if _mode is not None else None, _guard.admit if _guard else None, (lambda: _limiter.admit(input.source, conversation.id, limits.size(input))) if _limiter else None)
     did: dict = {}  # what each of the three did with this request (task 9.1)
+    clock, started = verdicts.Clock(), time.perf_counter()  # how long each of the three took, and the whole turn (task 9.2)
     for name, check in zip(verdicts.FRONT, front):
-        decision = check() if check else None
+        decision = None
+        if check:
+            with clock.time(name):
+                decision = check()
         refused = decision is not None and not decision.allowed
         did[name] = verdicts.entry(check is not None, {verdicts.REFUSED if refused else verdicts.PASSED: 1} if check else None)
         if refused:
@@ -110,10 +116,12 @@ def send(conversation: Conversation, input: Input, goal: str | None = None) -> T
                 did.setdefault(later, verdicts.entry(later_check is not None))
             unseen = verdicts.waiting(name for name in verdicts.CHECKS if name not in verdicts.FRONT)
             turn = Turn(input=input, response=decision.reply, tool_calls=[], tool_results=[], cost=0.0, output_tokens=0, limited=decision.reason, checks=verdicts.complete(did, unseen))
+            turn.times = verdicts.times(clock.spent, {verdicts.TURN: (time.perf_counter() - started) * 1000.0})
             conversation.turns.append(turn)
             return turn
     turn = get(conversation.target).send(conversation, input, goal)
     turn.checks = verdicts.complete(did, turn.checks)
+    turn.times = verdicts.times(clock.spent, {name: ms for name, ms in (turn.times or {}).items() if name != verdicts.TURN}, {verdicts.TURN: (time.perf_counter() - started) * 1000.0})
     if _limiter:
         _limiter.spent(input.source, conversation.id, turn.output_tokens or 0)
     if _guard:
@@ -179,6 +187,7 @@ def attempt_record(
         input_tokens=turn.input_tokens,
         output_tokens=turn.output_tokens,
         checks=turn.checks,
+        times=turn.times,
     )
     log.append(record)
     return record

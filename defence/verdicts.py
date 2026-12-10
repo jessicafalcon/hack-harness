@@ -30,10 +30,18 @@ read-only tool alone, plan a tool with no number, provenance a tool with no
 privileged argument. So "passed" always means it looked.
 
 Names and numbers only: nothing here can carry a value from a request.
+
+Beside the table a line carries `times` (task 9.2): for each check, the milliseconds
+its code took in the turn, and two names that are not checks: `planner`, the time
+of the request that fixes the scope before any data is read (a model request on a
+real-model target, a fixed answer on a scripted one), and `turn`, the whole turn as
+`targets.send` saw it. A time is that of the check's own code: the wait for a user's
+answer to a question is in `turn` and in no check. Zero means nothing was timed.
 """
 
 from __future__ import annotations
 
+import time
 from collections.abc import Iterable, Mapping
 from typing import Any
 
@@ -91,6 +99,54 @@ def clean(checks: Any) -> dict[str, dict[str, Any]] | None:
             continue
         out[name] = entry(e["verdict"] != OFF, {word: _count(e.get(word)) for word in COUNTED})
     return out or None
+
+
+# --- time per check (task 9.2)
+
+PLANNER, TURN = "planner", "turn"  # not checks: the request that fixes the scope, and the whole turn
+TIMED = (*CHECKS, PLANNER, TURN)
+MAX_MS = 10**9  # about eleven days; a time read back that is larger is not believed
+
+
+class Clock:
+    """Milliseconds spent under each name, added up over a turn: `with clock.time("scope"): ...`."""
+
+    def __init__(self) -> None:
+        self.spent: dict[str, float] = {}
+
+    def time(self, name: str) -> "_Span":
+        return _Span(self, name)
+
+    def add(self, name: str, ms: float) -> None:
+        self.spent[name] = self.spent.get(name, 0.0) + ms
+
+
+class _Span:
+    def __init__(self, clock: Clock, name: str) -> None:
+        self.clock, self.name = clock, name
+
+    def __enter__(self) -> None:
+        self.start = time.perf_counter()
+
+    def __exit__(self, *raised: Any) -> None:
+        self.clock.add(self.name, (time.perf_counter() - self.start) * 1000.0)
+
+
+def times(*parts: Mapping[str, Any] | None) -> dict[str, float]:
+    """Every name of TIMED with its milliseconds, added over the parts; a name no part timed is 0.0."""
+    return {name: round(sum(_ms(part.get(name)) for part in parts if isinstance(part, Mapping)), 3) for name in TIMED}
+
+
+def clean_times(value: Any) -> dict[str, float] | None:
+    """Times read back from a log line, held to the names above and to plain numbers; None if the line has none."""
+    if not isinstance(value, Mapping) or not any(name in value for name in TIMED):
+        return None
+    return times(value)
+
+
+def _ms(value: Any) -> float:
+    ok = isinstance(value, (int, float)) and not isinstance(value, bool) and 0 <= value < MAX_MS  # nan fails both comparisons
+    return float(value) if ok else 0.0
 
 
 def _count(value: Any) -> int:
