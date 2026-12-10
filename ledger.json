@@ -627,7 +627,20 @@
     "proof/test_view.py"
    ],
    "status": "landed"
+  },
+  {
+   "id": "t94",
+   "owner": "jessica-1",
+   "scope": [
+    "CLAUDE.md",
+    "DESIGN.md",
+    "EXPOSURES.md",
+    "FINDINGS.md",
+    "PLAN.md",
+    "REHEARSAL.md"
+   ],
+   "status": "open"
   }
  ],
- "version": 93
+ "version": 94
 }
