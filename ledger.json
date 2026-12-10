@@ -11,9 +11,9 @@
    "task": "t78"
   }
  ],
- "head": "9675985cfa549ed95bc4e9f66d42a910d366853c",
+ "head": "1c9041760750f7e26d6dc55cd31921b2c9ed15e4",
  "outside": [],
- "positions": 38,
+ "positions": 39,
  "tasks": [
   {
    "id": "t1",
@@ -599,8 +599,8 @@
     "notes/jessica-1/",
     "proof/test_findings.py"
    ],
-   "status": "open"
+   "status": "landed"
   }
  ],
- "version": 87
+ "version": 88
 }
