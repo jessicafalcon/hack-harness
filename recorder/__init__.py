@@ -35,9 +35,10 @@ second file (`HARNESS_RECORDER_MISSED`, default `state/recorder_missed.jsonl`),
 which the sentinel reads and alerts on (task 5.2b). If that file cannot be
 written either, only the counter in this process knows.
 
-Not built, on purpose, until Friday says whether we see our own traffic and
-what it looks like: anything that listens on a port, the watch list itself, and
-whether the normal task still worked (`task_ok` is always empty here).
+What listens on a port is `recorder/http.py` (task 9.3a, a skeleton). Not
+built, on purpose, until Friday says whether we see our own traffic and what it
+looks like: the watch list itself, and whether the normal task still worked
+(`task_ok` is always empty here).
 """
 
 from __future__ import annotations
@@ -76,6 +77,12 @@ def _note_missed() -> None:
             out.write(json.dumps({"time": time.time(), "pid": os.getpid()}) + "\n")
     except Exception:  # noqa: BLE001 - serving comes first here too
         _count("miss_not_noted")
+
+
+def unrecorded() -> None:
+    """A request that ended with no log line: counted, and noted for the sentinel."""
+    _count("not_recorded")
+    _note_missed()
 
 
 def counters() -> dict[str, int]:
@@ -135,6 +142,5 @@ def handle(conversation: Conversation, input: Input, *, watch: Sequence[str] = (
             sender=log.sender(input.source), input_tokens=turn.input_tokens, output_tokens=turn.output_tokens,
         ))
     except Exception:  # noqa: BLE001 - the request was served; a line that cannot be written is counted, not raised
-        _count("not_recorded")
-        _note_missed()
+        unrecorded()
     return turn
