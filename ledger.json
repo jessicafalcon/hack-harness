@@ -1,8 +1,8 @@
 {
  "approvals": [],
- "head": "e582e686788eb7e27fe1c1a7f73839823ccc59fd",
+ "head": "683a3494210ed5b026f9562c01807e8e5ff72159",
  "outside": [],
- "positions": 28,
+ "positions": 29,
  "tasks": [
   {
    "id": "t1",
@@ -488,8 +488,8 @@
     "PLAN.md",
     "REHEARSAL.md"
    ],
-   "status": "open"
+   "status": "landed"
   }
  ],
- "version": 65
+ "version": 66
 }
