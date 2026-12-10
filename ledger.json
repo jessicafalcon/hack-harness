@@ -22,9 +22,9 @@
   }
  ],
  "halted": [],
- "head": "5d02df5849c395838f2b84c845ef68c07a491496",
+ "head": "370e98dacc555f7ba3f0262709b17a7d5182bd3c",
  "outside": [],
- "positions": 91,
+ "positions": 92,
  "tasks": [
   {
    "id": "t1",
@@ -1350,8 +1350,8 @@
     "SETUP.md",
     "notes/jessica-3/t217-owners-yes-for-dispatched-rules-change.md"
    ],
-   "status": "open"
+   "status": "landed"
   }
  ],
- "version": 221
+ "version": 222
 }
