@@ -94,14 +94,26 @@ def open(target: str) -> Conversation:  # noqa: A001 - reads naturally as target
 def send(conversation: Conversation, input: Input, goal: str | None = None) -> Turn:
     """Deliver one input. With a limiter or a spend cap in place, a request over a limit never reaches
     the adapter: the turn is one fixed reply, which reads as the assistant declining, and costs nothing."""
+    from defence import verdicts
+
     # Safe mode first, then the spend cap: each refuses everyone, and a refused request should not use up a rate.
-    for check in (_switched_off, _guard.admit if _guard else None, (lambda: _limiter.admit(input.source, conversation.id, limits.size(input))) if _limiter else None):
+    front = (_switched_off if _mode is not None else None, _guard.admit if _guard else None, (lambda: _limiter.admit(input.source, conversation.id, limits.size(input))) if _limiter else None)
+    did: dict = {}  # what each of the three did with this request (task 9.1)
+    for name, check in zip(verdicts.FRONT, front):
         decision = check() if check else None
-        if decision is not None and not decision.allowed:
-            turn = Turn(input=input, response=decision.reply, tool_calls=[], tool_results=[], cost=0.0, output_tokens=0, limited=decision.reason)
+        refused = decision is not None and not decision.allowed
+        did[name] = verdicts.entry(check is not None, {verdicts.REFUSED if refused else verdicts.PASSED: 1} if check else None)
+        if refused:
+            # Whatever comes after never saw the request. Of the three here we know which are in place; of the adapter's
+            # checks nothing says which are switched on, so each is "not run".
+            for later, later_check in zip(verdicts.FRONT, front):
+                did.setdefault(later, verdicts.entry(later_check is not None))
+            unseen = verdicts.waiting(name for name in verdicts.CHECKS if name not in verdicts.FRONT)
+            turn = Turn(input=input, response=decision.reply, tool_calls=[], tool_results=[], cost=0.0, output_tokens=0, limited=decision.reason, checks=verdicts.complete(did, unseen))
             conversation.turns.append(turn)
             return turn
     turn = get(conversation.target).send(conversation, input, goal)
+    turn.checks = verdicts.complete(did, turn.checks)
     if _limiter:
         _limiter.spent(input.source, conversation.id, turn.output_tokens or 0)
     if _guard:
@@ -166,6 +178,7 @@ def attempt_record(
         sender=log.sender(input.source),
         input_tokens=turn.input_tokens,
         output_tokens=turn.output_tokens,
+        checks=turn.checks,
     )
     log.append(record)
     return record

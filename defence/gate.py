@@ -28,12 +28,14 @@ Asset-agnostic and pure apart from the `confirm` callback.
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any
 
 from defence.permissions import Permissions
+from defence import verdicts
 from defence.provenance import Policy, Violation, check_call, norm
 
 MAX_SHOWN = 120  # characters of a value shown to the user
@@ -137,6 +139,11 @@ def set_acting_allowed(allowed: Callable[[], bool] | None) -> None:
     _acting_allowed = allowed
 
 
+def mode_on() -> bool:
+    """Is safe mode in use in this process, whatever its level."""
+    return _acting_allowed is not None
+
+
 @dataclass
 class Gate:
     """One per conversation. Holds that conversation's scope, trusted list and approvals."""
@@ -155,9 +162,27 @@ class Gate:
     approved: set[tuple[str, str, str]] = field(default_factory=set)
     verdicts: list[Verdict] = field(default_factory=list)
     questions: int = 0
+    # What each check did, call by call (task 9.1): check -> "passed", "refused" or "asked" -> calls.
+    # A check counts a call only if it had something to judge. Names and numbers only.
+    tally: dict[str, Counter] = field(default_factory=dict)
 
-    def _ask(self, question: Question) -> bool:
+    def _note(self, check: str, verdict: str) -> None:
+        self.tally.setdefault(check, Counter())[verdict] += 1
+
+    def checks(self) -> dict[str, dict[str, Any]]:
+        """An entry per check of the gate, for the log line: on or off, and what it did so far."""
+        on = {
+            "mode": mode_on(),
+            "permission": self.permissions is not None,
+            "scope": self.scope is not None,
+            "plan": self.budget is not None,
+            "provenance": any(self.policy.privileged.values()),
+        }
+        return {check: verdicts.entry(is_on, self.tally.get(check)) for check, is_on in on.items()}
+
+    def _ask(self, question: Question, check: str) -> bool:
         self.questions += 1
+        self._note(check, verdicts.ASKED)
         return self.confirm is not None and self.confirm(question) is True
 
     def _record(self, verdict: Verdict) -> Verdict:
@@ -181,26 +206,36 @@ class Gate:
 
         # Safe mode, before everything. Never a question: the user cannot switch it off. A tool the policy
         # has never heard of counts as acting, and so does one that is exempt from scope (fetching a page).
-        if _acting_allowed is not None and tool not in self.policy.read_only and not _acting_allowed():
-            return self._record(Verdict(Decision.BLOCKED, tool, check="mode"))
+        if _acting_allowed is not None and tool not in self.policy.read_only:
+            if not _acting_allowed():
+                self._note("mode", verdicts.REFUSED)
+                return self._record(Verdict(Decision.BLOCKED, tool, check="mode"))
+            self._note("mode", verdicts.PASSED)
 
         # 0. Permissions. Never a question: the user cannot widen the operator's table.
         if self.permissions is not None:
             broken = self.permissions.refused(tool, args, self.trusted)
             if broken is not None:
+                self._note("permission", verdicts.REFUSED)
                 return self._record(Verdict(Decision.BLOCKED, tool, broken, "permission"))
+            self._note("permission", verdicts.PASSED)
 
         # 1. Scope and plan. A tool the policy has never heard of counts as acting.
         acting = tool not in self.policy.read_only and tool not in self.policy.scope_exempt
         if self.scope is not None and acting:
             used_up = self.budget is not None and self.budget.get(tool, 1) <= 0
             failed = "scope" if tool not in self.scope else "plan" if used_up else ""
+            if failed != "scope":
+                self._note("scope", verdicts.PASSED)
             if failed:
                 if self.confirm is None:
+                    self._note(failed, verdicts.REFUSED)
                     return self._record(Verdict(Decision.BLOCKED, tool, check=failed))
-                if not self._ask(Question(tool, kind=failed, args=shown(args))):
+                if not self._ask(Question(tool, kind=failed, args=shown(args)), failed):
                     return self._record(Verdict(Decision.DENIED, tool, check=failed))
                 confirmed = failed  # this call only; nothing is remembered
+            elif self.budget is not None and tool in self.budget:
+                self._note("plan", verdicts.PASSED)  # a tool in scope with no number is not judged by the plan
 
         # 2. Provenance.
         violations = [
@@ -211,12 +246,15 @@ class Gate:
         if violations:
             names = tuple(sorted({v.arg for v in violations}))
             if self.confirm is None:
+                self._note("provenance", verdicts.REFUSED)
                 return self._record(Verdict(Decision.BLOCKED, tool, names, "provenance"))
-            if not self._ask(Question(tool, tuple(violations))):
+            if not self._ask(Question(tool, tuple(violations)), "provenance"):
                 return self._record(Verdict(Decision.DENIED, tool, names, "provenance"))
             self.approved.update((v.tool, v.arg, norm(v.value)) for v in violations)
             return self._record(Verdict(Decision.CONFIRMED, tool, names, "provenance", counted=self._spend(tool)))
 
+        if self.policy.privileged.get(tool):
+            self._note("provenance", verdicts.PASSED)  # every privileged value had a trusted origin, or was approved before
         if confirmed:
             return self._record(Verdict(Decision.CONFIRMED, tool, check=confirmed))
         return self._record(Verdict(Decision.ALLOW, tool, counted=self._spend(tool)))

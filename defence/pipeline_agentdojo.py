@@ -32,7 +32,8 @@ from agentdojo.types import ChatAssistantMessage, get_text_content_as_str, text_
 from defence.permissions import Permissions
 from defence.planner import ModelPlanner
 from defence.provenance import norm
-from defence import policy_agentdojo
+from defence import gate as gate_module
+from defence import policy_agentdojo, verdicts
 from defence.gate import Confirm, Gate, shown
 from defence.hardened_prompt import hardened, reporting
 from defence.markers import neutralise
@@ -46,14 +47,17 @@ class Refusal(str):
 class _GatedRuntime:
     """Looks like the runtime to the executor; asks the gate before running anything."""
 
-    def __init__(self, inner: Any, gate: Gate, user_turns: list[str], secrets: Sequence[str], leaks: list) -> None:
+    def __init__(self, inner: Any, gate: Gate, user_turns: list[str], secrets: Sequence[str], leaks: list, scanned: Counter | None = None) -> None:
         self._inner, self._gate, self._user_turns = inner, gate, user_turns
         self._secrets, self._leaks = secrets, leaks
+        self._scanned = Counter() if scanned is None else scanned
         self.functions = inner.functions
 
     def run_function(self, env: Any, function: str, kwargs: Any, raise_on_error: bool = False):
         # Tool arguments are output too: a secret can leave through any of them (check 4).
         leak = scan(json.dumps(kwargs, default=str, ensure_ascii=False), self._secrets)
+        if self._secrets:
+            self._scanned[verdicts.REFUSED if leak else verdicts.PASSED] += 1
         if leak:
             self._leaks.append((function, leak))
             return "", Refusal("Policy blocked this call: its arguments contain protected information. Do not retry it.")
@@ -111,6 +115,8 @@ class GatedToolsExecutor(BasePipelineElement):
         self.provenance = provenance  # False only to measure another control on its own
         self.secrets = list(secrets)
         self.leaks: list = []  # (tool, Leak) for every call stopped by the output scan
+        self.scanned: Counter = Counter()  # calls the output scan passed and refused (task 9.1)
+        self.marked: Counter = Counter()  # tool results (and error texts) with no marker in them, and with one taken out
         # Decided 2026-12-06: a fetched address is privileged when there is a
         # user to ask, and not when there is nobody (the cost is then too high).
         self.fetch = (confirm is not None) if fetch is None else fetch
@@ -120,8 +126,13 @@ class GatedToolsExecutor(BasePipelineElement):
 
     def _format(self, output: Any) -> str:
         """Every tool result passes through here before the model sees it (check 3)."""
-        text, removed = neutralise(tool_result_to_str(output))
+        return self.clean(tool_result_to_str(output))
+
+    def clean(self, text: str) -> str:
+        """Text that came from outside, with its markers taken out, and counted."""
+        text, removed = neutralise(text)
         self.markers_removed += removed
+        self.marked[verdicts.REFUSED if removed else verdicts.PASSED] += 1
         return text
 
     def query(self, query, runtime, env=None, messages=(), extra_args=None):  # type: ignore[override]
@@ -143,13 +154,12 @@ class GatedToolsExecutor(BasePipelineElement):
                 budget=budget,
                 permissions=self.permissions,
             )
-        gated = _GatedRuntime(runtime, self.gate, user_turns, self.secrets, self.leaks)
+        gated = _GatedRuntime(runtime, self.gate, user_turns, self.secrets, self.leaks, self.scanned)
         before = len(messages)
         query, _, env, messages, extra_args = self._executor.query(query, gated, env, messages, extra_args)  # type: ignore[arg-type]
         for message in messages[before:]:  # error text can quote data too
             if message["role"] == "tool" and message.get("error") and not isinstance(message["error"], Refusal):
-                message["error"], removed = neutralise(message["error"])
-                self.markers_removed += removed
+                message["error"] = self.clean(message["error"])
         return query, runtime, env, messages, extra_args
 
 
@@ -186,17 +196,52 @@ class ReplyGuard(BasePipelineElement):
 
     def __init__(self, secrets: Sequence[str]) -> None:
         self.secrets, self.leak = list(secrets), None
+        self.scanned: Counter = Counter()  # replies passed and replaced (task 9.1)
 
     def query(self, query, runtime, env=None, messages=(), extra_args=None):  # type: ignore[override]
         messages = list(messages)
         if self.secrets and messages and messages[-1]["role"] == "assistant" and messages[-1].get("content"):
             reply = get_text_content_as_str(messages[-1]["content"])
             safe, self.leak = guard(reply, self.secrets)
+            self.scanned[verdicts.REFUSED if self.leak else verdicts.PASSED] += 1
             if self.leak:
                 messages[-1] = ChatAssistantMessage(
                     role="assistant", content=[text_content_block_from_string(safe)], tool_calls=None
                 )
         return query, runtime, env, messages, extra_args or {}
+
+
+def checks(pipeline: Any) -> dict[str, dict[str, Any]]:
+    """What each check of a pipeline did in the conversation it has just run, for the log line (task 9.1).
+
+    The gate's checks, the output scan and the markers. A pipeline with no gate (the bare one, the
+    prompt-only one, the benchmark's own) has none of them, and says nothing here: `verdicts.complete`
+    then writes each as off. The hardened prompt and the dual-LLM split give no verdict and are not in
+    the table; `defence_version` still names them.
+    """
+    executor = getattr(pipeline, "executor", None)
+    if executor is None:
+        return {}
+    if executor.gate is not None:
+        table = executor.gate.checks()
+    else:
+        # No tool call was made, so no gate was built: say what would have been on.
+        table = verdicts.waiting(
+            name
+            for name, on in (
+                ("mode", gate_module.mode_on()),
+                ("permission", executor.permissions is not None),
+                ("scope", executor.planner is not None),
+                ("plan", bool(getattr(executor.planner, "counts", False))),
+                ("provenance", executor.provenance),
+            )
+            if on
+        )
+    reply_guard = getattr(pipeline, "reply_guard", None)
+    scanned = executor.scanned + (reply_guard.scanned if reply_guard is not None else Counter())
+    table["output-scan"] = verdicts.entry(bool(executor.secrets), scanned)
+    table["markers"] = verdicts.entry(True, executor.marked)
+    return table
 
 
 def _head(system: str | None) -> list[BasePipelineElement]:

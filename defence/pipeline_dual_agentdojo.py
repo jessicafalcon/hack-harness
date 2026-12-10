@@ -35,7 +35,6 @@ import math
 from defence.dual import CHECKS, FORMS, MAX_COUNT, Quarantined, UnknownHandle, Vault, closed, privileged_prompt
 from defence.gate import Confirm
 from defence.hardened_prompt import reporting
-from defence.markers import neutralise
 from defence.permissions import Permissions
 from defence.pipeline_agentdojo import GatedToolsExecutor, Planner, Refusal, ReplyGuard, _head, acting_tools, careful_user
 from defence.planner import ModelPlanner
@@ -126,8 +125,7 @@ class DualExecutor(BasePipelineElement):
         if call.function == ASK:
             self.asked += 1
             form = args.get("form") if args.get("form") in FORMS else "text"
-            answer, removed = neutralise(str(self.quarantined(str(args.get("question", "")), str(args.get("data", "")), form, ())))
-            self.gated.markers_removed += removed
+            answer = self.gated.clean(str(self.quarantined(str(args.get("question", "")), str(args.get("data", "")), form, ())))
             self._real_args[id(call)] = args
             real = self._line(call, answer)
         else:

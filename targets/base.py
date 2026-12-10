@@ -38,6 +38,7 @@ class Turn:
     output_tokens: int | None = None  # what every model call of the turn wrote (main model, planner, reader), where the adapter can count it
     input_tokens: int | None = None  # what they read, cache included
     limited: str | None = None  # the limit that refused this turn before any model call (ops/limits.py); None: it ran
+    checks: dict[str, dict[str, Any]] | None = None  # what each check did in this turn (defence/verdicts.py); names and numbers only
 
     def __repr__(self) -> str:
         return f"Turn(tools={[c['tool'] for c in self.tool_calls]})"

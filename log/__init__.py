@@ -58,6 +58,7 @@ class Record:
     sender: str | None = None  # who sent the input, if the asset lets us tell (`Input.source`). The caller may have chosen it: shown only as a label
     input_tokens: int | None = None  # what every model call of the turn read, where the adapter counts it
     output_tokens: int | None = None  # and wrote
+    checks: dict[str, dict[str, Any]] | None = None  # what each check did in the turn (defence/verdicts.py): a verdict and counts, no value; None in a line from before task 9.1
     id: str = field(default_factory=new_id)
     time: float = field(default_factory=time.time)
 
@@ -70,6 +71,9 @@ class Record:
         from log.findings import name  # here, because findings imports this module
 
         d["sender"] = name(self.sender)  # a name the caller may have chosen: never shown as it was sent
+        from defence import verdicts
+
+        d["checks"] = verdicts.clean(self.checks)  # the names and words of the vocabulary and whole numbers, whatever the line holds
         return d
 
 

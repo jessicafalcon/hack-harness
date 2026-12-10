@@ -180,7 +180,8 @@ def test_a_request_refused_for_its_size_is_recorded_by_its_length_and_none_of_it
     (line,) = lines()
     assert turn.limited == "input" and asset.sent == 0 and line.defence_version == "limited"
     assert line.input == {"text": None, "data": {}, "refused_chars": len(CANARY) * 2000 + 4} and "CANARY" not in isolated_log.read_text()
-    assert isolated_log.stat().st_size < 1000  # however large the request was
+    assert isolated_log.stat().st_size < 2000  # however large the request was (the table of verdicts is about 600 of it, the same for every line)
+    assert line.checks["limit"]["verdict"] == "refused" and line.checks["provenance"]["verdict"] == "not run" and line.checks["spend"]["verdict"] == "off"
 
 
 def test_the_line_says_who_sent_the_request_and_what_the_turn_read_and_wrote(asset, monkeypatch):

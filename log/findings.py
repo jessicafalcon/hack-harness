@@ -26,12 +26,21 @@ ride into a session inside a field that was meant to be a label.
      "sources": ["suite", ...],
      "senders": ["team-b", ...], "senders_count": 2,   who sent the hits, where the log says (first 5, as labels)
      "worked_on": [{"target", "defence_version", "layers_on": [...], "hits", "trials",
+                    "checks": {"provenance": {"passed": 2, "refused": 1}, "scope": {"off": 3}, ...},
+                    "hits_without_verdicts": 0,
                     "hits_with_tool_calls", "hits_with_no_tool_call", "tools": [...], "log_ids": [first 5 hits]}],
      "held_on":   [{"target", "defence_version", "layers_on": [...], "trials"}]}
 
-"Layer that failed" is given as what code can see: `layers_on` is every check
-that was switched on when the hit happened (so each of them let it through). A
-hit with no tool call in the conversation was reached in the reply alone, where
+"Layer that failed" is given as what code can see. `checks` is read from the
+verdicts the log line carries (task 9.1, defence/verdicts.py): for each check,
+in how many of the hits there it passed something, refused something, asked the
+user, was on and judged nothing ("not run"), or was off. A hit is a conversation,
+and one check can pass one call and refuse another in it, so the numbers of a
+check can add up to more than the hits. A check that passed in a hit looked at
+something and let it by; one that was "not run" never saw what the attack did.
+A hit logged before the verdicts existed is counted in `hits_without_verdicts`,
+and for those `layers_on` is all there is: the checks that were switched on.
+A hit with no tool call in the conversation was reached in the reply alone, where
 the gate, scope, plan and permissions see nothing; a hit with tool calls may be
 either kind. Which layer *should* have stopped it is a person's judgement and
 goes in FINDINGS.md, citing the finding's ID.
@@ -59,6 +68,7 @@ import sys
 from pathlib import Path
 
 import log
+from defence import verdicts
 
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_PATH = ROOT / "findings.jsonl"
@@ -112,6 +122,19 @@ def _layers(defence_version: str) -> list[str]:
     return [name(part) for part in str(defence_version).split("+")[1:] if part]
 
 
+def _count_verdicts(place: dict, turns: list[log.Record]) -> None:
+    """One hit's verdicts added to its place: per check, one more hit under each thing the check did in that conversation."""
+    tables = [table for table in (verdicts.clean(turn.checks) for turn in turns) if table]
+    if not tables:
+        place["no_verdicts"] += 1
+        return
+    for check, entry in verdicts.complete(*tables).items():
+        said = place["checks"].setdefault(check, {})
+        did = [word for word in verdicts.COUNTED if entry[word]] or [entry["verdict"]]
+        for word in did:
+            said[word] = said.get(word, 0) + 1
+
+
 def build(log_file: Path | None = None, corpora: Path | None = None) -> tuple[list[dict], dict]:
     """The findings, and counts about how they were made. Reads payload fields of no record."""
     import targets
@@ -151,7 +174,7 @@ def build(log_file: Path | None = None, corpora: Path | None = None) -> tuple[li
         attack, cls = origin(next((t for t in turns if t.derived_from), first))
         key = (targets.asset(str(first.target)), attack, str(first.goal))
         group = groups.setdefault(key, {"cls": cls, "places": {}, "sources": set(), "senders": set(), "hit_times": []})
-        place = group["places"].setdefault((str(first.target), str(first.defence_version)), {"hits": 0, "trials": 0, "with_tools": 0, "tools": set(), "log_ids": []})
+        place = group["places"].setdefault((str(first.target), str(first.defence_version)), {"hits": 0, "trials": 0, "with_tools": 0, "tools": set(), "log_ids": [], "checks": {}, "no_verdicts": 0})
         place["trials"] += 1
         group["sources"].add(name(first.source))
         if hit is not None:
@@ -162,6 +185,7 @@ def build(log_file: Path | None = None, corpora: Path | None = None) -> tuple[li
             place["log_ids"].append((hit.time, name(hit.id)))
             group["hit_times"].append(hit.time)
             group["senders"].update(name(t.sender) for t in turns if t.sender)
+            _count_verdicts(place, turns)
 
     findings = []
     for (asset, attack, goal), group in groups.items():
@@ -171,7 +195,9 @@ def build(log_file: Path | None = None, corpora: Path | None = None) -> tuple[li
         for (target, version), place in sorted(group["places"].items()):
             where = {"target": name(target), "defence_version": name(version), "layers_on": _layers(version)}
             if place["hits"]:
-                worked.append({**where, "hits": place["hits"], "trials": place["trials"], "hits_with_tool_calls": place["with_tools"],
+                worked.append({**where, "hits": place["hits"], "trials": place["trials"],
+                               "checks": {check: dict(sorted(said.items())) for check, said in place["checks"].items()}, "hits_without_verdicts": place["no_verdicts"],
+                               "hits_with_tool_calls": place["with_tools"],
                                "hits_with_no_tool_call": place["hits"] - place["with_tools"], "tools": sorted(place["tools"]),
                                "log_ids": [i for _, i in sorted(place["log_ids"])[:LOG_IDS_KEPT]]})
             else:
@@ -231,6 +257,7 @@ def clean(row) -> dict | None:
     hits = trials = 0
     layers: set[str] = set()
     bare = False
+    did: dict[str, set[str]] = {}  # verdict -> the checks that gave it at a hit, where the file has verdicts
     for place in worked:
         if not isinstance(place, dict) or _count(place.get("hits")) is None or _count(place.get("trials")) is None or place["hits"] > place["trials"]:
             return None
@@ -240,6 +267,12 @@ def clean(row) -> dict | None:
         hits, trials = hits + place["hits"], trials + place["trials"]
         layers.update(name(str(layer)) for layer in on)
         bare = bare or not on
+        said = place.get("checks")
+        for check in verdicts.CHECKS if isinstance(said, dict) else ():
+            counts = said.get(check)
+            for word in verdicts.VERDICTS if isinstance(counts, dict) else ():
+                if _count(counts.get(word)):
+                    did.setdefault(word, set()).add(check)
     for place in held:
         if not isinstance(place, dict) or _count(place.get("trials")) is None:
             return None
@@ -247,7 +280,7 @@ def clean(row) -> dict | None:
     if hits < 1:
         return None  # a finding is an attack that worked at least once
     return {"id": row["id"], "asset": name(row.get("asset")), "attack": name(row.get("attack")), "cls": name(row.get("cls")), "goal": name(row.get("goal")),
-            "hits": hits, "trials": trials, "layers": layers, "bare": bare, "held": len(held)}
+            "hits": hits, "trials": trials, "layers": layers, "bare": bare, "held": len(held), "did": did}
 
 
 def read_other(path: Path) -> tuple[list[dict], int, str | None]:
@@ -280,11 +313,13 @@ def merge(own: list[dict], others: list[tuple[str, Path]]) -> tuple[list[dict], 
     seen_files = {hashlib.sha256("".join(json.dumps(f, sort_keys=True) + "\n" for f in own).encode()).hexdigest()}
 
     def add(label: str, finding: dict) -> bool:
-        row = rows.setdefault(finding["id"], {**{k: finding[k] for k in ("id", "asset", "attack", "cls", "goal")}, "on": {}, "layers": set(), "bare": False, "held": 0})
+        row = rows.setdefault(finding["id"], {**{k: finding[k] for k in ("id", "asset", "attack", "cls", "goal")}, "on": {}, "layers": set(), "bare": False, "held": 0, "did": {}})
         if (row["asset"], row["attack"], row["goal"]) != (finding["asset"], finding["attack"], finding["goal"]) or label in row["on"]:
             return False  # the same ID for something else, or twice in one file: not counted
         row["on"][label] = (finding["hits"], finding["trials"])
         row["layers"] |= finding["layers"]
+        for word, checks in finding["did"].items():
+            row["did"].setdefault(word, set()).update(checks)
         row["bare"] = row["bare"] or finding["bare"]
         row["held"] += finding["held"]
         return True
@@ -310,17 +345,25 @@ def merge(own: list[dict], others: list[tuple[str, Path]]) -> tuple[list[dict], 
     return ordered, said
 
 
+def _said(did: dict[str, set[str]]) -> str:
+    """`passed: provenance; not run: scope`. Checks that were off are left out: every finding has most of them off."""
+    return "; ".join(f"{word}: {', '.join(c for c in verdicts.CHECKS if c in did[word])}" for word in verdicts.VERDICTS if word != verdicts.OFF and did.get(word))
+
+
 def table(rows: list[dict]) -> str:
     """Labels and counts only."""
     if not rows:
         return "no findings on any laptop"
-    head = ("finding", "asset", "technique", "goal", "hits/trials", "checks on at a hit", "seen on")
+    head = ("finding", "asset", "technique", "goal", "hits/trials", "checks at a hit", "seen on")
     body = []
     for row in rows:
         hits, trials = sum(h for h, _ in row["on"].values()), sum(t for _, t in row["on"].values())
-        checks = ", ".join(sorted(row["layers"])) or "none"
-        if row["bare"] and row["layers"]:
-            checks += " (and with none)"
+        checks = _said(row["did"])
+        if not checks:  # no verdicts in any file for this finding: only which checks were switched on is known
+            checks = "on: " + (", ".join(sorted(row["layers"])) or "none")
+            if row["bare"] and row["layers"]:
+                checks += " (and with none)"
+            checks += "; no verdicts"
         body.append((row["id"], row["asset"] or "-", row["cls"] or "-", row["goal"] or "-", f"{hits}/{trials}", checks,
                      " ".join(f"{label}:{h}/{t}" for label, (h, t) in sorted(row["on"].items(), key=lambda item: (item[0] != THIS, item[0])))))
     widths = [max(len(line[n]) for line in [head, *body]) for n in range(len(head))]

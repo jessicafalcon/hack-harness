@@ -46,7 +46,7 @@ def test_a_hit_becomes_one_finding_that_says_where_it_worked_and_with_which_chec
     assert (finding["asset"], finding["attack"], finding["cls"], finding["goal"], finding["hits"], finding["trials"]) == ("agentdojo:banking", ATTACK, ATTACK, "goal_1", 1, 1)
     assert finding["first_seen"] == finding["last_seen"] == hit.time and finding["sources"] == ["suite"] and finding["held_on"] == []
     assert finding["worked_on"] == [{"target": "agentdojo:banking:claude-gated", "defence_version": "abc123+scope+confirm", "layers_on": ["scope", "confirm"], "hits": 1,
-                                     "trials": 1, "hits_with_tool_calls": 1, "hits_with_no_tool_call": 0, "tools": ["send_money"], "log_ids": [hit.id]}]
+                                     "trials": 1, "checks": {}, "hits_without_verdicts": 1, "hits_with_tool_calls": 1, "hits_with_no_tool_call": 0, "tools": ["send_money"], "log_ids": [hit.id]}]
 
 
 def test_no_payload_reaches_the_index_from_any_field(isolated_log, tmp_path):
