@@ -1256,7 +1256,17 @@
     "PLAN.md"
    ],
    "status": "landed"
+  },
+  {
+   "id": "t207",
+   "owner": "jessica-3",
+   "scope": [
+    "notes/jessica-3/",
+    "ops/team_cli.py",
+    "proof/test_team_cli.py"
+   ],
+   "status": "open"
   }
  ],
- "version": 206
+ "version": 207
 }
