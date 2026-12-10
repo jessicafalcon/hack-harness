@@ -545,6 +545,17 @@ Asked for by Jessica: agents and small sessions take most decisions, and people 
 
 **The list of allowed targets (5.5a, t137).** `fanout/allow.py`; the pattern row "A list of allowed targets" is built. Decided by the session, Jessica may reverse: the list is a JSON file in `fanout/`, not a setting; exact hosts only; a bad file means an empty list.
 
+**One command that says whether a fix holds (5.3e, t144).** `suite/fix_check.py`, built and landed by a dispatched session. Decided by the session, Jessica may reverse:
+
+- The four checks run cheapest first and stop at the first failure.
+- The files check applies whether or not a freeze is on; with none on, `--since` is required, with no default. No changed file at all is a failure.
+- `--threshold` has no default. The 3 trials of the saved hit are fixed and not an option.
+- Scripted targets that never follow an attacker (`truth`, `replay-user`) are refused.
+- Uncommitted work can pass, as "FIX HOLDS, NOT COMMITTED"; only a clean folder is "READY TO DEPLOY".
+- It posts by default; `--no-post` keeps the line local. `--fixtures-dir` was added. The post reuses the sentinel's push.
+
+**Attack-side tasks and the dispatcher (t148).** 5.5b waits for a session a person starts: confirmed by Jessica 2026-12-10 ("mark it"). A12 to A14 are in doubt for dispatched sessions, since the provider's safeguards stopped both tries on 5.5b. For Jessica to decide, not chosen: whether attack-side sessions run on another model, and whether A12 to A14 stay agent-run. The brief was not reworded to get past the flag.
+
 ## People
 
 **Assigned 2026-12-07 (task 6.1).** Jessica asked for the most intensive role and left the other three to be assigned arbitrarily.

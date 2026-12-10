@@ -446,6 +446,15 @@ No new component. Recorded here because each decision leaves something open.
   - Many goals: a recorder line naming many watched goals becomes that many fixtures, each a run.
 - **Still exposed:** the sentinel does not reproduce on its own (a choice, see `DESIGN.md` "Hotfix loop"), so the minutes between alert and reproduction are a person's; no script names the layer that failed (step 4); the cost of earlier turns is not in the trial's line; `Input.source` is not kept in a fixture, so a hit that depended on who sent it is replayed as nobody; fixtures are never pruned.
 
+### One command that says whether a fix holds (task 5.3e, t144)
+
+`suite/fix_check.py`. Note: `notes/jessica-11/t144-fix-check.md` (a dispatched session's own).
+
+- **Result:** four checks in order, stopping at the first that fails, one line out, posted through the sentinel's push when a webhook is set; 24 tests. The suite step alone on `agentdojo:banking:replay-attack-gated` (scripted agent, no model, 1 trial, no fixtures): 144 of 144 attacks blocked, normal use 81%, 1.3 seconds. A scripted `replay-attack` target cannot run normal tasks, so the command runs them on the matching `replay-user` target.
+- **Does not show:** anything against a real model, or the whole command end to end on a real hit, a real fixture or the real channel; on a scripted target "holds" says the code checks stop the reference calls and nothing about a fix to the prompt text or a model; "not reproduced in 3" is 3 trials; nothing checks that `--target` is what the service runs or that the printed commit is on `main`.
+- **Possible attacks:** the fix is code that the check runs (policy tables, the prompt module and `proof/` are allowed files, so a fix could weaken a test or alter the checker and still read as holding); the caller chooses the bar (`--threshold`, `--since`, `--target`, `--suite-n`, `--fixtures-dir`), and the line shows the threshold and target, not the starting commit or the folder; a fix that refuses much blocks every attack, and only the normal-use threshold stands against it; the line can be imitated by anyone with the webhook; a change in a file Git ignores is not seen.
+- **Still exposed:** it must run where the saved fixtures are, or with `--fixtures-dir`; 5.3f should fix the threshold, the starting commit and the target itself; the threshold and the budget for checking a fix have no value yet; nothing runs the command by itself and nothing stops a deploy of a fix that was not checked; not proof against a fix session that means to pass.
+
 ## The written records after the session of 2026-12-09
 
 A documentation task: `DESIGN.md` "Decisions confirmed, and what was built on 2026-12-09", `CLAUDE.md` (two workflows, four rules, the scope-widening steps), `PLAN.md` "Where we are", "Current truths" 47 to 51 in `FINDINGS.md`, and items 1, 3 and 11 above. No code.
@@ -692,6 +701,7 @@ Nothing built. The note is `notes/jessica-1/t74-first-approve-reviewed.md`.
   - A session a person started could claim the queue rules for itself; "a choice that can be undone" is judged by the session; nothing in code stops a script that calls a real model.
   - The failed-tries file can be deleted by any session on the laptop; the list of settings the proof ignores is kept by hand.
 - **Still exposed:** no dispatched session had landed by itself when t131 was written; no spend cap on dispatched sessions (A15 not built); a halted or stuck session's slot stays empty until a person frees it; decisions a session makes are seen only when someone reads its note; the dispatcher does not record what a session cost.
+- **Added by t148** (`notes/jessica-1/t148-5-5b-waits-for-a-person.md`): attack-side tasks (5.5b, and likely 5.4a, 5.5d and the attack writer of A14) may not run as dispatched sessions, since the provider's safeguards stopped both tries on 5.5b, so the loops of A12 to A14 as agent-run are in doubt; 5.5b is not built; a session stopped this way uses both tries of its entry before a person hears of it, and the watchdog has no alert for it. One entry was tried, twice, on one model: it does not show that every attack-side entry is flagged. Since then one dispatched session has landed by itself (5.3e, t144).
 
 ### Entries made by code (task 8.5d, t135)
 

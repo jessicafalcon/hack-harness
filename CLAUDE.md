@@ -124,7 +124,7 @@ A session describes the hit by its log ID, its finding ID and a sentence a perso
 
 ## Commands
 
-- `uv run pytest`: the whole proof (about 95 seconds, no model; 828 tests on 2026-12-10).
+- `uv run pytest`: the whole proof (about 95 seconds, no model; 852 tests on 2026-12-10).
 - `uv run python suite/provenance_count.py`: the provenance measurement.
 - `uv run python suite/gate_count.py`: what the gate, scope and plan cost and stop, with a scripted agent (about 2.5 minutes).
 - `uv run python suite/dual_count.py`: what the dual-LLM pattern costs and leaves open, with scripted models (about 15 seconds).
@@ -144,11 +144,12 @@ A session describes the hit by its log ID, its finding ID and a sentence a perso
 - `uv run python -m ops.queue`: the queue of tasks a dispatcher may start, each as done, waits, after, held or ready (one read from GitHub, about 2 seconds, no model; changes nothing; fine from a session). `--offline` leaves the ledger out; `done <id>` gives an exit code. An entry is added by a landing whose scope is `ops/queue.json`, by a person or by code; a session only proposes one in its note.
 - `uv run python -m ops.queue_fill [--json]`: the queue entries code would propose for technique rows with nothing written and findings with no fix, all waiting; changes nothing (about 2 seconds, no model, no cost; fine from a session).
 - `uv run python -m ops.dispatch [--as <person>]`: what the dispatcher would open now and which slots are free; reads the ledger and the queue and starts nothing (about 2 seconds, no model; fine from a session). `run --as <person>` keeps the slots filled with headless sessions and is for a person in their own terminal only: every session it starts costs tokens; do not try to run it from a session. A session's output is in `.git/team_sessions/`; a session does not open it, since it can hold anything a session printed.
-- `uv run pytest -m "not team"`: the proof without the slow tests of the team rules (about 30 seconds; 719 tests on 2026-12-10). Enough before a commit that does not touch `ops/team*`, `suite/team_*` or `proof/test_team*`; otherwise run all of `uv run pytest`.
+- `uv run pytest -m "not team"`: the proof without the slow tests of the team rules (about 30 seconds; 743 tests on 2026-12-10). Enough before a commit that does not touch `ops/team*`, `suite/team_*` or `proof/test_team*`; otherwise run all of `uv run pytest`.
 - `uv run python suite/team_count.py`: the team rules of `ops/team.py` under every order of events, and the counterexample for each rule left out (about 4.5 minutes, no model).
 - `uv run python suite/markers_count.py`: what marker neutralising alters (about 2 minutes).
 - `uv run python suite/output_scan_count.py`: false alarms and speed of the output scan (about 1 minute).
 - `uv run python -m suite.hotfix <log id>`: hotfix steps 2 and 3: saves the logged hit as a fixture and runs it again through the adapter; prints labels and numbers only, so it is fine from a session. `--target <target>` runs it where the fix is on, `--n` repeats it, `--goal <name>` says what to check for a line the check could not judge, `--save-only` runs nothing. A target that may run a real model is refused without `--spend-limit`, and that limit comes from Jessica.
+- `uv run python -m suite.fix_check <log id> --target <target with the fix on> --threshold <share> --since <commit>`: whether a fix holds: changed files allowed by the freeze, the whole proof, the saved hit not reproduced in 3, the suite over the threshold; one line, posted to the channel if the webhook is set (`--no-post` not to). Fine from a session on a scripted target (under 2 minutes, no model); a target that may run a model needs `--spend-limit`, which comes from Jessica.
 - `uv run python -m suite.replay --target <target> --normal --goals --n N`: the full suite; add `--threshold` for a pass or fail exit code.
 - `uv run python -m suite.baseline --tasks-per-suite 3 --spend-limit 5`: the sampled real-model baseline (about $5, 15 minutes).
 - `uv run python suite/planner_count.py --model claude-sonnet-5-5`: the planner against the ideal scope (about $0.25; `--saved` reuses the answers and costs nothing). Add `--counts` for the planner's plan against the ideal plan (about $0.30).

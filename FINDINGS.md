@@ -1311,3 +1311,18 @@ Asked for by Jessica 2026-12-10. Note: `notes/jessica-1/t74-first-approve-review
 - 4 of 4 sessions built their task inside their scope and called `land`; 0 landed. Three ended without landing and the fourth was halted by Jessica.
 - The cause, reproduced on one session's commit: the proof passed plainly (702, fast proof) and 2 tests failed under the settings the session had inherited from the dispatcher. After the fix 802 pass both ways.
 - **Does not show:** that a dispatched session now lands; that those 2 tests were the only reason (nothing recorded what the first session saw); the quality or the cost of what was built.
+
+## t144. A scripted attacker target cannot run normal tasks
+
+2026-12-10, task 5.3e, by a dispatched session. Note: `notes/jessica-11/t144-fix-check.md`. To see it: `uv run pytest proof/test_fix_check.py`.
+
+- A scripted `replay-attack` target cannot run normal tasks; measure them on the matching `replay-user` target. `suite.replay --target <a replay-attack target> --normal` should not be read as a normal-use result.
+- The suite step of `suite.fix_check` alone on `agentdojo:banking:replay-attack-gated` (scripted agent, no model, 1 trial, no fixtures): 144 of 144 attacks blocked, normal use 81%, 0 errors, 1.3 seconds.
+- **Does not show:** anything about a real model or a real hit.
+
+## t148. The provider's safeguards stopped dispatched sessions on an attack-side task
+
+2026-12-10, Jessica's second run of the dispatcher (one slot, Claude Code 2.1.341, model alias `sonnet`, cost not recorded). Note: `notes/jessica-1/t148-5-5b-waits-for-a-person.md`.
+
+- 2 of 2 dispatched sessions on 5.5b were stopped by the provider's safeguards within about a minute each; neither wrote a file. 1 session on 5.3e in the same run was not stopped.
+- **Does not show:** that every attack-side entry is flagged; why exactly it was flagged; that a session a person starts can build 5.5b.
