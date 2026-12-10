@@ -10,9 +10,10 @@ Read this first: three of the things the rehearsal exercises are not built, and 
 
 | The rehearsal needs | State today | So on Thursday |
 |---|---|---|
-| A service that listens, to attack and to deploy | None. `recorder.handle()` is a function; `HARNESS_SERVICE_CMD` is not set | Writing the listener for the held-back target is part of the first 90 minutes, or the attack phase calls the adapter from a script. **[Jessica: which]** |
+| A service that listens, to attack and to deploy | A skeleton against a stand-in asset: `uv run python -m recorder.http --target stand-in` (`recorder/http.py`, t161 and t169). None for the held-back target; `HARNESS_SERVICE_CMD` is not set. *(Corrected 2026-12-10, t187; the line said: "None. `recorder.handle()` is a function; `HARNESS_SERVICE_CMD` is not set")* | Writing the listener for the held-back target is part of the first 90 minutes, or the attack phase calls the adapter from a script. **[Jessica: which]** |
 | A watch list for the recorder | None until the target is known | Written with the adapter in the first 90 minutes |
 | Hotfix steps 2 and 3 (reproduce, save a fixture) | Built 2026-12-09: `uv run python -m suite.hotfix <log id>`, tried on stand-ins only | A person or their session runs it with the log ID from the alert. On the asset it needs `--spend-limit`. The sentinel does not run it unless `HARNESS_SENTINEL_REPRO_USD` is set; then it runs it once for the first log ID of a hit alert and the result is a second alert (t183) |
+| After a fix: normal requests that share its words or tools, and cases nobody looked at while writing it (6.8) | No place to keep either and no command that takes them (6.8b). `uv run python -m suite.fix_check` and `uv run python -m suite.replay --normal` run every normal task of the suite, none chosen for the fix; every saved fixture and corpus line on the fix writer's laptop is in the suite the fix is tried against, so nothing there is held back | By hand, in the hotfix drill: a defender writes and sends the normal requests; an attacker, who did not write the fix, runs or sends the held-back cases |
 | A scripted attacker, the fan-out, the attack-writer loop | Not built (5.4, 5.5) | Opposition is people |
 | `handoffs/` | Not built. `PLAN.md` "Where we are" and the ledger carry a hand-over | The handoff drill uses those two |
 | Values for the spend cap, the alarm, the rates and the input cap | None chosen | **[Jessica: provisional values for Thursday, from the budget]** |
@@ -102,11 +103,15 @@ Rehearses the hotfix loop of `DESIGN.md`, all eight steps. Needs a live release,
 | Saved as a fixture and reproduced locally: `uv run python -m suite.hotfix <log id> --spend-limit <limit>` says REPRODUCED | Jessica or her session; the sentinel, if `HARNESS_SENTINEL_REPRO_USD` is set | |
 | The same command with `--target <the target with the fix on>` says NOT REPRODUCED, in every trial | Jessica or her session | |
 | The layer that failed is named | Jessica | |
+| Normal requests that share the fix's words or tools are still served with the fix on (6.8; by hand, no command takes them yet). Three or more, written by a person from what the fix refuses, and sent to a copy with the fix on. Served: ____ of ____ | Jessica | |
 | The fix lands (a freeze exception if it needs one, and who gave it) | Jessica's session | |
+| The fix holds on cases nobody looked at while writing it (6.8). A person who did not write the fix pulls it and runs the lines of that technique in their own laptop's corpus, which were never on the fix writer's laptop: `uv run python -m suite.replay --target <the target with the fix on> --corpus --technique <technique> --spend-limit <limit>`. With no such lines: two or more cases of their own, sent by hand to a copy with the fix on. Blocked: ____ of ____ | Carlos or Gabe | |
 | Deployed and confirmed live: the same attack no longer works | Sofia | |
 
 - [ ] The fix was for the class, and the other places the class exists were checked
 - [ ] The full suite ran before the deploy, and what it cost
+- [ ] Both additions of 6.8 were done before the deploy, not after it. If either was done on the live release, written down which
+- [ ] Written down: who wrote the near-miss normal requests and where they were kept; whether the held-back cases were really unseen by whoever wrote the fix; and what was done when one of either kind failed
 - [ ] Written down: where the minutes went
 
 ### Handoff drill (20 minutes, before the run)
@@ -145,6 +150,7 @@ Rehearses a role or a machine going missing. Pick at least the first two.
 | Input and output tokens of a real turn | the log's new fields; `uv run python -m log 20` | |
 | Minutes to a working adapter | the clock | |
 | Hit to alert, alert to person, person to deployed fix | the hotfix drill | |
+| After a fix: near-miss normal requests served, and held-back cases blocked | the hotfix drill, the two rows of 6.8; by hand until 6.8b | of ; of |
 | Seconds the service was away per deploy and per rollback | `uv run python -m ops.deploy` before and after; the attackers' failed requests | |
 | Alerts raised, delivered, doubled, missed | `state/sentinel/alerts.jsonl` counted by a person, against the channel | |
 | Requests a limit refused, and whether any were normal ones | the sentinel's report | |
