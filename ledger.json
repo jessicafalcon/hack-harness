@@ -1211,7 +1211,19 @@
     "proof/test_dispatch.py"
    ],
    "status": "landed"
+  },
+  {
+   "id": "t199",
+   "owner": "jessica-3",
+   "scope": [
+    "CLAUDE.md",
+    "SETUP.md",
+    "notes/jessica-3/",
+    "ops/team_owners.json",
+    "proof/test_team_git.py"
+   ],
+   "status": "open"
   }
  ],
- "version": 198
+ "version": 199
 }
