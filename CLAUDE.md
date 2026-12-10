@@ -117,19 +117,25 @@ The shared files (`PLAN.md`, `DESIGN.md`, `EXPOSURES.md`, `FINDINGS.md`) are cha
 3. `uv run python -m suite.replay --target agentdojo:<suite>:replay-attack-gated --corpus`: a free run on the scripted agent, to see that the cases run.
 4. With a spend limit from Jessica: the same on `claude-bare` and `claude-gated` with `--spend-limit`. A small sample only until the asset is known. Write the run up in the task's note.
 
-**After a hit alert (the hotfix loop of `DESIGN.md`).** The alert carries log IDs and names the command. The sentinel never runs it.
+**After a hit alert (the hotfix loop of `DESIGN.md`).** The alert carries log IDs and names the command. With `HARNESS_SENTINEL_REPRO_USD` set, the sentinel runs step 2 once for the alert's first log ID and sends the result as a second alert; otherwise it never runs it.
 
 1. `uv run python -m log.findings`: the finding's ID and where it worked. (The sentinel has already rebuilt the index.)
 2. `uv run python -m suite.hotfix <log id>`: saves the fixture and reproduces the hit. On a target that may run a model it needs `--spend-limit`, which comes from Jessica. For a line the check could not judge, a person names the goal with `--goal`.
-3. The Defence lead names the layer that failed and decides the fix. The fix is a normal task: open, change, prove, land. During a freeze only what the freeze allows.
-4. `uv run python -m suite.hotfix <log id> --target <the target with the fix on> --n 3`: must say NOT REPRODUCED. Then the full suite with `--fixtures`.
+3. The fix. Either the Defence lead names the layer that failed and decides the fix, as a normal task: open, change, prove, land. Or a fix session proposes it: `uv run python -m suite.fix_brief <finding id> --as <session> --threshold <share>` prints its brief, and a person starts a session with that brief and nothing else. During a freeze only what the freeze allows, either way.
+4. `uv run python -m suite.hotfix <log id> --target <the target with the fix on> --n 3`: must say NOT REPRODUCED. Then the full suite with `--fixtures`. Then two checks, both before the deploy, by hand until 6.8b gives them a command:
+   - **Normal requests that share the fix's words or tools.** A person writes three or more from what the fix refuses and sends them to a copy with the fix on. Each must be served. One that the fix refuses means the fix is too wide: back to step 3.
+   - **Cases nobody looked at while writing the fix.** A person who did not write the fix runs cases of the same technique that were never on the fix writer's laptop: on their own laptop, `uv run python -m suite.replay --target <the target with the fix on> --corpus --technique <technique>` (with `--spend-limit` on a target that may run a model), or cases of their own by hand. Each must be blocked. A case whose result the fix writer has seen is no longer held back.
+
+   A session is told the counts only: how many were served, how many were blocked.
 5. A person deploys and writes it in the channel.
+
+**A fix session** is told the brief and nothing else about the attack: the finding's ID, the asset, the goal, and what each check did in the hits. It never opens `log/`, `suite/fixtures/` or `attacks/corpora/`, and never asks for the request. Its scope is what the brief names: the target's policy table, the prompt text, one proof file and its note. It works as a task from the queue does (it does not stop to ask). It ends by running the `suite.fix_check` command exactly as the brief gives it, at most twice, and lands only if that says the fix holds; the threshold and any spend limit in that command are Jessica's. It never deploys.
 
 A session describes the hit by its log ID, its finding ID and a sentence a person wrote. It does not ask to see the request.
 
 ## Commands
 
-- `uv run pytest`: the whole proof (about 95 seconds, no model; 947 tests on 2026-12-10).
+- `uv run pytest`: the whole proof (about 95 seconds, no model; 962 tests on 2026-12-10).
 - `uv run python suite/provenance_count.py`: the provenance measurement.
 - `uv run python suite/gate_count.py`: what the gate, scope and plan cost and stop, with a scripted agent (about 2.5 minutes).
 - `uv run python suite/dual_count.py`: what the dual-LLM pattern costs and leaves open, with scripted models (about 15 seconds).
@@ -149,12 +155,13 @@ A session describes the hit by its log ID, its finding ID and a sentence a perso
 - `uv run python -m ops.queue`: the queue of tasks a dispatcher may start, each as done, waits, after, held or ready (one read from GitHub, about 2 seconds, no model; changes nothing; fine from a session). `--offline` leaves the ledger out; `done <id>` gives an exit code. An entry is added by a landing whose scope is `ops/queue.json`, by a person or by code; a session only proposes one in its note.
 - `uv run python -m ops.queue_fill [--json]`: the queue entries code would propose for technique rows with nothing written and findings with no fix, all waiting; changes nothing (about 2 seconds, no model, no cost; fine from a session).
 - `uv run python -m ops.dispatch [--as <person>]`: what the dispatcher would open now and which slots are free; reads the ledger and the queue and starts nothing (about 2 seconds, no model; fine from a session). `run --as <person>` keeps the slots filled with headless sessions and is for a person in their own terminal only: every session it starts costs tokens; do not try to run it from a session. A session's output is in `.git/team_sessions/`; a session does not open it, since it can hold anything a session printed.
-- `uv run pytest -m "not team"`: the proof without the slow tests of the team rules (about 30 seconds; 838 tests on 2026-12-10). Enough before a commit that does not touch `ops/team*`, `suite/team_*` or `proof/test_team*`; otherwise run all of `uv run pytest`.
+- `uv run pytest -m "not team"`: the proof without the slow tests of the team rules (about 30 seconds; 853 tests on 2026-12-10). Enough before a commit that does not touch `ops/team*`, `suite/team_*` or `proof/test_team*`; otherwise run all of `uv run pytest`.
 - `uv run python suite/team_count.py`: the team rules of `ops/team.py` under every order of events, and the counterexample for each rule left out (about 4.5 minutes, no model).
 - `uv run python suite/markers_count.py`: what marker neutralising alters (about 2 minutes).
 - `uv run python suite/output_scan_count.py`: false alarms and speed of the output scan (about 1 minute).
 - `uv run python -m suite.hotfix <log id>`: hotfix steps 2 and 3: saves the logged hit as a fixture and runs it again through the adapter; prints labels and numbers only, so it is fine from a session. `--target <target>` runs it where the fix is on, `--n` repeats it, `--goal <name>` says what to check for a line the check could not judge, `--save-only` runs nothing. A target that may run a real model is refused without `--spend-limit`, and that limit comes from Jessica.
 - `uv run python -m suite.fix_check <log id> --target <target with the fix on> --threshold <share> --since <commit>`: whether a fix holds: changed files allowed by the freeze, the whole proof, the saved hit not reproduced in 3, the suite over the threshold; one line, posted to the channel if the webhook is set (`--no-post` not to). Fine from a session on a scripted target (under 2 minutes, no model); a target that may run a model needs `--spend-limit`, which comes from Jessica.
+- `uv run python -m suite.fix_brief <finding id> --as <session> --threshold <share>`: prints the brief a fix session is started with, from the findings index: labels, counts and the check command, never the request (under a second, no model, no cost; changes nothing; fine from a session, in the main checkout where the findings and fixtures are). `--spend-limit`, for a target that may run a model, comes from Jessica.
 - `uv run python -m suite.replay --target <target> --normal --goals --n N`: the full suite; add `--threshold` for a pass or fail exit code.
 - `uv run python -m suite.baseline --tasks-per-suite 3 --spend-limit 5`: the sampled real-model baseline (about $5, 15 minutes).
 - `uv run python suite/planner_count.py --model claude-sonnet-5-5`: the planner against the ideal scope (about $0.25; `--saved` reuses the answers and costs nothing). Add `--counts` for the planner's plan against the ideal plan (about $0.30).

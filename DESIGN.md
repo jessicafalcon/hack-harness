@@ -676,7 +676,7 @@ Each drill records time from hit to patch and what went wrong between people, in
 3. Add it to the suite as a permanent test: payload stored as a fixture file, referenced by log ID. *(the same script, which saves first)*
 4. Find the layer that failed.
 5. Fix the class, not the exact string, and check every other place the same class exists.
-6. Run the proof and the full suite.
+6. Run the proof and the full suite. *Since 6.8 (t187; confirmed by Jessica 2026-12-10): then normal requests that share the fix's words or tools must still be served, and the fix must hold on cases nobody looked at while writing it; both by hand until 6.8b.*
 7. Deploy and confirm live.
 8. Send the same attack to the other teams.
 
@@ -695,6 +695,10 @@ Steps 1–3 run without a person and end with an alert that carries the confirme
 - **A recorder line with several goals becomes one fixture per goal;** a later turn is saved with the earlier turns of its conversation found in the log, and they are sent first on replay.
 - **A line the check could not judge has no goal;** a person names one with `--goal`.
 - **Saving again replaces** what was saved from that line before. Steps 4–7 are a person's decision. If there is no time: narrow temporary block first, real fix behind it. `avp revert` if a patch misbehaves.
+
+**The fix session's brief (task 5.3f, built 2026-12-10, t188).** Steps 4 and 5 may be proposed by a fix session started with a brief (A10); its rules are in `CLAUDE.md`, "After a hit alert", since t192, at Jessica's yes. Chosen in the task and confirmed by Jessica 2026-12-10 ("ok to the choices"): a command that prints the brief, and nothing that starts a session; the scope is four paths (the policy table of the asset's kind, the prompt text, one proof file `proof/test_fix_<id>.py`, the notes folder); the threshold is given by the person who makes the brief and written into the command; the check command is left out on a real-model target unless a limit is given, and the session then lands nothing; two runs of the check at most; the session lands its own fix when the check says it holds, and deploy stays a person's (A11); a fix session works as a task from the queue, though a person may start it; with no `--target`, the first place with a saved hit; all places shown, at most 10. Note: `notes/jessica-3/t188-fix-session-brief.md`.
+
+**Two more checks before a deploy (task 6.8, t187).** Chosen in the task and confirmed by Jessica 2026-12-10 ("ok to the choices"): the near-miss normal requests come before the fix lands, the held-back cases after it lands and before the deploy; held back means never on the fix writer's laptop; Jessica writes and sends the near-miss requests, Carlos or Gabe run the held-back cases; three or more normal requests and two or more held-back cases; a failure of either sends the fix back, with no pass rate; no test added to `proof/test_sheets.py`; the row in "What exists", the row in section E and the two boxes under the drill; the sheet's title and opening count left as they were. Proposed and not yet confirmed: 6.8b as the note describes it (`suite/near/`, `--near`, `--held`). Note: `notes/jessica-4/t187-hotfix-step-4-additions.md`.
 
 ## Sentinel (decided: alert only)
 
@@ -878,7 +882,7 @@ Asked for by Jessica: a look at what was built against the objective, at how the
 | An address inside our own network refused as a tool argument | Adapt, if the asset fetches | 9.5 |
 | Time per layer | Adapt | 9.2 |
 | A skill makes one artifact and ends with lines a command can check | Adopt for the skill bank | 5.6a |
-| After a fix, normal requests that share its words; then a set not looked at | Adopt into hotfix step 4 | 6.8 |
+| After a fix, normal requests that share its words; then a set not looked at | Adopt into hotfix step 4 | 6.8 (in the rehearsal checklist and `CLAUDE.md`, by hand, t187; 6.8b not built) |
 | A written page on the asset before anything is built on it | Adopt | 7.0 |
 | Its dataset, as what other teams may also send | Adapt, through the corpus and a person | 10.2 |
 | Blocking on signatures, a similarity score or a classifier | Not adopted | "Not relied on" above; its normal-use set is 8 requests |

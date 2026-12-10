@@ -1349,3 +1349,10 @@ Asked for by Jessica 2026-12-10. Note: `notes/jessica-1/t74-first-approve-review
 - With a budget of 0 and one hit recorded on `agentdojo:banking:replay-attack`, one look of the sentinel sent the hit alert and then "REPRODUCED … 1 hit(s) in 1 trial(s), $0.0000", by the real `suite.hotfix` command, one run.
 - The pattern for a log ID in `suite/hotfix.py` accepts a string that starts with `-`, such as an option's name. The sentinel's runner refuses it; `suite/hotfix.py` is unchanged.
 - **Does not show:** anything on a real model or the real asset.
+
+## t187. No way to run a chosen few normal tasks, and nothing is held back from a fix
+
+2026-12-10, read in `suite/replay.py`; nothing run. Note: `notes/jessica-4/t187-hotfix-step-4-additions.md`.
+
+- `suite.replay --tasks` narrows `--goals` only, not `--normal`: there is no way to run a chosen few normal tasks, and no place for a person's own normal request.
+- Every fixture and corpus line on a laptop is in the suite a fix is tried against there, so a fix is checked only against cases it was fitted to.
