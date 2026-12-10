@@ -22,9 +22,9 @@
   }
  ],
  "halted": [],
- "head": "92cda665e7b224457622b2dd15c976d039edd3ac",
+ "head": "4fec3616931681870cebe4e741b12922637592ef",
  "outside": [],
- "positions": 54,
+ "positions": 55,
  "tasks": [
   {
    "id": "t1",
@@ -790,8 +790,8 @@
     "CLAUDE.md",
     "notes/jessica-1/"
    ],
-   "status": "open"
+   "status": "landed"
   }
  ],
- "version": 121
+ "version": 122
 }
