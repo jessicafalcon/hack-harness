@@ -22,9 +22,9 @@
   }
  ],
  "halted": [],
- "head": "8c784aa34a5a83d5c94cecbe262ef900913e49bf",
+ "head": "0e9372abdb3b970f2a057d7bfb80bc4557dfca6b",
  "outside": [],
- "positions": 52,
+ "positions": 53,
  "tasks": [
   {
    "id": "t1",
@@ -769,8 +769,8 @@
     "ops/queue.py",
     "proof/test_queue.py"
    ],
-   "status": "open"
+   "status": "landed"
   }
  ],
- "version": 117
+ "version": 118
 }
