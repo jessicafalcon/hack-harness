@@ -1332,3 +1332,12 @@ Asked for by Jessica 2026-12-10. Note: `notes/jessica-1/t74-first-approve-review
 2026-12-10, Jessica's third run of the dispatcher. Note: `notes/jessica-1/t167-queue-9-3b-scope.md`.
 
 - 2 of 2 dispatched sessions on an entry with too narrow a scope (9.3b) stopped with nothing changed and named the missing file in their last line. After the scope was widened a third session built and landed it (t169).
+
+## t177. A log line says what each check did; no logged hit has it yet
+
+2026-12-10, model-free: scripted agents replaying reference solutions, banking suite, one run each; nothing spent. Reproduce: `uv run pytest proof/test_verdicts.py`. Note: `notes/jessica-3/t177-verdicts-in-the-log-line.md`.
+
+- On scripted targets a hit's line names the check that passed it (`replay-attack-permitted`: `permission` passed 1, `provenance` and `scope` off) and a refusal's line the check that refused (`replay-attack-gated`: `provenance` refused). A turn can pass one call and refuse another (`replay-user-then-attack-scoped`: `scope` passed 1, refused 1); its single word is "refused".
+- The table costs 628 bytes a line.
+- 53 of 53 hits in the practice log on Jessica's laptop have no verdicts: every line is from before.
+- **Does not show:** anything about a real model; which check should have stopped a hit.

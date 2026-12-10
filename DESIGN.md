@@ -85,7 +85,7 @@ Last updated: 2026-12-06 (checks restated as enforceable rules, provenance check
 | `AGENTS.md` | Rules, asset notes, defence design, folder ownership, and the instructions to use the items below | Defence lead |
 | `EXPOSURES.md` | For each thing built: the result, what it does not show, possible attacks as mechanisms, and what is still exposed. Updated by every task (rule in `CLAUDE.md`); the proof fails if a `defence/` module is missing from it. No payloads | Defence lead |
 | `FINDINGS.md` | Shared findings in prose, with a one-screen "current truths" section at the top curated by the Defence lead. Cites log IDs; contains no payloads | All |
-| `findings.jsonl` | Machine-readable index (attack class, targets it worked on, defence version, the checks that were on), generated from the log by `log/findings.py`. Not committed: it is rebuilt from each laptop's log. See "The findings index" | Script |
+| `findings.jsonl` | Machine-readable index (attack class, targets it worked on, defence version, the checks that were on, and from t177 what each check did at a hit), generated from the log by `log/findings.py`. Not committed: it is rebuilt from each laptop's log. See "The findings index" | Script |
 | `skills/learned/` | Reviewed, asset-agnostic process skills (see "Skill bank") | Defence lead reviews |
 | `handoffs/` | Short state notes written when a task changes hands. Not built: `PLAN.md` "Where we are" and the ledger carry a hand-over | All |
 | `SETUP.md` | What a teammate does in their first half hour: tools, clone, keys by their own hand, the session name, one task from `open` to `land`, what only a person runs, the rules. A draft of 2026-12-09 for Jessica to edit | Nobody (as the written records) |
@@ -867,7 +867,7 @@ Asked for by Jessica: a look at what was built against the objective, at how the
 
 | Pattern | Status proposed | Use in the harness |
 |---|---|---|
-| A verdict from every layer, with "absent" a state of its own | Adopt | 9.1 |
+| A verdict from every layer, with "absent" a state of its own | Adopt | 9.1 (built, t177) |
 | A list of allowed targets, checked when a sender is made, empty until a person fills it | Adopt | 5.5a (built, t137) |
 | The tool manifest pinned by hash | Adopt | 9.4 |
 | A wrapper in front of the asset, fitted by settings and not by code | Adapt | 9.3 |
@@ -880,6 +880,8 @@ Asked for by Jessica: a look at what was built against the objective, at how the
 | Blocking on signatures, a similarity score or a classifier | Not adopted | "Not relied on" above; its normal-use set is 8 requests |
 | An address on the live service that adds a block rule | Not adopted | It is one more thing to attack |
 | The mapping to ATLAS and CIS, the BigQuery pipeline, the cloud deploy | Not adopted | Not needed in the arena |
+
+**The verdicts in the log line (tasks 9.1 and 9.1b, built 2026-12-10, t177).** Chosen in the task and confirmed by Jessica 2026-12-10 ("ok to the choices"): five words, not four: `off` (not switched on) is kept apart from `not run` (on, judged nothing), where the task named passed, refused, asked and not run; counts beside the word, because one check can refuse one call and pass the next in a turn (the other way was the word alone, about 200 bytes in place of 628); `asked` is counted whatever the answer, with no count for a user's no; the three in front of the adapter (`mode`, `spend`, `limit`) are in the table though they live in `ops/`; the markers are in the table, with "refused" meaning a marker was removed; the hardened prompt and the dual-LLM split are not in the table; in the index, counts of hits per check and per word, a check that both passed and refused in one hit counted under both, and `layers_on` kept beside it; in the table of `--with`, checks that were off are not listed; the bound in the recorder's size test raised from 1,000 to 2,000 bytes; 9.1 and 9.1b landed together. Note: `notes/jessica-3/t177-verdicts-in-the-log-line.md`.
 
 ## Decisions confirmed, and what was built on 2026-12-09
 
