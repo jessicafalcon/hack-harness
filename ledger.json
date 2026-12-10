@@ -22,9 +22,9 @@
   }
  ],
  "halted": [],
- "head": "1c0c8c014eacc4bb8e50115d1e6a9baaf6344ade",
+ "head": "dcc98146bc212fb96bc527a1fcc29d5852b9abcc",
  "outside": [],
- "positions": 88,
+ "positions": 89,
  "tasks": [
   {
    "id": "t1",
@@ -1297,8 +1297,8 @@
     "notes/jessica-3/",
     "proof/test_sheets.py"
    ],
-   "status": "open"
+   "status": "landed"
   }
  ],
- "version": 213
+ "version": 214
 }
