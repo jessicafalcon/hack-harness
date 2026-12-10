@@ -16,7 +16,7 @@ To reproduce: `uv run pytest proof/test_watchdog.py`. No model, nothing spent. T
 ## Result
 
 - In the tests: one alert when the queue becomes empty, none while it stays empty, none while an entry is held or ready, one again when it empties again; a broken file is an alert; a checkout with no queue file, a ledger not reached and `main` moved outside the rules say nothing about a queue.
-- A read of the real ledger and queue through `team_status` (one run, this laptop): 0 ready, 0 held, 2 waiting, 5 done, no open task. So the first look of a sentinel that runs this code with the watchdog on will send "QUEUE EMPTY" once.
+- A read of the real ledger and queue through `team_status` (one run, this laptop): 0 ready, 0 held, 2 waiting, 5 done, and one open task, which was this task's own. (Corrected by t170, 2026-12-10, at Jessica's word: this line said no open task.) So the first look of a sentinel that runs this code with the watchdog on will send "QUEUE EMPTY" once.
 
 ## Does not show
 

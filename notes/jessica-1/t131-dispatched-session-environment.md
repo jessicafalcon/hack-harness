@@ -23,7 +23,7 @@ Follows 8.5b in `PLAN.md` (the dispatcher, t119); it is a fix found by Jessica's
 - `sentinel/__init__.py`: `HARNESS_WATCH_TASK_MINUTES=off` switches the watchdog off whatever `.env` holds; `proof/test_sentinel.py` passes it to the sentinel it starts, so the proof never reads the real ledger.
 - `ops/dispatch.py`: what a session prints goes to `team_sessions/<name>-<task>.out` in the Git folder the checkouts share; when a session ends without landing the dispatcher prints its last line (one line, printable, 200 characters). Before, a session's reason for stopping went nowhere.
 - `ops/dispatch.py`: work a refused `land` left as a commit is kept as the branch `aside/<task>` before the task is released. Before, only uncommitted files were kept (as a stash), and the stash list of this run is empty for that reason.
-- 5 new tests; `proof/test_dispatch.py` has 20.
+- 4 new tests; `proof/test_dispatch.py` has 19. (Corrected by t170, 2026-12-10, at Jessica's word: this line said 5 and 20.)
 
 To reproduce: `uv run pytest`, and the same with the four settings above in the shell: 802 pass both ways.
 
