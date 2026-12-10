@@ -521,7 +521,15 @@
     "notes/sofia-1/"
    ],
    "status": "landed"
+  },
+  {
+   "id": "t74",
+   "owner": "jessica-1",
+   "scope": [
+    "notes/jessica-1/"
+   ],
+   "status": "open"
   }
  ],
- "version": 73
+ "version": 74
 }
