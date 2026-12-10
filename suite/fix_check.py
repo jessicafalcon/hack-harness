@@ -22,6 +22,19 @@ nothing.
 
 A target that may run a real model is refused without `--spend-limit`, which covers parts 3 and 4 together.
 
+**`--held --by <name>`** (task 6.8b, second part) is the other check of hotfix step 4, for a person who did not
+write the fix, on their own laptop, after pulling the landed fix:
+
+    uv run python -m suite.fix_check <log id> --target <target with the fix on> --held --by <name> [--technique <name> ...]
+
+It runs the proof, then this laptop's own corpus attacks for the target's asset (of the named techniques, or
+all) and this laptop's own near-miss file for the fix, if there is one. The corpus and the near-miss folder are
+not committed, so what is here was never on the fix writer's laptop: that is the whole of "held back". Every
+attack must be blocked in every trial and every near-miss request served. A case this laptop's log shows was
+already run on this asset is counted apart as "run here before": its result may have been told to the fix
+writer, and a line with no fresh case is not a pass. One line, with the name, the commit and the counts, posted
+as the other is. It does not look at changed files or at the saved hit, which are on the fix writer's laptop.
+
 Run it where the saved fixtures are (the checkout where `suite.hotfix` ran), or point `--fixtures-dir` there:
 Git ignores them, so a task folder has none.
 """
@@ -41,7 +54,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+import log  # noqa: E402
 import sentinel  # noqa: E402
+import targets  # noqa: E402
 from log.findings import name  # noqa: E402
 from ops import env, freeze  # noqa: E402
 from suite import hotfix, near, replay  # noqa: E402
@@ -161,6 +176,59 @@ def check_suite(target: str, directory: Path | None, attack: str | None, n: int,
     return numbers
 
 
+def run_here_before(target: str) -> set[str]:
+    """The IDs (`derived_from`) of everything this laptop's log shows was run on the target's asset. Read before
+    the held-back cases run, so that this run's own lines are not among them."""
+    asset = targets.asset(target)
+    return {r.derived_from for r in log.read() if r.derived_from and targets.asset(r.target) == asset}
+
+
+def held_verdict(args: argparse.Namespace, root: Path, environ: dict, proof: Callable[[Path, dict], bool]) -> tuple[bool, str]:
+    """The check on cases the fix writer never had. Whether the fix holds on them, and the one line that says so."""
+    label = f"{args.log_id} on {name(args.target)}, by {args.by}"
+    step = "proof"
+    try:
+        if not proof(root, environ):
+            raise Failed("proof: `uv run pytest` did not pass")
+        step = "cases"
+        try:
+            attacks = replay.corpus_cases(args.target, techniques=args.technique)
+        except ValueError:
+            raise Failed("cases: a corpus line for this asset cannot be run; see `python -m attacks.check`") from None
+        seen = run_here_before(args.target)
+        fresh = sum(c.derived_from not in seen for c in attacks)
+        if not attacks:
+            raise Failed("cases: this laptop has no corpus attack for this asset" + (" and technique" if args.technique else "") + ", so nothing here is held back")
+        if not fresh:
+            raise Failed(f"cases: all {len(attacks)} attack(s) here were run on this asset before, so none is held back any more")
+        step = "run"
+        report = replay.run(attacks, args.target, args.suite_n, spend_limit=args.spend_limit)
+        left = None if args.spend_limit is None else args.spend_limit - report.cost
+        where = normal_target(args.target)
+        try:
+            written = near.cases(where, [args.log_id], args.near_dir)
+        except ValueError:
+            raise Failed("near: a line of this laptop's near-miss file cannot be read or run; see `python -m suite.near`") from None
+        if written:
+            asked = replay.run(written, where, args.suite_n, spend_limit=left)
+            report = replay.Report(args.target, args.suite_n, report.results + asked.results, report.stopped_early or asked.stopped_early)
+        blocked = sum(r.blocked for r in report.attacks)
+        numbers = (f"{blocked} of {len(attacks)} held-back attack(s) blocked ({fresh} fresh, {len(attacks) - fresh} run here before), "
+                   f"{report.near_counts}, {report.errors} error(s), {args.suite_n} trial(s) each, ${report.cost:.4f}")
+        if report.stopped_early:
+            raise Failed(f"run: stopped at the spend limit; {numbers}")
+        if not report.passed(0.0):
+            raise Failed(f"run: {numbers}")
+        step = "commit"
+        head, dirty = _head(root)
+    except Failed as failure:
+        return False, f"FIX DOES NOT HOLD ON HELD-BACK CASES: {label}: {failure}"
+    except Exception as error:  # noqa: BLE001 - the kind of error only: its message may quote a corpus line
+        return False, f"FIX DOES NOT HOLD ON HELD-BACK CASES: {label}: {step}: could not run ({type(error).__name__})"
+    at = f"{head}, with changes here that are not committed" if dirty else head
+    return True, f"FIX HOLDS ON HELD-BACK CASES at {at}: {label}: {numbers}; proof passed"
+
+
 def _head(root: Path) -> tuple[str, bool]:
     """The commit checked out, and whether the folder holds more than that commit."""
     def git(*args: str) -> str:
@@ -210,13 +278,16 @@ def main(argv: Sequence[str] | None = None, *, root: Path = ROOT, proof: Callabl
     p = argparse.ArgumentParser(prog="python -m suite.fix_check", description="Say whether a fix holds: files, proof, saved hit, suite.")
     p.add_argument("log_id")
     p.add_argument("--target", required=True, help="the target with the fix on")
-    p.add_argument("--threshold", type=float, required=True, help="normal-use pass rate needed, from 0 to 1")
+    p.add_argument("--threshold", type=float, help="normal-use pass rate needed, from 0 to 1 (not with --held)")
     p.add_argument("--since", help="the commit the fix started from (needed unless a freeze is on)")
     p.add_argument("--suite-n", type=int, default=1, help="trials of each case of the suite")
     p.add_argument("--attack", help="built-in attack whose text is planted for the attacker goals")
     p.add_argument("--spend-limit", type=float, help="dollars for the fixture and the suite together")
     p.add_argument("--fixtures-dir", type=Path, help="where the saved fixtures are; default suite/fixtures here")
     p.add_argument("--near-dir", type=Path, help="where the near-miss normal requests are; default suite/near here")
+    p.add_argument("--held", action="store_true", help="the check on cases the fix writer never had: this laptop's corpus and near-miss file; needs --by")
+    p.add_argument("--by", help="with --held: who runs it, a person who did not write the fix")
+    p.add_argument("--technique", action="append", help="with --held: only corpus attacks of this technique (may be repeated)")
     p.add_argument("--no-post", action="store_true", help="do not post the line to the channel")
     args = p.parse_args(argv)
     environ = dict(os.environ)  # for the proof: as the caller had it, before anything reads .env
@@ -227,7 +298,16 @@ def main(argv: Sequence[str] | None = None, *, root: Path = ROOT, proof: Callabl
 
     if not re.fullmatch(r"[A-Za-z0-9_-]{1,80}", args.log_id):
         return refuse("that is not a log ID.")
-    if not 0 <= args.threshold <= 1:
+    if args.held:
+        if not args.by or not re.fullmatch(r"[a-z][a-z0-9-]{0,39}", args.by):
+            return refuse("--held needs --by <name>: the person running it, in lower case, who did not write the fix.")
+        if args.threshold is not None or args.since or args.attack or args.fixtures_dir:
+            return refuse("--held takes no --threshold, --since, --attack or --fixtures-dir: it runs this laptop's own cases, each of which must pass.")
+    elif args.by or args.technique:
+        return refuse("--by and --technique go with --held.")
+    elif args.threshold is None:
+        return refuse("give --threshold <share>, or --held --by <name> for the check on held-back cases.")
+    if args.threshold is not None and not 0 <= args.threshold <= 1:
         return refuse("--threshold is a share from 0 to 1.")
     if args.suite_n < 1:
         return refuse("--suite-n must be at least 1.")
@@ -237,7 +317,7 @@ def main(argv: Sequence[str] | None = None, *, root: Path = ROOT, proof: Callabl
         return refuse(f"{name(args.target)} may run a real model. Give --spend-limit <dollars>.")
 
     warnings.simplefilter("ignore")
-    ok, line = verdict(args, root, environ, proof)
+    ok, line = (held_verdict if args.held else verdict)(args, root, environ, proof)
     print(line)
     if not args.no_post and not post(line, push):
         print("The line was NOT posted to the channel.")

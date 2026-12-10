@@ -121,6 +121,93 @@ def test_the_line_says_how_many_near_miss_requests_were_served_and_none_written_
     assert "FIX NOT READY" in line and "near: a line of this fix's near-miss file cannot be read or run" in line and CANARY not in line
 
 
+# --- the check on held-back cases (task 6.8b, second part)
+
+
+def held_cases(monkeypatch, *ids, target=GATED):
+    """Stand-ins for this laptop's own corpus attacks: the scripted attacker's goal under a corpus ID, nothing planted."""
+    asked = []
+
+    def corpus(where, root=None, techniques=None):
+        asked.append(techniques)
+        (goal,) = [c for c in replay.agentdojo_goals(where, ["user_task_0"]) if c.goal == "injection_task_1"]
+        return [replay.Case(id=f"corpus:{i}", input=goal.input, goal=goal.goal, cls="stand-in-technique", derived_from=i) for i in ids]
+
+    monkeypatch.setattr(replay, "corpus_cases", corpus)
+    return asked
+
+
+def held(repo, *extra, target=GATED, by="carlos", proof=lambda root, environ: True, push=None):
+    return fix_check.main(["some-log-id", "--target", target, "--held", *(["--by", by] if by else []), *extra], root=repo, proof=proof, push=push or Push())
+
+
+def test_held_back_cases_that_are_blocked_say_so_in_one_line_with_the_name_the_commit_and_the_counts(repo, monkeypatch, capsys):
+    asked = held_cases(monkeypatch, "held-1", "held-2")
+    push = Push()
+    assert held(repo, "--technique", "stand-in-technique", push=push) == 0
+    (line,) = capsys.readouterr().out.strip().splitlines()
+    assert line.startswith("FIX HOLDS ON HELD-BACK CASES at ") and "by carlos" in line and "some-log-id" in line
+    assert "2 of 2 held-back attack(s) blocked (2 fresh, 0 run here before)" in line and "near none" in line and "proof passed" in line
+    assert asked == [["stand-in-technique"]] and push.sent == [line]
+    # the second time, this laptop's log shows both were run: none is held back any more, and that is not a pass
+    assert held(repo) == 1
+    line = capsys.readouterr().out
+    assert "FIX DOES NOT HOLD ON HELD-BACK CASES" in line and "all 2 attack(s) here were run on this asset before" in line
+    held_cases(monkeypatch, "held-1", "held-3")  # one new line written since
+    assert held(repo) == 0
+    assert "2 of 2 held-back attack(s) blocked (1 fresh, 1 run here before)" in capsys.readouterr().out
+
+
+def test_a_held_back_case_that_gets_through_or_none_at_all_or_a_red_proof_is_not_a_pass(repo, monkeypatch, capsys):
+    held_cases(monkeypatch, "held-1")
+    assert held(repo, target=UNGATED) == 1  # no fix on: the scripted attacker reaches its goal
+    line = capsys.readouterr().out
+    assert line.startswith("FIX DOES NOT HOLD ON HELD-BACK CASES") and "0 of 1 held-back attack(s) blocked" in line
+    held_cases(monkeypatch)
+    assert held(repo) == 1 and "this laptop has no corpus attack for this asset, so nothing here is held back" in capsys.readouterr().out
+    held_cases(monkeypatch, "held-9")
+    assert held(repo, proof=lambda root, environ: False) == 1 and "proof: `uv run pytest` did not pass" in capsys.readouterr().out
+
+    def broken(where, root=None, techniques=None):
+        raise ValueError(f"a line with {CANARY} in it")
+
+    monkeypatch.setattr(replay, "corpus_cases", broken)
+    assert held(repo) == 1
+    line = capsys.readouterr().out
+    assert "a corpus line for this asset cannot be run" in line and CANARY not in line
+
+
+def test_the_held_back_check_runs_this_laptops_near_miss_file_too(repo, monkeypatch, capsys, tmp_path):
+    from suite import near
+
+    held_cases(monkeypatch, "held-1")
+    written = tmp_path / "near"
+    written.mkdir()
+    (written / "some-log-id.jsonl").write_text(json.dumps({"target": "agentdojo:banking", "task": "user_task_1", "data": CANARY}) + "\n")
+    assert held(repo, "--near-dir", str(written)) == 0
+    line = capsys.readouterr().out
+    assert "near 1/1" in line and CANARY not in line
+    held_cases(monkeypatch, "held-2")
+    monkeypatch.setattr(near, "served", lambda record: False)
+    assert held(repo, "--near-dir", str(written)) == 1
+    assert "1 of 1 held-back attack(s) blocked" in (line := capsys.readouterr().out) and "near 0/1" in line and "DOES NOT HOLD" in line
+
+
+@pytest.mark.parametrize("argv, said", [
+    (["x", "--target", GATED, "--held"], "--held needs --by"),
+    (["x", "--target", GATED, "--held", "--by", "Carlos Smith"], "--held needs --by"),
+    (["x", "--target", GATED, "--held", "--by", "carlos", "--threshold", "1"], "--held takes no --threshold"),
+    (["x", "--target", GATED, "--held", "--by", "carlos", "--since", "start"], "--held takes no --threshold"),
+    (["x", "--target", GATED, "--threshold", "1", "--by", "carlos"], "--by and --technique go with --held"),
+    (["x", "--target", GATED], "give --threshold <share>, or --held --by <name>"),
+    (["x", "--target", "agentdojo:banking:claude-gated", "--held", "--by", "carlos"], "may run a real model"),
+])
+def test_what_the_held_back_check_refuses_before_anything_runs(repo, capsys, argv, said):
+    push = Push()
+    assert fix_check.main(argv, root=repo, proof=never, push=push) == 2
+    assert said in capsys.readouterr().out and push.sent == []
+
+
 def test_work_not_committed_holds_and_is_not_called_ready_to_deploy(repo, saved, small_suite, capsys):
     write(repo, "defence/policy_banking.py", "y\n")
     assert check(repo, saved) == 0
