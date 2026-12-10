@@ -423,17 +423,17 @@ def test_an_owners_file_that_cannot_be_read_refuses_everything(owned):
         team_git.claim(sofia, "sofia-1", {"ops/"})
 
 
-def test_the_real_owners_file_is_valid_now_and_as_it_will_be_handed_over():
-    """Until the teammates are set up Jessica holds every folder; the split to hand over is kept beside it."""
+def test_the_real_owners_file_guards_the_defence_and_how_everyone_lands_and_nothing_else():
+    """Task 8.9 (A4): an owner's yes is asked only for the defence, the rules agents read, the team files and the dependencies."""
     data = json.loads((Path(__file__).resolve().parent.parent / team_git.OWNERS).read_text())
-    for table in (data["owners"], data["from_thursday"]):
-        assert all(team.entry_ok(entry) for entry in table) and set(table.values()) <= {"jessica", "sofia", "carlos", "gabe"}
-    assert set(data["owners"]) == set(data["from_thursday"])  # the same paths are guarded before and after
-    later = tuple(data["from_thursday"].items())
-    for path in ("ops/team.py", "ops/team_git.py", "ops/team_cli.py", "ops/team_hook.py", "ops/team_owners.json", ".claude/settings.json", "pyproject.toml", "CLAUDE.md"):
-        assert team.owner_of(later, path) == "jessica", path
-    assert team.owner_of(later, "ops/limits.py") == "sofia" and team.owner_of(later, "defence/gate.py") == "jessica"
-    assert team.owner_of(later, "attacks/x.py") == "carlos" and team.owner_of(later, "PLAN.md") is None
+    assert set(data) == {"note", "owners"}  # one table: there is no hand-over left to make
+    table = tuple(data["owners"].items())
+    assert all(team.entry_ok(entry) for entry in data["owners"]) and set(data["owners"].values()) == {"jessica"}
+    for path in ("ops/team.py", "ops/team_git.py", "ops/team_cli.py", "ops/team_hook.py", "ops/team_owners.json", ".claude/settings.json", "pyproject.toml", "uv.lock", "CLAUDE.md", "defence/gate.py"):
+        assert team.owner_of(table, path) == "jessica", path
+    for path in ("ops/limits.py", "ops/dispatch.py", "ops/queue.json", "ops/freeze.json", "targets/base.py", "recorder/http.py", "sentinel/repro.py", "attacks/check.py", "fanout/x.py",
+                 "suite/replay.py", "skills/x.md", "proof/conftest.py", "proof/test_gate.py", "notes/jessica-3/x.md", "PLAN.md", "SETUP.md"):
+        assert team.owner_of(table, path) is None, path
 
 
 # --- a person's halt (task 8.7)

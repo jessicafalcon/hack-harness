@@ -48,17 +48,17 @@ It shows each setting as set or missing, never the value.
 
 ## 4. Who you are
 
-| Person | Role | Stand-in | Session names | Your folders from Thursday |
+| Person | Role | Stand-in | Session names | Where you work |
 |---|---|---|---|---|
 | Jessica | Defence lead | Sofia | `jessica-1`, `jessica-2`, … | `defence/`, `suite/`, `skills/`, the team files, `CLAUDE.md` |
 | Sofia | Ops | Jessica | `sofia-1`, … | `targets/`, `ops/` (but for the team files), `recorder/`, `sentinel/` |
 | Carlos | Attack A | Gabe | `carlos-1`, … | `attacks/`, `fanout/` |
 | Gabe | Attack B | Carlos | `gabe-1`, … | none yet |
 
-- **For now every owned path is Jessica's** (since t110, 2026-12-10, at her word): the last column is the split that is kept for the hand-over, not who owns the folders today.
+- **The last column is where you work, not what you own** (since task 8.9, 2026-12-10). Nobody's yes is needed for a landing there.
 - **The stand-ins are a proposal.** Say on Thursday if yours does not suit you.
 - **A session name is you and a number,** one per agent session you have open. The part before the number is how the rules know whose session it is.
-- **The folders were handed over on 2026-12-10** (`ops/team_owners.json`): a landing in a folder that is another person's waits for that person's yes, and a landing in your own does not.
+- **A landing waits for Jessica's yes only when it changes** `defence/`, `CLAUDE.md`, `.claude/`, `pyproject.toml`, `uv.lock` or the team files (`ops/team.py`, `ops/team_cli.py`, `ops/team_git.py`, `ops/team_hook.py`, `ops/team_owners.json`). That is the whole owners table (`ops/team_owners.json`); everything else lands on the proof alone.
 - **`proof/`, the notes under `notes/` and the four written records** (`PLAN.md`, `DESIGN.md`, `FINDINGS.md`, `EXPOSURES.md`) belong to nobody, so no task waits for an approval to add its tests or its note.
 
 ## 5. What to read, and what your agent reads
