@@ -11,9 +11,9 @@
    "task": "t78"
   }
  ],
- "head": "e1c0d11d6dfb58479f05a2f51a234b176c4d7509",
+ "head": "91a22f609c3dec553db6fa64e147f99ef65051d9",
  "outside": [],
- "positions": 34,
+ "positions": 35,
  "tasks": [
   {
    "id": "t1",
@@ -555,8 +555,8 @@
     "CLAUDE.md",
     "notes/sofia-1/"
    ],
-   "status": "open"
+   "status": "landed"
   }
  ],
- "version": 79
+ "version": 80
 }
