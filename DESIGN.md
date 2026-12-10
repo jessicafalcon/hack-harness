@@ -556,6 +556,8 @@ Asked for by Jessica: agents and small sessions take most decisions, and people 
 
 **Attack-side tasks and the dispatcher (t148).** 5.5b waits for a session a person starts: confirmed by Jessica 2026-12-10 ("mark it"). A12 to A14 are in doubt for dispatched sessions, since the provider's safeguards stopped both tries on 5.5b. For Jessica to decide, not chosen: whether attack-side sessions run on another model, and whether A12 to A14 stay agent-run. The brief was not reworded to get past the flag.
 
+**A session the provider refused (t152).** The dispatcher recognises it from the session's printed output by fixed phrases, in code, says so in one sentence and leaves the entry for a person. For Jessica to confirm: a refusal uses all the entry's tries at once (the other way was one try); no exit code is relied on; the brief is never changed after a refusal.
+
 ## People
 
 **Assigned 2026-12-07 (task 6.1).** Jessica asked for the most intensive role and left the other three to be assigned arbitrarily.
@@ -704,6 +706,13 @@ The sentinel also reads the team ledger when `HARNESS_WATCH_TASK_MINUTES` is set
 - **Not built,** because what they would read does not exist: a loop at 80% of its budget, an empty queue (8.6b).
 - **A7** (30 minutes while building, 10 in the arena): confirmed by Jessica 2026-12-10.
 - **Chosen in the task, for Jessica to confirm:** the watchdog is part of the sentinel, not a second process, which makes the sentinel read the network, hence off until set; one setting both switches it on and is the limit; a waiting landing is called at once, and a halted session's task is not called slow; "refused twice" is counted per laptop by `land`, and a wait for an owner or a halt does not count; a remote that cannot be reached is reported and is not an alert; budgets and the empty queue are left for when they exist.
+
+**The queue in the watchdog (task 8.6b, first half, t154).** A7 is confirmed by Jessica 2026-12-10. With the watchdog on and the ledger read, two more alerts: `queue-empty` (no entry ready and none held) and `queue-unreadable` (the queue file breaks its rules). For Jessica to confirm:
+
+- "Empty" means no entry ready and none held; entries that wait do not count.
+- The empty-queue alert is said once per emptying, not once per cooldown (the other way was to repeat it like "down").
+- A broken queue file is an alert of its own. No alert when the checkout has no queue file.
+- The queue is read from the sentinel's own checkout, with no pull.
 
 ## Skill bank (decided: adopt, with guardrails)
 

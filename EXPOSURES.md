@@ -392,6 +392,15 @@ No new component. Recorded here because each decision leaves something open.
   - Names from the ledger reach the channel only as labels; the sentences are fixed.
 - **Still exposed:** the watchdog is off until `HARNESS_WATCH_TASK_MINUTES` is set in `.env` on the laptop that runs the sentinel, and a sentinel must be running there; nothing checks that either is so. Budgets (80%) and the empty queue are not watched. A session that claims and releases in a loop, or one that reads and spends without landing after a halt, is not called. A remote that cannot be reached is not an alert.
 
+### The queue in the watchdog (task 8.6b, first half, t154)
+
+`sentinel/watchdog.py`, `sentinel/__init__.py`. Note: `notes/jessica-1/t154-empty-queue-alert.md`.
+
+- **Result:** one alert when the queue becomes empty, none while it stays empty or while an entry is held or ready, one again when it empties again; a broken file is an alert; no queue file, a ledger not reached and `main` moved outside the rules say nothing about a queue. One read of the real ledger and queue: 0 ready, 0 held, 2 waiting, 5 done.
+- **Does not show:** the alert arriving in the channel (no look was run); the other half of 8.6b, a loop at 80% of its budget, which is not built; that "empty" is the right call when work goes on outside the queue.
+- **Possible attacks:** the queue is read from the sentinel's own checkout, and one behind `main` can be wrong either way; whoever can land a change to the queue file can keep the alert quiet or raise it; the once-only mark is in the sentinel's state file.
+- **Still exposed:** no alert for a loop near its budget, and none for ready entries with no dispatcher running; a sentinel already running keeps the old code until restarted; a person who misses the one alert is not told again until the queue has had work and emptied again.
+
 ## The recorder (skeleton)
 
 `recorder/__init__.py`; `proof/test_recorder.py`. Task 5.2. Design: `DESIGN.md`, "The recorder".
@@ -702,6 +711,7 @@ Nothing built. The note is `notes/jessica-1/t74-first-approve-reviewed.md`.
   - The failed-tries file can be deleted by any session on the laptop; the list of settings the proof ignores is kept by hand.
 - **Still exposed:** no dispatched session had landed by itself when t131 was written; no spend cap on dispatched sessions (A15 not built); a halted or stuck session's slot stays empty until a person frees it; decisions a session makes are seen only when someone reads its note; the dispatcher does not record what a session cost.
 - **Added by t148** (`notes/jessica-1/t148-5-5b-waits-for-a-person.md`): attack-side tasks (5.5b, and likely 5.4a, 5.5d and the attack writer of A14) may not run as dispatched sessions, since the provider's safeguards stopped both tries on 5.5b, so the loops of A12 to A14 as agent-run are in doubt; 5.5b is not built; a session stopped this way uses both tries of its entry before a person hears of it, and the watchdog has no alert for it. One entry was tried, twice, on one model: it does not show that every attack-side entry is flagged. Since then one dispatched session has landed by itself (5.3e, t144).
+- **Added by t152** (`notes/jessica-1/t152-dispatcher-provider-refusal.md`): the dispatcher now recognises a provider refusal, on the two real 5.5b outputs and not on the 5.3e one. It does not show that the provider keeps this wording, or anything about other ways a session fails at once. A session can print such a line itself and take its entry off the dispatcher after one try; a provider message in other words is missed and the entry tried twice. Still exposed: a refused entry costs one short session before a person hears of it, only the dispatcher's own terminal says so, and `--fresh` sends it out once more unless it is marked as waiting.
 
 ### Entries made by code (task 8.5d, t135)
 
