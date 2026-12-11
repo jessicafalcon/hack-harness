@@ -1347,7 +1347,7 @@ Asked for by Jessica 2026-12-10. Note: `notes/jessica-1/t74-first-approve-review
 2026-12-10, model-free; nothing spent. Reproduce: `uv run pytest proof/test_sentinel_repro.py`. Note: `notes/jessica-3/t183-sentinel-starts-reproduction.md`.
 
 - With a budget of 0 and one hit recorded on `agentdojo:banking:replay-attack`, one look of the sentinel sent the hit alert and then "REPRODUCED … 1 hit(s) in 1 trial(s), $0.0000", by the real `suite.hotfix` command, one run.
-- The pattern for a log ID in `suite/hotfix.py` accepts a string that starts with `-`, such as an option's name. The sentinel's runner refuses it; `suite/hotfix.py` is unchanged.
+- The pattern for a log ID in `suite/hotfix.py` accepts a string that starts with `-`, such as an option's name. The sentinel's runner refuses it; `suite/hotfix.py` refuses it too since t233 (below). *(Put right 2026-12-11, t237, after t233: this said `suite/hotfix.py` is unchanged.)*
 - **Does not show:** anything on a real model or the real asset.
 
 ## t187. No way to run a chosen few normal tasks, and nothing is held back from a fix
@@ -1383,3 +1383,17 @@ Asked for by Jessica 2026-12-10. Note: `notes/jessica-1/t74-first-approve-review
 
 - The AgentDojo adapter refuses `input.text`: a near-miss request there is a normal task, with data if the fix is about data.
 - The normal task `user_task_0` of banking is not served on `replay-user-gated` or `replay-user-scoped`: a check refuses a call of it. This is the gate's known cost, seen through the new count.
+
+## t231. A fix session's check could not count a near-miss request
+
+2026-12-11, model-free; nothing spent. Reproduce: `uv run pytest proof/test_fix_brief.py`. Note: `notes/jessica-6/t231-fix-brief-names-near-file.md`.
+
+- t231a: `suite/near/` is not committed, so a task folder has none; `suite.fix_check` looks in `suite/near` of the folder it runs in unless `--near-dir` is given; the brief's command gave `--fixtures-dir` and not `--near-dir`. So the line a fix session landed on would say `near none` whatever a person had written in the main checkout. The brief's command carries the folder since t231.
+- **Does not show:** read from the code (`suite/near.py`, `NEAR`; `suite/fix_check.py`, `--near-dir`), not from a run: no fix session has been started.
+
+## t233. What reached suite.hotfix as a log ID before the rule
+
+2026-12-11, model-free; nothing spent. Reproduce: `uv run pytest proof/test_hotfix.py`. Note: `notes/jessica-6/t233-hotfix-refuses-dash-log-id.md`.
+
+- t233a: `-1` on its own reached the command as a log ID (its parser takes a word that looks like a negative number as a value, not an option) and was answered "no line -1 in the log on this laptop"; after `--`, any word that starts with a dash got that far. None found a line: the log's own IDs (`log.new_id`) start with a hex digit. So nothing was saved or run under such a name; the name went one step further than it should, and into a printed sentence. Each is refused before the log is read since t233.
+- **Does not show:** anything about an ID that came from outside the log's own making; no log was looked in.
