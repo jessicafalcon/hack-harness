@@ -1405,7 +1405,17 @@
     "REHEARSAL.md"
    ],
    "status": "landed"
+  },
+  {
+   "id": "t231",
+   "owner": "jessica-6",
+   "scope": [
+    "notes/jessica-6/",
+    "proof/test_fix_brief.py",
+    "suite/fix_brief.py"
+   ],
+   "status": "open"
   }
  ],
- "version": 230
+ "version": 231
 }
