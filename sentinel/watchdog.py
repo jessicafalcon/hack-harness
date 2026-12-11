@@ -13,8 +13,14 @@ what agents cannot settle among themselves:
   a dispatcher then starts nothing, and only a person or code adding an entry, or a person lifting a wait, changes that.
 
 An overlapping claim is not here: `open` refuses it and the session takes other work. A halted session's
-task is not called slow: a person already stopped it. Not built yet, because what it reads does not exist:
-a loop at 80% of its budget (5.3d, 5.4a).
+task is not called slow: a person already stopped it.
+
+A loop at 80% of its budget (task 8.6b, second half; A7) is read here too and needs no ledger, so the sentinel
+asks for it on every look, whether or not the watchdog's setting is set: `budget_status` reads the attack
+side's budget file (`attacks/budget.py`: the attack writer and the fan-out) without its lock and makes no file,
+and `budget_levels` says which loops are at 80% or more and which are used up, for that file and for the
+sentinel's own reproductions (`HARNESS_SENTINEL_REPRO_USD` per cooldown). A loop with no budget set is refused
+everything and is not called: that is its state until a person gives it one.
 
 The queue is read from this checkout (`ops/queue.json`, and the files that say an entry is done), so a checkout
 behind `main` can call the queue empty or not empty wrongly; a dispatcher on the same laptop pulls every round. A
@@ -38,6 +44,59 @@ from ops.team_git import Outside, Repo
 ROOT = Path(__file__).resolve().parent.parent
 CLAIMED = re.compile(r"(t[0-9]+) claimed by ")
 REFUSED_TIMES = 2  # refused landings of one task before a person is called
+
+
+WARN_AT = 0.8  # the share of a budget at which a person is called (A7); attacks/budget.py holds the same number
+UNITS = ("attempts", "tokens", "usd")
+REPRODUCTION = "reproduction"  # the sentinel's own loop, beside those of attacks/budget.py
+
+
+def budget_status() -> dict:
+    """The attack side's budget per loop, as `attacks.budget.peek` gives it. Never raises and writes nothing:
+    a setting that is badly written is `{"readable": False, "badly_set": True}`, since the loops themselves then refuse."""
+    try:
+        from attacks import budget
+
+        return budget.peek(budget.Settings.from_env())
+    except ValueError:
+        return {"readable": False, "badly_set": True, "loops": {}}
+    except Exception:  # noqa: BLE001 - said in the answer
+        return {"readable": False, "loops": {}}
+
+
+def _amounts(caps, used) -> str:
+    """`50 of 200 attempts, $4.50 of $5.00`: numbers and fixed words only. '' if anything is not a number."""
+    parts = []
+    for unit in UNITS:
+        if unit in caps:
+            cap, have = caps[unit], used.get(unit)
+            if any(type(v) not in (int, float) or not 0 <= v <= 10**12 for v in (cap, have)) or not cap:
+                return ""
+            parts.append(f"${have:.2f} of ${cap:.2f}" if unit == "usd" else f"{int(have):,} of {int(cap):,} {unit}")
+    return ", ".join(parts)
+
+
+def budget_levels(status, reproduction: tuple[float, float] | None = None) -> list[dict]:
+    """Each loop that has a budget and is at 80% of it or more: {"loop", "percent", "what", "used_up"}.
+
+    `status` is what `budget_status` gave, and is trusted for nothing: a loop is left out unless its numbers are numbers.
+    `reproduction` is (dollars spent in this cooldown, dollars allowed per cooldown) for the sentinel's own loop."""
+    out = []
+    loops = status.get("loops") if isinstance(status, dict) and status.get("readable") is True else None
+    for loop, s in (loops.items() if isinstance(loops, dict) else ()):
+        if not isinstance(loop, str) or not isinstance(s, dict) or not s.get("set") or not isinstance(s.get("caps"), dict) or not isinstance(s.get("used"), dict):
+            continue
+        what = _amounts(s["caps"], s["used"])
+        if not what:
+            continue
+        share = max(s["used"][unit] / s["caps"][unit] for unit in UNITS if unit in s["caps"])
+        if share >= WARN_AT:
+            out.append({"loop": loop, "percent": int(share * 100), "what": what, "used_up": share >= 1})
+    if reproduction is not None:
+        spent, allowed = reproduction
+        if allowed > 0 and spent / allowed >= WARN_AT:
+            out.append({"loop": REPRODUCTION, "percent": int(spent / allowed * 100), "what": f"${spent:.2f} of ${allowed:.2f} in this cooldown", "used_up": spent >= allowed})
+    return out
 
 
 def _claim_times(repo: Repo, ledger_commit: str) -> dict[str, float]:

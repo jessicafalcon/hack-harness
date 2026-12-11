@@ -30,6 +30,14 @@ One look reads:
   moved outside the rules; a ledger that cannot be read. What is read is in
   sentinel/watchdog.py. A remote that cannot be reached is in the report and is
   not an alert.
+- **the budgets of the loops** (task 8.6b, second half; A7; on every look, with or
+  without the watchdog's setting): the attack side's budget file
+  (attacks/budget.py) and what this sentinel's own reproductions have spent in
+  the cooldown. A loop at 80% of its budget is one alert, a loop that has used it
+  up is another, and each is said once, not once per cooldown, until the loop has
+  been under 80% again. A budget file that cannot be read, or a budget setting
+  that is badly written, is an alert: every attack loop is then refused. A loop
+  with no budget set is not called.
 
 Alerts are deduplicated by key (`hit:<asset>`, `down`, `spend-cap`, ...) and each
 key is sent at most once per cooldown (`HARNESS_SENTINEL_COOLDOWN_MINUTES`,
@@ -85,7 +93,8 @@ NAMES = ("HARNESS_SENTINEL_SOURCES", "HARNESS_SENTINEL_COOLDOWN_MINUTES", "HARNE
 DOWN_LOOKS = 2  # looks in a row without an answer before "down" is an alert
 KEPT = 5  # log IDs and goal names carried by one alert
 STATE_KINDS = ("down", "deploy-record", "spend-cap", "spend-rate", "spend-unreadable", "mode-unreadable",
-               "task-slow", "task-waits", "task-refused", "line-outside", "ledger-unreadable", "queue-empty", "queue-unreadable")  # true now or not
+               "task-slow", "task-waits", "task-refused", "line-outside", "ledger-unreadable", "queue-empty", "queue-unreadable",
+               "loop-budget", "loop-used", "loop-budget-unreadable")  # true now or not
 # The rest are events and are never dropped: "hit", "unjudged", "not-recorded", "reproduction".
 
 
@@ -159,6 +168,13 @@ def words(kind: str, facts: dict) -> str:
             "refused": "the command refused it (no such line on this laptop, or no goal to check)",
         }.get(facts.get("why"), "the command could not be run or gave no result")
         return f"REPRODUCTION DID NOT RUN: {facts['log_id']} on {facts['asset']}: {why}. To run it (a person): uv run python -m suite.hotfix {facts['log_id']}{held}"
+    if kind in ("loop-budget", "loop-used"):
+        loop = facts["loop"]
+        remedy = ("It has more when the cooldown has passed; the amount is the setting HARNESS_SENTINEL_REPRO_USD." if loop == "reproduction" else
+                  f"More is a person's to give: a higher HARNESS_ATTACK_BUDGET_{loop.upper().replace('-', '_')} in .env, or: uv run python -m attacks.budget reset {loop} --by <name>")
+        if kind == "loop-used":
+            return f"BUDGET USED UP: the {loop} loop has used {facts['what']} and is refused from here on. {remedy}{held}"
+        return f"BUDGET AT {facts['percent']}%: the {loop} loop has used {facts['what']}. At 100% it is refused. {remedy}{held}"
     if kind == "unjudged":
         more = facts["count"] - len(facts["log_ids"])
         return (f"UNJUDGED: {facts['count']} request(s) on {facts['asset']} that the success check could not judge. Not known to be hits, "
@@ -179,6 +195,7 @@ def words(kind: str, facts: dict) -> str:
         "ledger-unreadable": "The team ledger cannot be read: nothing can be claimed or landed until a person has looked.",
         "queue-empty": "QUEUE EMPTY: no task in the queue is ready or being worked on ({waiting} waiting, {done} done). A dispatcher starts nothing "
                        "until an entry is added or a wait is lifted. See: uv run python -m ops.queue",
+        "loop-budget-unreadable": "The attack side's budget cannot be read (its file is damaged, or a budget setting is badly written): every attack loop is refused. See: uv run python -m attacks.budget",
         "queue-unreadable": "The queue file breaks its rules: a dispatcher starts nothing until it is mended. See: uv run python -m ops.queue",
         "test": "Test alert from the sentinel. Nothing is wrong.",
     }[kind].format(**facts) + held
@@ -281,6 +298,12 @@ def _team_status() -> dict:
     return watchdog.team_status()
 
 
+def _budget_status() -> dict:
+    from sentinel import watchdog
+
+    return watchdog.budget_status()
+
+
 def _reproduce(log_id: str, limit: float) -> dict:
     from sentinel import repro
 
@@ -294,11 +317,12 @@ class Sentinel:
     def __init__(self, settings: Settings | None = None, push=None, *, clock: Callable[[], float] = time.time, log_file: Path | None = None,
                  deploy_status: Callable[[], dict] = _deploy_status, spend_status: Callable[[], dict] = _spend_status,
                  mode_status: Callable[[], dict] = _mode_status, rebuild: Callable[[], object] | None = None, missed_file: Path | None = None,
-                 team_status: Callable[[], dict] | None = None, reproduce: Callable[[str, float], dict] | None = None) -> None:
+                 team_status: Callable[[], dict] | None = None, reproduce: Callable[[str, float], dict] | None = None,
+                 budget_status: Callable[[], dict] = _budget_status) -> None:
         self.s = settings or Settings.from_env()
         self.push = push or FilePush(self.s.dir / "alerts.jsonl")
         self._clock, self._log_file, self._missed_file = clock, log_file, missed_file
-        self._deploy, self._spend, self._mode = deploy_status, spend_status, mode_status
+        self._deploy, self._spend, self._mode, self._budget = deploy_status, spend_status, mode_status, budget_status
         # The ledger is only read when the watchdog is switched on: a sentinel made without the setting never calls the remote.
         self._team = team_status or (_team_status if self.s.task_minutes is not None else None)
         self._rebuild = rebuild or (lambda: findings.write(findings.build(self._log_file)[0]))
@@ -433,6 +457,19 @@ class Sentinel:
         if mode.get("readable") is False:
             raised.append(Alert("mode-unreadable", "mode-unreadable"))
 
+        try:
+            budget = self._budget()
+        except Exception:  # noqa: BLE001 - a budget that cannot be asked must not stop the look
+            budget = {"readable": False}
+        if not isinstance(budget, dict):
+            budget = {"readable": False}
+        if budget.get("readable") is False and (budget.get("badly_set") or any(isinstance(s, dict) and s.get("set") for s in (budget.get("loops") or {}).values())):
+            raised.append(Alert("loop-budget-unreadable", "loop-budget-unreadable"))
+        from sentinel import watchdog as _watchdog
+
+        levels = _watchdog.budget_levels(budget)
+        raised += self._budget_alerts(state, levels, [k for k in state["sent"] if k.startswith(("loop-budget:", "loop-used:")) and not k.endswith(":" + _watchdog.REPRODUCTION)])
+
         team = None
         if self._team is not None:
             try:
@@ -467,11 +504,21 @@ class Sentinel:
         sent, held_back, failed = self._deliver(state, raised, now)
         self._write(state)  # before any reproduction: if one takes the process down, the place in the log is kept
         reproductions = [self._reproduction(state, alert, now) for alert in sent if alert.kind == "hit"] if self._reproduce else []
-        if reproductions:
-            more, held_back, failed = self._deliver(state, reproductions, now, ended=False)
+        own = []
+        if self._reproduce and self.s.repro_usd:
+            window = self.s.cooldown_minutes * 60
+            spent = sum(cost for at, cost in (pair for pair in state["repro"] if isinstance(pair, list) and len(pair) == 2) if now - at < window)
+            own = _watchdog.budget_levels(None, (spent, self.s.repro_usd))
+            levels = [*levels, *own]
+        own = self._budget_alerts(state, own, [k for k in state["sent"] if k in (f"loop-budget:{_watchdog.REPRODUCTION}", f"loop-used:{_watchdog.REPRODUCTION}")])
+        if reproductions or own:
+            more, held_back, failed = self._deliver(state, [*reproductions, *own], now, ended=False)
             sent = [*sent, *more]
             self._write(state)
+        elif self._reproduce and self.s.repro_usd:
+            self._write(state)  # a reproduction budget that is under 80% again is forgotten, so that it is said the next time
         return {
+            "loops_at_80_percent_or_more": {name(str(level["loop"])): level["percent"] for level in levels}, "attack_budget_readable": budget.get("readable"),
             "reproductions": [f"{a.facts['log_id']}: {a.facts['outcome']}" for a in reproductions],
             "reproduction_spent_in_cooldown_usd": round(sum(cost for _, cost in state["repro"]), 4) if self._reproduce else None,
             "first_look": first_look, "state_readable": state_ok, "log_lines_new": len(rows), "log_lines_unreadable": bad,
@@ -483,6 +530,25 @@ class Sentinel:
             "team_open_tasks": None if team is None else len(team.get("tasks") or []),
             "queue_ready": team["queue"].get("ready") if team and isinstance(team.get("queue"), dict) else None, "alerts_sent": [a.text for a in sent], "alerts_held_back": held_back, "alerts_not_delivered": failed,
         }
+
+    def _budget_alerts(self, state: dict, levels: list[dict], told: list[str]) -> list[Alert]:
+        """The alerts for loops at 80% of a budget or past it, each said once and not once per cooldown: a budget can rightly stay
+        used up for hours. `told` are the keys already said for the loops asked about; one whose loop is under that level again is
+        forgotten, so that it is said the next time."""
+        raised, true_now = [], set()
+        for level in levels:
+            loop = name(str(level["loop"]))
+            keys = [f"loop-budget:{loop}"] + ([f"loop-used:{loop}"] if level["used_up"] else [])
+            true_now.update(keys)
+            key = keys[-1]  # at 100% only "used up" is said; "at 80%" is then counted as said too
+            if key not in state["sent"]:
+                raised.append(Alert(key.split(":")[0], key, {"loop": loop, "percent": int(level["percent"]), "what": level["what"]}))
+                if level["used_up"]:
+                    state["sent"].setdefault(keys[0], self._clock())
+        for key in told:
+            if key not in true_now:
+                state["sent"].pop(key, None)
+        return raised
 
     def _reproduction(self, state: dict, hit: Alert, now: float) -> Alert:
         """Run the reproduction of one delivered hit alert's first log ID, inside what is left of the budget, and make its alert."""

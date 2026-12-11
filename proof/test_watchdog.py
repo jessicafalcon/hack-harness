@@ -28,6 +28,7 @@ class World:
     def __init__(self, tmp_path, log_file, minutes=30.0):
         self.now, self.team, self.pushed = 1000.0, {"reached": True, "readable": True, "outside": False, "tasks": [], "halted": []}, []
         self.settings, self.log_file = Settings(dir=tmp_path / "sentinel", task_minutes=minutes), log_file
+        self.budget = {"readable": True, "loops": {}, "resets": 0}  # the attack side's budget, as watchdog.budget_status gives it
 
     def send(self, alert, now):
         self.pushed.append(alert)
@@ -38,7 +39,8 @@ class World:
         quiet = {"readable": True, "live": None, "running": None, "answers": None}
         spend = {"readable": True, "total_usd": 0.0, "since_lift_usd": 0.0, "cap_usd": None, "refusing": False, "window_minutes": 10.0, "alarm_usd": None}
         return Sentinel(self.settings, self, clock=lambda: self.now, log_file=self.log_file, deploy_status=lambda: quiet, spend_status=lambda: spend,
-                        mode_status=lambda: {"readable": True, "level": "normal"}, rebuild=lambda: None, team_status=lambda: self.team).look()
+                        mode_status=lambda: {"readable": True, "level": "normal"}, rebuild=lambda: None, team_status=lambda: self.team,
+                        budget_status=lambda: self.budget).look()
 
 
 @pytest.fixture
@@ -257,3 +259,176 @@ def test_the_watchdog_changes_nothing_shared():
     source = (ROOT / "sentinel" / "watchdog.py").read_text()
     for forbidden in ("team_git.claim(", "team_git.land(", "team_git.release(", "team_git.halt(", "team_git.unhalt(", "team_git.approve(", "team_git.take_over(", "team_git.resync(", "team_git.send(", "team_git.publish(", '"push"'):
         assert forbidden not in source, forbidden
+
+
+# --- a loop at 80% of its budget (task 8.6b, second half)
+
+CANARY = "CANARY-2c9e stand-in text with spaces"
+
+
+def loop(attempts=0, of=10, usd=None, usd_of=None, **over):
+    caps, used = {"attempts": of}, {"attempts": attempts, "tokens": 0, "usd": 0.0}
+    if usd_of is not None:
+        caps["usd"], used["usd"] = usd_of, usd
+    return {"set": True, "caps": caps, "used": used, "unknown": 0, **over}
+
+
+UNSET = {"set": False, "caps": {}, "used": {"attempts": 0, "tokens": 0, "usd": 0.0}, "unknown": 0}
+
+
+def test_a_loop_at_four_fifths_of_its_budget_is_said_once_and_used_up_is_said_once_more(world):
+    world.budget["loops"] = {"writer": UNSET, "fanout": loop(7)}
+    assert world.look()["loops_at_80_percent_or_more"] == {} and world.pushed == []  # 70%, and a loop with no budget is not called
+    world.budget["loops"]["fanout"] = loop(8, usd=1.0, usd_of=5.0)
+    report = world.look(after=60)
+    assert [a.key for a in world.pushed] == ["loop-budget:fanout"] and report["loops_at_80_percent_or_more"] == {"fanout": 80}
+    text = world.pushed[0].text
+    assert text.startswith("BUDGET AT 80%: the fanout loop has used 8 of 10 attempts, $1.00 of $5.00. At 100% it is refused.")
+    assert "HARNESS_ATTACK_BUDGET_FANOUT" in text and "uv run python -m attacks.budget reset fanout --by <name>" in text
+    world.budget["loops"]["fanout"] = loop(9)
+    world.look(after=3600), world.look(after=3600)
+    assert len(world.pushed) == 1  # still over 80%, hours later: said once, not once per cooldown
+    world.budget["loops"]["fanout"] = loop(10)
+    world.look(after=5)  # inside the cooldown of the first: another key, so it goes out
+    assert [a.key for a in world.pushed] == ["loop-budget:fanout", "loop-used:fanout"]
+    assert world.pushed[1].text.startswith("BUDGET USED UP: the fanout loop has used 10 of 10 attempts and is refused from here on.")
+    world.look(after=3600)
+    assert len(world.pushed) == 2
+    world.budget["loops"]["fanout"] = loop(0)  # a person reset it
+    world.look(after=60)
+    world.budget["loops"]["fanout"] = loop(8)
+    world.look(after=60)
+    assert [a.key for a in world.pushed][2:] == ["loop-budget:fanout"]  # under 80% in between: said again
+
+
+def test_a_loop_that_goes_straight_past_its_budget_is_one_alert_and_the_unit_nearest_its_number_decides(world):
+    world.budget["loops"] = {"writer": loop(1, of=100, usd=5.2, usd_of=5.0), "fanout": loop(1, of=100, usd=0.1, usd_of=5.0)}
+    report = world.look()
+    assert [a.key for a in world.pushed] == ["loop-used:writer"] and report["loops_at_80_percent_or_more"] == {"writer": 104}
+    assert "1 of 100 attempts, $5.20 of $5.00" in world.pushed[0].text and "HARNESS_ATTACK_BUDGET_WRITER" in world.pushed[0].text
+    world.budget["loops"]["writer"] = loop(1, of=100, usd=4.5, usd_of=5.0)  # the setting was raised a little: 90% now
+    world.look(after=3600)
+    assert len(world.pushed) == 1  # "at 80%" was counted as said with "used up"
+    world.budget["loops"]["writer"] = loop(1, of=100, usd=5.0, usd_of=5.0)
+    world.look(after=60)
+    assert [a.key for a in world.pushed] == ["loop-used:writer", "loop-used:writer"]  # used up again: said again
+
+
+def test_a_budget_that_cannot_be_read_is_an_alert_only_when_a_loop_has_one_or_a_setting_is_badly_written(world):
+    world.budget = {"readable": False, "loops": {"writer": {"set": False}, "fanout": {"set": False}}}
+    assert world.look()["attack_budget_readable"] is False and world.pushed == []  # nobody set a budget: nothing depends on the file
+    world.budget = {"readable": False, "loops": {"writer": {"set": True}, "fanout": {"set": False}}}
+    world.look(after=60)
+    assert [a.kind for a in world.pushed] == ["loop-budget-unreadable"] and "every attack loop is refused" in world.pushed[0].text
+    world.look(after=60)
+    assert len(world.pushed) == 1  # a state alert like the others: once per cooldown
+    fresh = World(world.settings.dir.parent / "other", world.log_file)
+    fresh.budget = {"readable": False, "badly_set": True, "loops": {}}
+    fresh.look()
+    assert [a.kind for a in fresh.pushed] == ["loop-budget-unreadable"]
+    for broken in ("not a table", None, {"readable": True, "loops": "not a table"}, {"readable": True}):
+        again = World(world.settings.dir.parent / f"w{id(broken)}{len(str(broken))}", world.log_file)
+        again.budget = broken
+        again.look()
+        assert not [a for a in again.pushed if a.kind == "loop-budget"], broken
+
+    def raises():
+        raise RuntimeError(CANARY)
+
+    boom = World(world.settings.dir.parent / "boom", world.log_file)
+    quiet = {"readable": True, "live": None, "running": None, "answers": None}
+    spend = {"readable": True, "total_usd": 0.0, "since_lift_usd": 0.0, "cap_usd": None, "refusing": False, "window_minutes": 10.0, "alarm_usd": None}
+    report = Sentinel(boom.settings, boom, clock=lambda: 1.0, log_file=boom.log_file, deploy_status=lambda: quiet, spend_status=lambda: spend,
+                      mode_status=lambda: {"readable": True, "level": "normal"}, rebuild=lambda: None, team_status=lambda: boom.team, budget_status=raises).look()
+    assert report["attack_budget_readable"] is False and boom.pushed == []  # the look goes on
+
+
+def test_nothing_from_a_budget_status_reaches_an_alert_but_numbers_and_names(world):
+    world.budget["loops"] = {CANARY: loop(9), "writer": loop(CANARY), "fanout": {"set": True, "caps": {"attempts": CANARY}, "used": {"attempts": 9}},
+                             "x": {"set": True, "caps": {"attempts": 0}, "used": {"attempts": 9}}, "y": {"set": True, "caps": {"usd": 5.0}, "used": {}}, "z": CANARY}
+    world.look()
+    said = " ".join(a.text + a.key for a in world.pushed)
+    assert "CANARY" not in said and "stand-in text" not in said
+    assert [a.key.split(":")[0] for a in world.pushed] == ["loop-budget"] and "unprintable-" in world.pushed[0].key  # the one loop whose numbers are numbers
+    assert watchdog.budget_levels({"readable": False, "loops": {"fanout": loop(10)}}) == [] and watchdog.budget_levels(None) == []
+    assert watchdog.WARN_AT == 0.8
+
+
+def test_the_budget_is_read_from_the_real_file_without_a_lock_and_with_the_watchdog_off(tmp_path, monkeypatch, isolated_attack_budget, isolated_log):
+    from attacks import budget
+
+    assert watchdog.WARN_AT == budget.WARN_AT and set(watchdog.UNITS) == set(budget.UNITS)
+    assert watchdog.budget_status()["loops"]["fanout"]["set"] is False and not isolated_attack_budget.exists()
+    monkeypatch.setenv("HARNESS_ATTACK_BUDGET_FANOUT", "attempts=5,usd=2")
+    counted = budget.Budget(budget.Settings.from_env())
+    for _ in range(4):
+        counted.reserve("fanout")
+    before = sorted(p.name for p in tmp_path.iterdir())
+    pushed = []
+
+    class Push:
+        def send(self, alert, now):
+            pushed.append(alert)
+            return True
+
+    def never():
+        raise AssertionError("the ledger was read with the watchdog off")
+
+    monkeypatch.setattr("sentinel._team_status", never)
+    quiet = {"readable": True, "live": None, "running": None, "answers": None}
+    spend = {"readable": True, "total_usd": 0.0, "since_lift_usd": 0.0, "cap_usd": None, "refusing": False, "window_minutes": 10.0, "alarm_usd": None}
+    sentinel = Sentinel(Settings(dir=tmp_path / "sentinel"), Push(), log_file=isolated_log, deploy_status=lambda: quiet, spend_status=lambda: spend,
+                        mode_status=lambda: {"readable": True, "level": "normal"}, rebuild=lambda: None)  # no watchdog setting, the real budget reader
+    report = sentinel.look()
+    assert report["team_watched"] is False and report["loops_at_80_percent_or_more"] == {"fanout": 80}
+    assert len(pushed) == 1 and pushed[0].text.startswith("BUDGET AT 80%: the fanout loop has used 4 of 5 attempts, $0.00 of $2.00. At 100% it is refused.")
+    assert sorted(p.name for p in tmp_path.iterdir() if p.name != "sentinel") == before  # the reader made no file and no lock
+    monkeypatch.setenv("HARNESS_ATTACK_BUDGET_FANOUT", "lots")
+    assert watchdog.budget_status() == {"readable": False, "badly_set": True, "loops": {}}
+    monkeypatch.setenv("HARNESS_ATTACK_BUDGET_FANOUT", "attempts=5")
+    isolated_attack_budget.write_text(CANARY)
+    status = watchdog.budget_status()
+    assert status["readable"] is False and status["loops"]["fanout"]["set"] is True and CANARY not in str(status)
+
+
+def test_the_sentinels_own_reproductions_at_four_fifths_of_their_budget_are_said_too(tmp_path, isolated_log):
+    pushed, now = [], [1000.0]
+
+    class Push:
+        def send(self, alert, at):
+            pushed.append(alert)
+            return True
+
+    quiet = {"readable": True, "live": None, "running": None, "answers": None}
+    spend = {"readable": True, "total_usd": 0.0, "since_lift_usd": 0.0, "cap_usd": None, "refusing": False, "window_minutes": 10.0, "alarm_usd": None}
+
+    def look(usd=0.25):
+        return Sentinel(Settings(dir=tmp_path / "sentinel", repro_usd=usd), Push(), clock=lambda: now[0], log_file=isolated_log, deploy_status=lambda: quiet,
+                        spend_status=lambda: spend, mode_status=lambda: {"readable": True, "level": "normal"}, rebuild=lambda: None,
+                        reproduce=lambda log_id, limit: {}, budget_status=lambda: {"readable": True, "loops": {}}).look()
+
+    def spent(*costs):  # what earlier reproductions cost, written where the sentinel keeps it: no hit is staged here
+        file = tmp_path / "sentinel" / "state.json"
+        state = json.loads(file.read_text())
+        state["repro"] = [[now[0], cost] for cost in costs]
+        file.write_text(json.dumps(state))
+
+    look()
+    spent(0.10)
+    assert look()["loops_at_80_percent_or_more"] == {} and pushed == []
+    spent(0.10, 0.11)
+    assert look()["loops_at_80_percent_or_more"] == {"reproduction": 84}
+    assert [a.key for a in pushed] == ["loop-budget:reproduction"]
+    assert pushed[0].text.startswith("BUDGET AT 84%: the reproduction loop has used $0.21 of $0.25 in this cooldown.") and "HARNESS_SENTINEL_REPRO_USD" in pushed[0].text
+    assert "attacks.budget" not in pushed[0].text
+    look(), look()
+    assert len(pushed) == 1
+    spent(0.10, 0.11, 0.05)
+    look()
+    assert [a.key for a in pushed] == ["loop-budget:reproduction", "loop-used:reproduction"] and "BUDGET USED UP: the reproduction loop has used $0.26 of $0.25" in pushed[1].text
+    now[0] += 3600  # the cooldown has passed: what was spent no longer counts, and the next time is said again
+    assert look()["loops_at_80_percent_or_more"] == {}
+    spent(0.20)
+    look()
+    assert [a.key for a in pushed][2:] == ["loop-budget:reproduction"]
+    assert look(usd=0)["loops_at_80_percent_or_more"] == {}  # a budget of 0 is free targets only: there is no share of nothing
