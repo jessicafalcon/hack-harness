@@ -22,9 +22,9 @@
   }
  ],
  "halted": [],
- "head": "ed9f2298fd1bb63134036c1a185a43d57169a649",
+ "head": "1e2e38d3f93540c05d03e82fad0ac7d82c0b9603",
  "outside": [],
- "positions": 132,
+ "positions": 133,
  "tasks": [
   {
    "id": "t1",
@@ -1805,8 +1805,8 @@
     "ops/autodeploy.py",
     "proof/test_autodeploy.py"
    ],
-   "status": "open"
+   "status": "landed"
   }
  ],
- "version": 303
+ "version": 304
 }
