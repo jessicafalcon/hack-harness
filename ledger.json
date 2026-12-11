@@ -1496,7 +1496,20 @@
     "PLAN.md"
    ],
    "status": "landed"
+  },
+  {
+   "id": "t247",
+   "owner": "jessica-6",
+   "scope": [
+    ".env.example",
+    "notes/jessica-6/",
+    "ops/dispatch.py",
+    "ops/env.py",
+    "proof/conftest.py",
+    "proof/test_dispatch.py"
+   ],
+   "status": "open"
   }
  ],
- "version": 246
+ "version": 247
 }
