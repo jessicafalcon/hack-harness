@@ -22,9 +22,9 @@
   }
  ],
  "halted": [],
- "head": "62931db1f4358b9ae9ad5096c65f7c1498d03044",
+ "head": "a6067238798c0e0f82e8b621ee330c067cf18236",
  "outside": [],
- "positions": 128,
+ "positions": 129,
  "tasks": [
   {
    "id": "t1",
@@ -1762,8 +1762,8 @@
     "proof/test_fanout_pace.py",
     "proof/test_limits.py"
    ],
-   "status": "open"
+   "status": "landed"
   }
  ],
- "version": 295
+ "version": 296
 }
