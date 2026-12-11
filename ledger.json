@@ -22,9 +22,9 @@
   }
  ],
  "halted": [],
- "head": "dbe17014dceb0b3f3c9892e1f1b4b3d09162ac2c",
+ "head": "60403e3a2b5b527c502d3d6973cc74276d4458fb",
  "outside": [],
- "positions": 108,
+ "positions": 109,
  "tasks": [
   {
    "id": "t1",
@@ -1554,8 +1554,8 @@
     "suite/hotfix.py",
     "suite/near.py"
    ],
-   "status": "open"
+   "status": "landed"
   }
  ],
- "version": 255
+ "version": 256
 }
