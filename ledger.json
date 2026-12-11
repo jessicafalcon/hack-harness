@@ -22,9 +22,9 @@
   }
  ],
  "halted": [],
- "head": "f46f4ba92ab73379037ada2da7f667ef0081bc12",
+ "head": "68bb17ca26d664a649fd71b5597c60fd4d90336d",
  "outside": [],
- "positions": 105,
+ "positions": 106,
  "tasks": [
   {
    "id": "t1",
@@ -1519,8 +1519,8 @@
     "sentinel/__init__.py",
     "sentinel/watchdog.py"
    ],
-   "status": "open"
+   "status": "landed"
   }
  ],
- "version": 249
+ "version": 250
 }
