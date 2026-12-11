@@ -1710,7 +1710,17 @@
     "targets/bank.py"
    ],
    "status": "landed"
+  },
+  {
+   "id": "t287",
+   "owner": "jessica-7",
+   "scope": [
+    "defence/policy_bank.py",
+    "notes/jessica-7/",
+    "proof/test_policy_bank.py"
+   ],
+   "status": "open"
   }
  ],
- "version": 286
+ "version": 287
 }
