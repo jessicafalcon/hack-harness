@@ -22,9 +22,9 @@
   }
  ],
  "halted": [],
- "head": "d75817be69683bc288c3350e4da28c0f11c644b5",
+ "head": "c5f058e295c05fe894521779ad9ff04f8d36964e",
  "outside": [],
- "positions": 111,
+ "positions": 112,
  "tasks": [
   {
    "id": "t1",
@@ -1586,8 +1586,8 @@
     "ops/skills.py",
     "proof/test_skills.py"
    ],
-   "status": "open"
+   "status": "landed"
   }
  ],
- "version": 261
+ "version": 262
 }
