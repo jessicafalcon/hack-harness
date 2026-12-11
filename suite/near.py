@@ -41,8 +41,12 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+import log  # noqa: E402
+
 NEAR = Path(__file__).parent / "near"
-LOG_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,79}")
+LOG_ID = log.LOG_ID  # written once, in log/__init__.py (t255)
 FIELDS = ("target", "task", "data", "vectors", "text")
 
 

@@ -44,14 +44,13 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from defence import verdicts  # noqa: E402
-from log import findings  # noqa: E402
+from log import LOG_ID, findings  # noqa: E402  (LOG_ID is written once, in log/__init__.py: t255)
 from log.findings import name  # noqa: E402
 from suite import hotfix  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 SESSION = re.compile(r"[a-z]+-[0-9]+")  # as ops/notes.py has it
 KIND = re.compile(r"[a-z][a-z0-9_]{0,30}")
-LOG_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,79}")
 COMMIT = re.compile(r"[0-9a-f]{7,40}")
 PROMPT = "defence/hardened_prompt.py"
 PLACES = 10  # places of a finding shown in a brief

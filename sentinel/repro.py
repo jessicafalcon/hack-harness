@@ -24,10 +24,12 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 
+import log
+
 ROOT = Path(__file__).resolve().parent.parent
 COMMAND = (sys.executable, "-m", "suite.hotfix")
 SECONDS = 120  # a reproduction that takes longer is stopped; the next look waits at most this long
-LOG_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,79}")  # as suite.hotfix has it, but never starting with "-": that would be read as an option
+LOG_ID = log.LOG_ID  # never starting with "-": that would be read as an option. Written once, in log/__init__.py (t255)
 COUNTS = re.compile(r"(\d{1,6}) hit\(s\) in (\d{1,6}) trial\(s\), (\d{1,6}) that did not run, \$(\d{1,6}\.\d{1,6})")
 NEEDS_A_LIMIT = "may run a real model"  # what suite.hotfix says when it refuses a target for want of a limit
 

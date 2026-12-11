@@ -13,6 +13,7 @@ from __future__ import annotations
 import fcntl
 import json
 import os
+import re
 import secrets
 import time
 from collections.abc import Iterator
@@ -28,6 +29,13 @@ PAYLOAD_FIELDS = ("input", "response", "tool_calls", "tool_results")
 
 def log_path() -> Path:
     return Path(os.environ.get("HARNESS_LOG", DEFAULT_PATH))
+
+
+# What a log ID looks like, for every command that takes one from a person, an alert or a file (t255; the rule is t233's):
+# a letter or digit first, then letters, digits, `_` and `-`, at most 80 in all. Never starting with `-`: such a word is
+# read as an option by whatever command it is next handed to. `new_id` below makes IDs that fit. This is the one place
+# the pattern is written; suite/hotfix.py, suite/near.py, suite/fix_brief.py, suite/fix_check.py and sentinel/repro.py use it.
+LOG_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,79}")
 
 
 def new_id() -> str:

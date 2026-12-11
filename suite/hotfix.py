@@ -39,10 +39,7 @@ from log.findings import name  # noqa: E402
 from suite import replay  # noqa: E402
 
 SOURCE = "hotfix"
-# A log ID as the log makes them (`log.new_id`) and as a person may name one: letters, digits, `_` and `-`, at most 80,
-# and never starting with `-` (t233): such a word is read as an option by whatever command it is next handed to.
-# sentinel/repro.py, suite/near.py and suite/fix_brief.py hold the same pattern; the proof keeps the four alike.
-LOG_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,79}")
+LOG_ID = log.LOG_ID  # never starting with `-` (t233); written once, in log/__init__.py (t255)
 
 
 def known_free(target: str) -> bool:

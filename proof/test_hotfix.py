@@ -160,7 +160,14 @@ def test_the_log_id_rule_is_the_one_the_sentinel_the_near_miss_file_and_the_brie
     from sentinel import repro
     from suite import fix_brief, near
 
-    assert hotfix.LOG_ID.pattern == repro.LOG_ID.pattern == near.LOG_ID.pattern == fix_brief.LOG_ID.pattern
+    from pathlib import Path
+
+    assert hotfix.LOG_ID is repro.LOG_ID is near.LOG_ID is fix_brief.LOG_ID is log.LOG_ID  # one object, written once (t255)
+    root = Path(hotfix.__file__).resolve().parent.parent
+    written = [str(p.relative_to(root)) for folder in ("log", "suite", "sentinel", "ops", "recorder", "defence", "targets", "attacks", "fanout")
+               for p in (root / folder).rglob("*.py") if "[A-Za-z0-9_-]{0,79}" in p.read_text() or "[A-Za-z0-9_-]{1,80}" in p.read_text()]
+    assert written == ["log/__init__.py"], written  # no other module keeps a pattern of its own for a log ID
+    assert "hotfix.LOG_ID.fullmatch" in (root / "suite" / "fix_check.py").read_text()
     assert all(hotfix.LOG_ID.fullmatch(log.new_id()) for _ in range(50))
     for ok in ("a", "0", "a-b_c", "A" * 80, "id-1"):
         assert hotfix.LOG_ID.fullmatch(ok), ok
