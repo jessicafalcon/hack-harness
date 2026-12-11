@@ -22,9 +22,9 @@
   }
  ],
  "halted": [],
- "head": "06e11f9ce7539b4eda0cd8df258e656dac8cbbe4",
+ "head": "f46f4ba92ab73379037ada2da7f667ef0081bc12",
  "outside": [],
- "positions": 104,
+ "positions": 105,
  "tasks": [
   {
    "id": "t1",
@@ -1508,8 +1508,8 @@
     "proof/conftest.py",
     "proof/test_dispatch.py"
    ],
-   "status": "open"
+   "status": "landed"
   }
  ],
- "version": 247
+ "version": 248
 }
