@@ -129,3 +129,47 @@ def test_the_command_lists_what_is_wrong_by_file_and_reads_only(tmp_path, capsys
     source = (ROOT / "ops" / "skills.py").read_text().split('"""', 2)[2]
     for word in ("subprocess", "os.system", "write_text", "open(", "anthropic", "import log", "targets"):
         assert word not in source, word  # it runs no command, writes nothing and reads no log
+
+
+# --- the list of a person's commands, held against "Commands" in CLAUDE.md (t261)
+
+PERSONS = "for a person in their own terminal only"
+
+
+def persons_commands(text: str) -> set[tuple[str, str]]:
+    """(module, first word) of every command the "Commands" section gives to a person with the sentence above.
+    The words are those in backticks in that sentence; a sentence with none means the line's own command."""
+    import re
+
+    found = set()
+    for line in text.split("\n## Commands\n", 1)[1].splitlines():
+        own = re.match(r"- `uv run python -m ([a-z_.]+)((?: [^`]*)?)`", line)
+        if not own or PERSONS not in line.lower():
+            continue
+        for sentence in re.split(r"(?<=[.])\s+", line):
+            if PERSONS not in sentence.lower():
+                continue
+            words = [t.split()[0] for t in re.findall(r"`([^`]+)`", sentence)]
+            words = [w for w in words if re.fullmatch(r"[a-z][a-z-]*", w)] or own.group(2).split()[:1]
+            found |= {(own.group(1), w) for w in words}
+    return found
+
+
+def test_every_command_the_rules_file_gives_to_a_person_is_refused_as_a_check():
+    found = persons_commands((ROOT / "CLAUDE.md").read_text())
+    known = {("ops.spend", "lift"), ("attacks.budget", "reset"), ("ops.mode", "set"), ("ops.deploy", "deploy"), ("ops.deploy", "rollback"), ("ops.deploy", "stop"),
+             ("ops.freeze", "on"), ("ops.freeze", "off"), ("ops.freeze", "allow"), ("ops.team", "init"), ("ops.team", "take-over"), ("ops.team", "resync"),
+             ("ops.team", "approve"), ("ops.team", "halt"), ("ops.team", "unhalt"), ("ops.dispatch", "run"), ("log", "reply")}
+    assert known <= found, known - found  # the reading still finds what it found on 2026-12-11: a reworded list does not empty this test
+    allowed = {(module, word) for module, word in found if skills.checkable(f"uv run python -m {module} {word} --by someone", ROOT) is None}
+    assert allowed == set(), allowed  # a command added to the list for a person is added to ops/skills.py in the same landing
+
+
+def test_the_reading_of_the_command_list_takes_the_words_of_the_sentence_or_the_lines_own_command():
+    text = "above\n## Commands\n" + "\n".join([
+        "- `uv run python -m ops.one`: shows it. `raise <n> --by <name>` and `lower` (each with `--by <name>`) are for a person in their own terminal only; not from a session.",
+        "- `uv run python -m ops.two go <id>`: does it. For a person in their own terminal only.",
+        "- `uv run python -m ops.three`: reads only. `also` is fine from a session.",
+        "- `uv run pytest`: the proof; not for a person in their own terminal only.",
+    ])
+    assert persons_commands(text) == {("ops.one", "raise"), ("ops.one", "lower"), ("ops.two", "go")}
