@@ -1633,7 +1633,16 @@
     "PLAN.md"
    ],
    "status": "landed"
+  },
+  {
+   "id": "t271",
+   "owner": "jessica-6",
+   "scope": [
+    "CLAUDE.md",
+    "notes/jessica-6/"
+   ],
+   "status": "open"
   }
  ],
- "version": 270
+ "version": 271
 }
