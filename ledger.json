@@ -1786,7 +1786,17 @@
     "targets/bank.py"
    ],
    "status": "landed"
+  },
+  {
+   "id": "t301",
+   "owner": "jessica-7",
+   "scope": [
+    "notes/jessica-7/",
+    "ops/autodeploy.py",
+    "proof/test_autodeploy.py"
+   ],
+   "status": "open"
   }
  ],
- "version": 300
+ "version": 301
 }
