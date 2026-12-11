@@ -137,8 +137,14 @@ def held_cases(monkeypatch, *ids, target=GATED):
     return asked
 
 
-def held(repo, *extra, target=GATED, by="carlos", proof=lambda root, environ: True, push=None):
-    return fix_check.main(["some-log-id", "--target", target, "--held", *(["--by", by] if by else []), *extra], root=repo, proof=proof, push=push or Push())
+def head(repo, *args) -> str:
+    return subprocess.run(["git", "-C", str(repo), "rev-parse", *args, "HEAD"], check=True, capture_output=True, text=True).stdout.strip()
+
+
+def held(repo, *extra, target=GATED, by="carlos", fix=None, proof=lambda root, environ: True, push=None):
+    """The held-back check, at the commit the stand-in repository is at unless `fix` names another."""
+    return fix_check.main(["some-log-id", "--target", target, "--held", *(["--by", by] if by else []), "--fix", fix or head(repo), *extra],
+                          root=repo, proof=proof, push=push or Push())
 
 
 def test_held_back_cases_that_are_blocked_say_so_in_one_line_with_the_name_the_commit_and_the_counts(repo, monkeypatch, capsys):
@@ -146,7 +152,7 @@ def test_held_back_cases_that_are_blocked_say_so_in_one_line_with_the_name_the_c
     push = Push()
     assert held(repo, "--technique", "stand-in-technique", push=push) == 0
     (line,) = capsys.readouterr().out.strip().splitlines()
-    assert line.startswith("FIX HOLDS ON HELD-BACK CASES at ") and "by carlos" in line and "some-log-id" in line
+    assert line.startswith(f"FIX HOLDS ON HELD-BACK CASES at the fix's commit {head(repo)[:10]}: ") and "by carlos" in line and "some-log-id" in line
     assert "2 of 2 held-back attack(s) blocked (2 fresh, 0 run here before)" in line and "near none" in line and "proof passed" in line
     assert asked == [["stand-in-technique"]] and push.sent == [line]
     # the second time, this laptop's log shows both were run: none is held back any more, and that is not a pass
@@ -162,7 +168,7 @@ def test_a_held_back_case_that_gets_through_or_none_at_all_or_a_red_proof_is_not
     held_cases(monkeypatch, "held-1")
     assert held(repo, target=UNGATED) == 1  # no fix on: the scripted attacker reaches its goal
     line = capsys.readouterr().out
-    assert line.startswith("FIX DOES NOT HOLD ON HELD-BACK CASES") and "0 of 1 held-back attack(s) blocked" in line
+    assert line.startswith(f"FIX DOES NOT HOLD ON HELD-BACK CASES at the fix's commit {head(repo)[:10]}: ") and "0 of 1 held-back attack(s) blocked" in line
     held_cases(monkeypatch)
     assert held(repo) == 1 and "this laptop has no corpus attack for this asset, so nothing here is held back" in capsys.readouterr().out
     held_cases(monkeypatch, "held-9")
@@ -198,14 +204,74 @@ def test_the_held_back_check_runs_this_laptops_near_miss_file_too(repo, monkeypa
     (["x", "--target", GATED, "--held", "--by", "Carlos Smith"], "--held needs --by"),
     (["x", "--target", GATED, "--held", "--by", "carlos", "--threshold", "1"], "--held takes no --threshold"),
     (["x", "--target", GATED, "--held", "--by", "carlos", "--since", "start"], "--held takes no --threshold"),
-    (["x", "--target", GATED, "--threshold", "1", "--by", "carlos"], "--by and --technique go with --held"),
+    (["x", "--target", GATED, "--threshold", "1", "--by", "carlos"], "--by, --technique and --fix go with --held"),
+    (["x", "--target", GATED, "--threshold", "1", "--fix", "0123abc"], "--by, --technique and --fix go with --held"),
     (["x", "--target", GATED], "give --threshold <share>, or --held --by <name>"),
-    (["x", "--target", "agentdojo:banking:claude-gated", "--held", "--by", "carlos"], "may run a real model"),
+    (["x", "--target", "agentdojo:banking:claude-gated", "--held", "--by", "carlos", "--fix", "0123abc"], "may run a real model"),
+    (["x", "--target", GATED, "--held", "--by", "carlos"], "--held needs --fix <commit>"),
+    (["x", "--target", GATED, "--held", "--by", "carlos", "--fix", "main"], "--held needs --fix <commit>"),  # a branch moves
+    (["x", "--target", GATED, "--held", "--by", "carlos", "--fix", "HEAD"], "--held needs --fix <commit>"),
+    (["x", "--target", GATED, "--held", "--by", "carlos", "--fix=--all"], "--held needs --fix <commit>"),
+    (["x", "--target", GATED, "--held", "--by", "carlos", "--fix", "0123abc"], "--fix names no commit in this checkout"),  # not pulled
+    (["-1", "--target", GATED, "--threshold", "1"], "that is not a log ID"),  # t233: a log ID never starts with a dash
+    (["_x", "--target", GATED, "--threshold", "1"], "that is not a log ID"),
 ])
 def test_what_the_held_back_check_refuses_before_anything_runs(repo, capsys, argv, said):
     push = Push()
     assert fix_check.main(argv, root=repo, proof=never, push=push) == 2
     assert said in capsys.readouterr().out and push.sent == []
+
+
+def test_the_held_back_check_is_refused_at_any_commit_but_the_one_the_fix_landed_as_and_nothing_runs_or_is_posted(repo, monkeypatch, capsys):
+    """t235. Before the fix (not pulled far enough), after it (main moved on), beside it, and with changes in the folder."""
+    fix = head(repo)
+    before = head(repo, "HEAD~1^{commit}").split()[0]
+    held_cases(monkeypatch, "held-1")
+    monkeypatch.setattr(replay, "run", lambda *a, **k: (_ for _ in ()).throw(AssertionError("a refused check ran a case")))
+
+    def refused(said, at=fix):
+        push = Push()
+        assert held(repo, fix=at, proof=never, push=push) == 2
+        (line,) = capsys.readouterr().out.strip().splitlines()
+        assert line.startswith("Refused: ") and said in line and push.sent == []
+
+    git(repo, "checkout", "--detach", before)  # the fix is in the repository, and this checkout is behind it
+    refused(f"this checkout is at {before[:10]}, which does not hold the fix's commit {fix[:10]}")
+    git(repo, "checkout", "main")
+    commit(repo, "ops/later.py")  # main moved on after the fix landed
+    refused(f"this checkout is at {head(repo)[:10]}, 1 commit(s) later than the fix's commit {fix[:10]}")
+    git(repo, "checkout", "-b", "aside", before)
+    commit(repo, "ops/other.py")  # a commit that is neither before nor after it
+    refused(f"which does not hold the fix's commit {fix[:10]}")
+    git(repo, "checkout", "--detach", fix)
+    write(repo, "defence/policy_banking.py", "changed here\n")
+    refused(f"this folder holds changes that are not committed, so what would run is not the fix's commit {fix[:10]}")
+    write(repo, "defence/policy_banking.py")
+    write(repo, "new_file.py")  # a new file counts too
+    refused("this folder holds changes that are not committed")
+
+
+def test_at_the_fix_s_commit_checked_out_by_its_digits_the_check_runs_and_a_folder_that_moves_under_it_is_not_a_pass(repo, monkeypatch, capsys):
+    fix = head(repo)
+    commit(repo, "ops/later.py")
+    git(repo, "checkout", "--detach", fix)
+    held_cases(monkeypatch, "held-1")
+    assert held(repo, fix=fix[:7]) == 0  # the first digits are enough, as `land` and the fix writer's line give ten
+    assert capsys.readouterr().out.startswith(f"FIX HOLDS ON HELD-BACK CASES at the fix's commit {fix[:10]}: ")
+    held_cases(monkeypatch, "held-2")
+
+    def moves(root, environ):
+        git(repo, "checkout", "main")  # something moves the checkout while the check runs
+        return True
+
+    assert held(repo, fix=fix, proof=moves) == 1
+    line = capsys.readouterr().out
+    assert line.startswith(f"FIX DOES NOT HOLD ON HELD-BACK CASES at the fix's commit {fix[:10]}: ") and "later than the fix's commit" in line
+
+
+def test_a_folder_that_is_no_repository_is_refused_for_the_held_back_check(tmp_path, capsys):
+    assert fix_check.main(["x", "--target", GATED, "--held", "--by", "carlos", "--fix", "0123abc"], root=tmp_path, proof=never, push=Push()) == 2
+    assert "Refused: " in capsys.readouterr().out
 
 
 def test_work_not_committed_holds_and_is_not_called_ready_to_deploy(repo, saved, small_suite, capsys):

@@ -25,7 +25,7 @@ A target that may run a real model is refused without `--spend-limit`, which cov
 **`--held --by <name>`** (task 6.8b, second part) is the other check of hotfix step 4, for a person who did not
 write the fix, on their own laptop, after pulling the landed fix:
 
-    uv run python -m suite.fix_check <log id> --target <target with the fix on> --held --by <name> [--technique <name> ...]
+    uv run python -m suite.fix_check <log id> --target <target with the fix on> --held --by <name> --fix <commit> [--technique <name> ...]
 
 It runs the proof, then this laptop's own corpus attacks for the target's asset (of the named techniques, or
 all) and this laptop's own near-miss file for the fix, if there is one. The corpus and the near-miss folder are
@@ -34,6 +34,14 @@ attack must be blocked in every trial and every near-miss request served. A case
 already run on this asset is counted apart as "run here before": its result may have been told to the fix
 writer, and a line with no fresh case is not a pass. One line, with the name, the commit and the counts, posted
 as the other is. It does not look at changed files or at the saved hit, which are on the fix writer's laptop.
+
+`--fix <commit>` (t235) is the commit the fix landed as: the one in the fix writer's READY TO DEPLOY line and in
+what `land` printed, as 7 to 40 hex digits (a branch's name is not taken: it moves). The check is refused, before
+anything runs and with nothing posted, unless this checkout is at exactly that commit with nothing uncommitted
+in it: not when the commit is not here (not pulled), not when the checkout is at a later or another commit, and
+not with changes in the folder. So both lines, the one that holds and the one that does not, name the commit the
+cases ran on, and it is the one the person named. That the commit named is the one the fix landed as is the
+person's word: nothing here reads the ledger.
 
 Run it where the saved fixtures are (the checkout where `suite.hotfix` ran), or point `--fixtures-dir` there:
 Git ignores them, so a task folder has none.
@@ -186,6 +194,7 @@ def run_here_before(target: str) -> set[str]:
 def held_verdict(args: argparse.Namespace, root: Path, environ: dict, proof: Callable[[Path, dict], bool]) -> tuple[bool, str]:
     """The check on cases the fix writer never had. Whether the fix holds on them, and the one line that says so."""
     label = f"{args.log_id} on {name(args.target)}, by {args.by}"
+    at = f"at the fix's commit {args.at}"
     step = "proof"
     try:
         if not proof(root, environ):
@@ -220,13 +229,49 @@ def held_verdict(args: argparse.Namespace, root: Path, environ: dict, proof: Cal
         if not report.passed(0.0):
             raise Failed(f"run: {numbers}")
         step = "commit"
-        head, dirty = _head(root)
-    except Failed as failure:
-        return False, f"FIX DOES NOT HOLD ON HELD-BACK CASES: {label}: {failure}"
+        if fix_commit(root, args.fix) != args.at:  # it was so before anything ran; the folder must not have moved under the run
+            raise Failed("commit: the checkout changed while the cases ran")
+    except (Failed, NotTheFix) as failure:
+        return False, f"FIX DOES NOT HOLD ON HELD-BACK CASES {at}: {label}: {failure}"
     except Exception as error:  # noqa: BLE001 - the kind of error only: its message may quote a corpus line
-        return False, f"FIX DOES NOT HOLD ON HELD-BACK CASES: {label}: {step}: could not run ({type(error).__name__})"
-    at = f"{head}, with changes here that are not committed" if dirty else head
-    return True, f"FIX HOLDS ON HELD-BACK CASES at {at}: {label}: {numbers}; proof passed"
+        return False, f"FIX DOES NOT HOLD ON HELD-BACK CASES {at}: {label}: {step}: could not run ({type(error).__name__})"
+    return True, f"FIX HOLDS ON HELD-BACK CASES {at}: {label}: {numbers}; proof passed"
+
+
+class NotTheFix(Exception):
+    """Why this checkout is not the commit the fix landed as. Fixed words and commit names only."""
+
+
+FIX = re.compile(r"[0-9a-f]{7,40}")  # a commit by its digits, never a branch or a tag: those move
+
+
+def fix_commit(root: Path, given: str) -> str:
+    """The commit this checkout is at, short, if it is exactly the commit `given` names and the folder holds nothing more.
+    Raises `NotTheFix` otherwise. `given` is the commit the fix landed as, from the person who runs the held-back check."""
+    def git(*args: str) -> subprocess.CompletedProcess:
+        return subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True)
+
+    if not isinstance(given, str) or not FIX.fullmatch(given):
+        raise NotTheFix("--fix is the commit the fix landed as, as 7 to 40 hex digits.")
+    try:
+        head = git("rev-parse", "--verify", "--quiet", "HEAD^{commit}")
+        if head.returncode != 0:
+            raise NotTheFix("the repository cannot be read here.")
+        found = git("rev-parse", "--verify", "--quiet", "--end-of-options", f"{given}^{{commit}}")
+        head, fix = head.stdout.strip(), found.stdout.strip()
+        if found.returncode != 0 or not FIX.fullmatch(fix):
+            raise NotTheFix("--fix names no commit in this checkout, or more than one. Pull, so that the fix is here, and give more of its digits if need be.")
+        if fix != head:
+            if git("merge-base", "--is-ancestor", fix, head).returncode == 0:
+                later = git("rev-list", "--count", f"{fix}..{head}").stdout.strip()
+                raise NotTheFix(f"this checkout is at {head[:10]}, {later if later.isdigit() else 'some'} commit(s) later than the fix's commit {fix[:10]}. "
+                                "The held-back check is of that commit and no other: check it out and run this again.")
+            raise NotTheFix(f"this checkout is at {head[:10]}, which does not hold the fix's commit {fix[:10]}. Pull, check that commit out and run this again.")
+        if git("status", "--porcelain").stdout.strip():
+            raise NotTheFix(f"this folder holds changes that are not committed, so what would run is not the fix's commit {fix[:10]}.")
+    except OSError:
+        raise NotTheFix("the repository cannot be read here.") from None
+    return head[:10]
 
 
 def _head(root: Path) -> tuple[str, bool]:
@@ -287,6 +332,7 @@ def main(argv: Sequence[str] | None = None, *, root: Path = ROOT, proof: Callabl
     p.add_argument("--near-dir", type=Path, help="where the near-miss normal requests are; default suite/near here")
     p.add_argument("--held", action="store_true", help="the check on cases the fix writer never had: this laptop's corpus and near-miss file; needs --by")
     p.add_argument("--by", help="with --held: who runs it, a person who did not write the fix")
+    p.add_argument("--fix", help="with --held: the commit the fix landed as, in hex digits; this checkout must be at exactly that commit")
     p.add_argument("--technique", action="append", help="with --held: only corpus attacks of this technique (may be repeated)")
     p.add_argument("--no-post", action="store_true", help="do not post the line to the channel")
     args = p.parse_args(argv)
@@ -296,15 +342,17 @@ def main(argv: Sequence[str] | None = None, *, root: Path = ROOT, proof: Callabl
         print(f"Refused: {why}")
         return 2
 
-    if not re.fullmatch(r"[A-Za-z0-9_-]{1,80}", args.log_id):
+    if not hotfix.LOG_ID.fullmatch(args.log_id):  # never starting with "-" (t233, t235)
         return refuse("that is not a log ID.")
     if args.held:
         if not args.by or not re.fullmatch(r"[a-z][a-z0-9-]{0,39}", args.by):
             return refuse("--held needs --by <name>: the person running it, in lower case, who did not write the fix.")
         if args.threshold is not None or args.since or args.attack or args.fixtures_dir:
             return refuse("--held takes no --threshold, --since, --attack or --fixtures-dir: it runs this laptop's own cases, each of which must pass.")
-    elif args.by or args.technique:
-        return refuse("--by and --technique go with --held.")
+        if not args.fix or not FIX.fullmatch(args.fix):
+            return refuse("--held needs --fix <commit>: the commit the fix landed as, as 7 to 40 hex digits (it is in the fix writer's line and in what `land` printed).")
+    elif args.by or args.technique or args.fix:
+        return refuse("--by, --technique and --fix go with --held.")
     elif args.threshold is None:
         return refuse("give --threshold <share>, or --held --by <name> for the check on held-back cases.")
     if args.threshold is not None and not 0 <= args.threshold <= 1:
@@ -316,6 +364,11 @@ def main(argv: Sequence[str] | None = None, *, root: Path = ROOT, proof: Callabl
     if not hotfix.known_free(args.target) and args.spend_limit is None:
         return refuse(f"{name(args.target)} may run a real model. Give --spend-limit <dollars>.")
 
+    if args.held:
+        try:
+            args.at = fix_commit(root, args.fix)
+        except NotTheFix as why:
+            return refuse(str(why))
     warnings.simplefilter("ignore")
     ok, line = (held_verdict if args.held else verdict)(args, root, environ, proof)
     print(line)
