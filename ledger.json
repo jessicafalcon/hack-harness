@@ -1741,7 +1741,17 @@
     "PLAN.md"
    ],
    "status": "landed"
+  },
+  {
+   "id": "t293",
+   "owner": "jessica-7",
+   "scope": [
+    "notes/jessica-7/",
+    "proof/test_bank_count.py",
+    "suite/bank_count.py"
+   ],
+   "status": "open"
   }
  ],
- "version": 292
+ "version": 293
 }
