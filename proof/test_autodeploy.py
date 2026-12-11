@@ -100,3 +100,122 @@ def test_cli_status_reads_without_a_terminal(tmp_path, monkeypatch, capsys):
     rc = autodeploy.main([])
     assert rc == 0
     assert "level: off" in capsys.readouterr().out
+
+
+# --- the executor ----------------------------------------------------------
+
+from dataclasses import dataclass
+
+from ops.autodeploy import (
+    DEBOUNCED,
+    DEPLOYED,
+    GATE_FAILED,
+    HELD_FOR_PERSON,
+    NOTHING_PENDING,
+    AutoDeployer,
+)
+
+
+class ExecClock:
+    def __init__(self):
+        self.now = 1000.0
+
+    def __call__(self):
+        return self.now
+
+
+@dataclass
+class FakeResult:
+    commit: str
+
+
+class FakeDeployer:
+    """Records deploys; no git, no process."""
+
+    def __init__(self):
+        self.deploys = []
+
+    def deploy(self, commit, *, by, again=False):
+        self.deploys.append((commit, by))
+        return FakeResult(commit)
+
+
+def exec_at(tmp_path, level, **kw):
+    a = ad(tmp_path)
+    a.set(level, by="jessica")
+    dep = FakeDeployer()
+    clock = ExecClock()
+    return AutoDeployer(dep, a, clock=clock, **kw), dep, clock
+
+
+def test_executor_gate_fail_deploys_nothing(tmp_path):
+    ex, dep, _ = exec_at(tmp_path, AUTO)
+    out = ex.submit("abc123", finding="f-1", gate_passed=False)
+    assert out.action == GATE_FAILED
+    assert dep.deploys == []
+
+
+def test_executor_holds_when_not_auto(tmp_path):
+    for level in (OFF, RAMP):
+        ex, dep, _ = exec_at(tmp_path, level)
+        out = ex.submit("abc123", finding="f-1", gate_passed=True)
+        assert out.action == HELD_FOR_PERSON, level
+        assert dep.deploys == []
+
+
+def test_executor_deploys_at_auto(tmp_path):
+    ex, dep, _ = exec_at(tmp_path, AUTO)
+    out = ex.submit("abc123", finding="f-1", gate_passed=True)
+    assert out.action == DEPLOYED
+    assert out.commit == "abc123" and out.findings == ("f-1",)
+    assert dep.deploys == [("abc123", "autodeploy")]
+
+
+def test_executor_coalesces_a_burst_into_one_deploy_of_the_newest(tmp_path):
+    ex, dep, clock = exec_at(tmp_path, AUTO, min_gap_seconds=100)
+    assert ex.submit("c1", finding="f-1", gate_passed=True).action == DEPLOYED
+    assert ex.submit("c2", finding="f-2", gate_passed=True).action == DEBOUNCED
+    out = ex.submit("c3", finding="f-3", gate_passed=True)
+    assert out.action == DEBOUNCED and out.commit == "c3"
+    clock.now += 100.1
+    flushed = ex.flush()
+    assert flushed.action == DEPLOYED
+    assert flushed.commit == "c3"  # the newest commit (the tip carries the earlier fixes)
+    assert set(flushed.findings) == {"f-2", "f-3"}  # every fix queued since the last deploy
+    assert dep.deploys == [("c1", "autodeploy"), ("c3", "autodeploy")]  # not c2
+
+
+def test_executor_rate_limit(tmp_path):
+    ex, dep, clock = exec_at(tmp_path, AUTO, max_per_minute=1)
+    assert ex.submit("c1", gate_passed=True).action == DEPLOYED
+    out = ex.submit("c2", gate_passed=True)
+    assert out.action == DEBOUNCED and out.reason == "deploy rate limit reached"
+    assert out.retry_after > 0
+    clock.now += 61
+    assert ex.flush().action == DEPLOYED
+    assert [c for c, _ in dep.deploys] == ["c1", "c2"]
+
+
+def test_executor_flush_with_nothing_pending(tmp_path):
+    ex, dep, _ = exec_at(tmp_path, AUTO)
+    assert ex.flush().action == NOTHING_PENDING
+    assert dep.deploys == []
+
+
+def test_executor_flush_held_if_level_dropped_to_off(tmp_path):
+    a = ad(tmp_path)
+    a.set(AUTO, by="jessica")
+    dep, clock = FakeDeployer(), ExecClock()
+    ex = AutoDeployer(dep, a, clock=clock, min_gap_seconds=100)
+    assert ex.submit("c1", finding="f-1", gate_passed=True).action == DEPLOYED
+    assert ex.submit("c2", finding="f-2", gate_passed=True).action == DEBOUNCED
+    a.set(OFF, by="jessica")  # a person pulled the switch mid-burst
+    out = ex.flush()
+    assert out.action == HELD_FOR_PERSON
+    assert [c for c, _ in dep.deploys] == ["c1"]  # c2 not auto-deployed after the drop
+
+
+def test_executor_needs_a_commit(tmp_path):
+    ex, _, _ = exec_at(tmp_path, AUTO)
+    with pytest.raises(ValueError):
+        ex.submit("   ", gate_passed=True)

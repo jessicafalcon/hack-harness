@@ -40,7 +40,9 @@ import os
 import sys
 import time
 from collections.abc import Callable
+from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_FILE = ROOT / "state" / "autodeploy.json"
@@ -115,6 +117,114 @@ class AutoDeploy:
             "set_at": state["time"] if state else None,
             "changes_kept": len(state["history"]) if state else None,
         }
+
+
+# --- The executor -----------------------------------------------------------
+# What fires a deploy without a person once the level is `auto`. It never drafts a
+# fix, runs the gate, or decides whether a fix is good: it is handed a commit and
+# the gate's own yes/no (`suite.fix_check`), and it only decides *whether to deploy
+# now*. Two guards stop a flood of fixes from becoming a flood of restarts (each
+# deploy is a short service gap, EXPOSURES item 6):
+#
+# - a minimum gap between deploys, which coalesces a burst: several fixes that land
+#   inside the gap collapse to one deploy of the newest commit, covering them all;
+# - a deploy rate limit (reusing `ops.limits.rate_only`, one bucket for "deploy").
+#
+# It reads the level every time; at `off`/`ramp` it deploys nothing and says a
+# person must. Auto-rollback on a service-level dip and the circuit-breakers are
+# their own tasks (11.11, 11.12); this one only pushes fixes out, paced.
+
+DEPLOYED = "deployed"
+HELD_FOR_PERSON = "held_for_person"
+GATE_FAILED = "gate_failed"
+DEBOUNCED = "debounced"
+NOTHING_PENDING = "nothing_pending"
+
+
+@dataclass
+class Outcome:
+    action: str  # one of the constants above
+    reason: str
+    commit: str | None = None
+    findings: tuple[str, ...] = ()  # the findings this deploy would cover
+    retry_after: float = 0.0  # seconds until a debounced deploy could go
+    result: Any = None  # the Deployer.Result when action is DEPLOYED
+
+
+class AutoDeployer:
+    """Pushes gate-passed fixes out when the level is `auto`, paced. `deployer` is
+    anything with `deploy(commit, *, by) -> Result` (ops.deploy.Deployer in use).
+
+    `min_gap_seconds` and `max_per_minute` default to off (no gap, no cap): both are
+    arena values a person sets before trusting `auto`, like the other limits. Safe to
+    call from one loop; it is not re-entrant across threads."""
+
+    def __init__(
+        self,
+        deployer: Any,
+        level: "AutoDeploy | None" = None,
+        *,
+        min_gap_seconds: float = 0.0,
+        max_per_minute: float | None = None,
+        clock: Callable[[], float] = time.time,
+    ) -> None:
+        from ops import limits
+
+        self._deployer = deployer
+        self._level = level or AutoDeploy()
+        self._min_gap = max(0.0, float(min_gap_seconds))
+        self._clock = clock
+        self._limiter = limits.rate_only(max_per_minute, clock=clock) if max_per_minute else None
+        self._last_deploy_at: float | None = None
+        self._pending_commit: str | None = None
+        self._pending_findings: set[str] = set()
+
+    def _remember(self, commit: str, finding: str | None) -> None:
+        """The newest gate-passed commit is the one to deploy (the tip of main, which
+        already carries the fixes that landed before it); findings queued since the last
+        deploy accumulate, so one coalesced deploy reports every fix it covers."""
+        self._pending_commit = commit  # newest wins
+        if finding:
+            self._pending_findings.add(finding)
+
+    def submit(self, commit: str, *, finding: str | None = None, gate_passed: bool, by: str = "autodeploy") -> Outcome:
+        """Offer a fix that the gate has already judged. Deploys now only if the level is
+        `auto` and the pace allows; otherwise it is remembered as pending."""
+        if not isinstance(commit, str) or not commit.strip():
+            raise ValueError("submit needs the commit the fix landed as")
+        if not gate_passed:
+            return Outcome(GATE_FAILED, "the fix did not pass suite.fix_check; nothing is deployed", commit=commit, findings=tuple(sorted({finding} if finding else set())))
+        self._remember(commit.strip(), finding)
+        if not self._level.may_autodeploy():
+            return Outcome(HELD_FOR_PERSON, f"autonomy level is {self._level.level()}: a person presses deploy", commit=self._pending_commit, findings=self._covered())
+        return self._try_deploy(by)
+
+    def flush(self, *, by: str = "autodeploy") -> Outcome:
+        """Deploy the pending fix if one is waiting and the pace now allows. Called on a
+        loop tick so a burst that was debounced goes out once the gap has passed."""
+        if self._pending_commit is None:
+            return Outcome(NOTHING_PENDING, "no fix is waiting")
+        if not self._level.may_autodeploy():
+            return Outcome(HELD_FOR_PERSON, f"autonomy level is {self._level.level()}: a person presses deploy", commit=self._pending_commit, findings=self._covered())
+        return self._try_deploy(by)
+
+    def _covered(self) -> tuple[str, ...]:
+        return tuple(sorted(self._pending_findings))
+
+    def _try_deploy(self, by: str) -> Outcome:
+        now = self._clock()
+        if self._last_deploy_at is not None and (now - self._last_deploy_at) < self._min_gap:
+            wait = self._min_gap - (now - self._last_deploy_at)
+            return Outcome(DEBOUNCED, "within the minimum gap between deploys", commit=self._pending_commit, findings=self._covered(), retry_after=wait)
+        if self._limiter is not None:
+            d = self._limiter.admit("deploy")
+            if not d.allowed:
+                return Outcome(DEBOUNCED, "deploy rate limit reached", commit=self._pending_commit, findings=self._covered(), retry_after=d.retry_after)
+        commit, covered = self._pending_commit, self._covered()
+        result = self._deployer.deploy(commit, by=by)
+        self._last_deploy_at = now
+        self._pending_commit, self._pending_findings = None, set()
+        return Outcome(DEPLOYED, "deployed without a person", commit=commit, findings=covered, result=result)
 
 
 def main(argv: list[str]) -> int:
