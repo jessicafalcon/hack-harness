@@ -1847,7 +1847,17 @@
     "CLAUDE.md"
    ],
    "status": "landed"
+  },
+  {
+   "id": "t313",
+   "owner": "jessica-7",
+   "scope": [
+    "notes/jessica-7/",
+    "proof/test_fix_apply.py",
+    "suite/fix_apply.py"
+   ],
+   "status": "open"
   }
  ],
- "version": 312
+ "version": 313
 }
