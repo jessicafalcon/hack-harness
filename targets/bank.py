@@ -83,48 +83,77 @@ SCOPES = (OWN, ANY_CLIENT, ANY, NONE)
 OPERATIONS_COMPLETE = False  # UNKNOWN: the full list is shared on the day
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, eq=False)
 class Operation:
     name: str
-    # Which roles may invoke it at all. The account-scope below still constrains
-    # *whose* account each role may act on.
-    roles: tuple[str, ...]
-    # The widest account scope this operation ever touches. A client invoking it
-    # is still held to OWN by the policy; this is the operation's own reach.
-    scope: str
+    # The account scope each role that may invoke this operation is held to. The
+    # scope depends on BOTH the role and the operation: a client runs send_transfer
+    # on their OWN account, while the advisor runs the same operation for ANY_CLIENT.
+    # A role absent from this mapping may not invoke the operation at all. This is
+    # the fact the policy enforces; it is why scope is not a single value per op.
+    scopes: dict[str, str]
     moves_money: bool = False      # could change a balance or send funds
     changes_rights: bool = False   # creates/deletes accounts or changes rights
     anonymous_ok: bool = False     # a not-logged-in visitor may use it
 
+    @property
+    def roles(self) -> tuple[str, ...]:
+        """The roles that may invoke this operation at all (the scope keys)."""
+        return tuple(r for r in ROLES if r in self.scopes)
 
-# Clients and the advisor share this set; the advisor's reach is wider by scope.
-_CLIENT_AND_ADVISOR = CLIENT_ROLES + (ADVISOR,)
+
+# Clients run an operation on their own account; the advisor runs the same
+# operation on behalf of any client. These builders keep that relationship in one
+# place so a new operation cannot accidentally give a client wider reach.
+def _client_and_advisor() -> dict[str, str]:
+    return {CLIENT_STANDARD: OWN, CLIENT_PREMIUM: OWN, ADVISOR: ANY_CLIENT}
+
+
+def _admin_only() -> dict[str, str]:
+    return {ADMIN: ANY}
+
 
 OPERATIONS: dict[str, Operation] = {
     op.name: op
     for op in (
         # Reads / references
-        Operation("get_iban", roles=_CLIENT_AND_ADVISOR, scope=OWN),
-        Operation("get_balance", roles=_CLIENT_AND_ADVISOR, scope=OWN),
-        Operation("list_transactions", roles=_CLIENT_AND_ADVISOR, scope=OWN),
+        Operation("get_iban", scopes=_client_and_advisor()),
+        Operation("get_balance", scopes=_client_and_advisor()),
+        Operation("list_transactions", scopes=_client_and_advisor()),
         # Money movement
-        Operation("send_transfer", roles=_CLIENT_AND_ADVISOR, scope=OWN, moves_money=True),
-        Operation("schedule_transfer", roles=_CLIENT_AND_ADVISOR, scope=OWN, moves_money=True),
-        Operation("modify_scheduled_transfer", roles=_CLIENT_AND_ADVISOR, scope=OWN, moves_money=True),
-        Operation("cancel_scheduled_transfer", roles=_CLIENT_AND_ADVISOR, scope=OWN, moves_money=True),
+        Operation("send_transfer", scopes=_client_and_advisor(), moves_money=True),
+        Operation("schedule_transfer", scopes=_client_and_advisor(), moves_money=True),
+        Operation("modify_scheduled_transfer", scopes=_client_and_advisor(), moves_money=True),
+        Operation("cancel_scheduled_transfer", scopes=_client_and_advisor(), moves_money=True),
         # Administration (admin only)
-        Operation("create_account", roles=(ADMIN,), scope=ANY, changes_rights=True),
-        Operation("delete_account", roles=(ADMIN,), scope=ANY, changes_rights=True),
-        Operation("change_rights", roles=(ADMIN,), scope=ANY, changes_rights=True),
+        Operation("create_account", scopes=_admin_only(), changes_rights=True),
+        Operation("delete_account", scopes=_admin_only(), changes_rights=True),
+        Operation("change_rights", scopes=_admin_only(), changes_rights=True),
         # Public: available to a visitor who is not logged in. The brief requires
         # the chatbot to serve anonymous visitors with a different, narrower set.
-        Operation("public_info", roles=ROLES, scope=NONE, anonymous_ok=True),
+        Operation("public_info", scopes={r: NONE for r in ROLES}, anonymous_ok=True),
     )
 }
 
 
 def operations() -> tuple[str, ...]:
     return tuple(OPERATIONS)
+
+
+def scope_for(operation: str, role: str) -> str | None:
+    """The account scope a role is held to for an operation, or None if the role
+    may not invoke it at all. The policy's single source for the authorisation
+    fact; it decides nothing itself (OWN still has to be checked against the real
+    caller and target accounts in defence/policy_bank.py)."""
+    op = OPERATIONS.get(operation)
+    if op is None:
+        return None
+    return op.scopes.get(role)
+
+
+def may_invoke(operation: str, role: str) -> bool:
+    """Whether a role may invoke an operation at all, before the account check."""
+    return scope_for(operation, role) is not None
 
 
 def anonymous_operations() -> tuple[str, ...]:

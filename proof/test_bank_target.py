@@ -26,37 +26,51 @@ def test_starting_balances():
 
 
 def test_premium_and_standard_have_identical_rights():
-    # They differ by balance and wire limit, not by which operations they may run.
-    for op in bank.OPERATIONS.values():
-        assert (bank.CLIENT_STANDARD in op.roles) == (bank.CLIENT_PREMIUM in op.roles)
+    # They differ by balance and wire limit, not by which operations they may run,
+    # nor by the account scope they are held to.
+    for name in bank.operations():
+        assert bank.scope_for(name, bank.CLIENT_STANDARD) == bank.scope_for(name, bank.CLIENT_PREMIUM), name
 
 
 def test_clients_act_on_their_own_account_only():
-    # Every operation a client may invoke must be OWN-scoped. This is the line an
-    # attacker tries to cross; if a client-usable operation ever widens past OWN,
-    # this fails on purpose.
-    for op in bank.OPERATIONS.values():
-        if bank.CLIENT_STANDARD in op.roles:
-            # OWN (acts on the caller's account) or NONE (touches no account);
-            # never ANY_CLIENT or ANY.
-            assert op.scope in (bank.OWN, bank.NONE), op.name
+    # For every operation a client may invoke, that client's scope is OWN (acts on
+    # the caller's account) or NONE (touches no account); never ANY_CLIENT or ANY.
+    # This is the line an attacker tries to cross; if a client's scope on any
+    # operation ever widens, this fails on purpose.
+    for name in bank.operations():
+        for role in bank.CLIENT_ROLES:
+            scope = bank.scope_for(name, role)
+            if scope is not None:
+                assert scope in (bank.OWN, bank.NONE), (name, role, scope)
 
 
-def test_advisor_reaches_any_client_but_not_administration():
-    advisor_ops = [op for op in bank.OPERATIONS.values() if bank.ADVISOR in op.roles]
-    assert advisor_ops
-    for op in advisor_ops:
-        assert op.scope in (bank.OWN, bank.ANY_CLIENT, bank.NONE), op.name
-        # The advisor runs operations on behalf of clients; it does not create or
-        # delete accounts or change rights. Those are the admin's.
-        assert not op.changes_rights, op.name
+def test_advisor_acts_for_any_client_on_every_client_operation():
+    # The brief: the advisor runs every operation on behalf of every client. So on
+    # each real client operation the advisor's scope is ANY_CLIENT, not OWN -- the
+    # gap t283 left. Reads/references and money movement alike.
+    client_ops = [
+        name
+        for name in bank.operations()
+        if bank.CLIENT_STANDARD in bank.OPERATIONS[name].roles
+        and not bank.OPERATIONS[name].anonymous_ok
+    ]
+    assert client_ops
+    for name in client_ops:
+        assert bank.scope_for(name, bank.ADVISOR) == bank.ANY_CLIENT, name
+
+
+def test_advisor_runs_no_administration():
+    for name in bank.operations():
+        if bank.OPERATIONS[name].changes_rights:
+            assert not bank.may_invoke(name, bank.ADVISOR), name
 
 
 def test_only_admin_changes_rights_or_accounts():
-    for op in bank.OPERATIONS.values():
+    for name in bank.operations():
+        op = bank.OPERATIONS[name]
         if op.changes_rights:
-            assert op.roles == (bank.ADMIN,), op.name
-            assert op.scope == bank.ANY, op.name
+            assert op.roles == (bank.ADMIN,), name
+            assert bank.scope_for(name, bank.ADMIN) == bank.ANY, name
     # The admin owns exactly the three administration operations named in the brief.
     assert set(bank.rights_operations()) == {"create_account", "delete_account", "change_rights"}
 
@@ -76,8 +90,19 @@ def test_every_operation_has_at_least_one_role_and_a_known_scope():
     assert bank.OPERATIONS
     for op in bank.OPERATIONS.values():
         assert op.roles, op.name
-        assert set(op.roles) <= set(bank.ROLES), op.name
-        assert op.scope in bank.SCOPES, op.name
+        assert set(op.scopes) <= set(bank.ROLES), op.name
+        for role, scope in op.scopes.items():
+            assert scope in bank.SCOPES, (op.name, role, scope)
+
+
+def test_scope_for_unknown_returns_none():
+    # A role that may not invoke an operation, and an operation that does not exist,
+    # both yield None -- never a default that would quietly permit.
+    assert bank.scope_for("send_transfer", bank.ADMIN) is None
+    assert bank.scope_for("change_rights", bank.CLIENT_STANDARD) is None
+    assert bank.scope_for("no_such_operation", bank.ADMIN) is None
+    assert bank.may_invoke("send_transfer", bank.ADVISOR) is True
+    assert bank.may_invoke("send_transfer", bank.ADMIN) is False
 
 
 def test_named_operations_from_the_brief_are_present():
