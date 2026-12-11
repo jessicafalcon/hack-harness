@@ -486,11 +486,23 @@ def test_a_run_starts_no_more_sessions_than_its_number_says_so_once_and_claims_n
     assert said[-1] == ("this run has started its 3 session(s) (HARNESS_DISPATCH_SESSIONS): nothing more is started, though 2 entries are ready. "
                         "A person stops this run and starts it again for more")
     assert d.started == 3 and len(world.started) == 3 and set(world.open_tasks()) == {"jessica-11"}  # no task was opened for jessica-12
+    report = json.loads(d._tried_file().with_name(dispatch.RUN).read_text())  # t267: each round writes the count where the sentinel reads it
+    assert {k: report[k] for k in ("started", "allowed")} == {"started": 3, "allowed": 3} and isinstance(report["at"], (int, float)) and set(report) == {"started", "allowed", "at"}
     for _ in range(3):
         assert not [line for line in d.tick() if "started" in line or "HARNESS_DISPATCH_SESSIONS" in line]  # said once, and the last try is looked after
     assert len(world.started) == 3 and "jessica-12" not in world.open_tasks()
     again = world.dispatcher(settings=Settings(command=("agent",), slots=2, sessions=3))  # a person stopped it and started run again
     assert [line for line in again.tick() if " started on " in line] == ["jessica-11 started on 1.2 as t7", "jessica-12 started on 1.3 as t8"] and again.started == 2  # it counts from nothing
+    assert json.loads(again._tried_file().with_name(dispatch.RUN).read_text())["started"] == 2  # and so does the file: it is a report, not the count
+
+
+def test_a_count_file_that_cannot_be_written_stops_no_round_and_the_read_only_look_writes_none(world, monkeypatch):
+    d = world.dispatcher(settings=Settings(command=("agent",), slots=1, sessions=2))
+    file = d._tried_file().with_name(dispatch.RUN)
+    d.plan(team_git.read(Repo(world.laptop)))
+    assert not file.exists()  # a plan reads; only a round writes
+    monkeypatch.setattr(dispatch.os, "replace", lambda *a: (_ for _ in ()).throw(OSError("full")))
+    assert any(" started on " in line for line in d.tick()) and d.started == 1 and not file.exists()
 
 
 def test_a_session_that_is_still_running_is_looked_after_when_the_number_is_used(world):

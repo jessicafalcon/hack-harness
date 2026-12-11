@@ -98,6 +98,7 @@ MOST_SESSIONS = 500  # no setting may ask for more sessions in one run than this
 TRIES = 2  # failed tries of one entry before it is left for a person
 FIRST_SLOT = 11  # jessica-11, jessica-12: clear of the names people give their own sessions
 TRIED = "team_dispatch.json"
+RUN = "team_dispatch_run.json"  # beside it: how many sessions this run has started and may start, and when it last looked (t267)
 GATHER = "gather"  # the id of the gathering task: made by code when enough notes wait, in no queue file
 GATHER_AT = 5  # notes waiting before a gathering starts by itself (A3)
 GATHER_SCOPE = ("PLAN.md", "DESIGN.md", "EXPOSURES.md", "FINDINGS.md", "CLAUDE.md", "SETUP.md", "REHEARSAL.md")
@@ -293,6 +294,17 @@ class Dispatcher:
         tmp.write_text(json.dumps({k: v for k, v in counts.items() if v}))
         os.replace(tmp, file)
 
+    def _note_run(self) -> None:
+        """Write what this run has started and may start, and the time, where the sentinel on this laptop reads it. The
+        count that decides is still `self.started`, in memory: this file is a report, and a restart starts it again."""
+        try:
+            file = self._tried_file().with_name(RUN)
+            tmp = file.with_name(f"{file.name}.{os.getpid()}.tmp")
+            tmp.write_text(json.dumps({"started": self.started, "allowed": self.settings.sessions, "at": self.clock()}))
+            os.replace(tmp, file)
+        except Exception:  # noqa: BLE001 - a report that cannot be written stops nothing
+            pass
+
     # --- one round
 
     def plan(self, seen: team_git.Read) -> tuple[list[str], list[queue.Entry]]:
@@ -308,6 +320,12 @@ class Dispatcher:
         return free, entries
 
     def tick(self) -> list[str]:
+        try:
+            return self._tick()
+        finally:
+            self._note_run()
+
+    def _tick(self) -> list[str]:
         """One round. Returns what happened, one line each: labels and numbers, and an entry's own id."""
         said: list[str] = []
         if not self.pull(self.root):

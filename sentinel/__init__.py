@@ -93,7 +93,7 @@ NAMES = ("HARNESS_SENTINEL_SOURCES", "HARNESS_SENTINEL_COOLDOWN_MINUTES", "HARNE
 DOWN_LOOKS = 2  # looks in a row without an answer before "down" is an alert
 KEPT = 5  # log IDs and goal names carried by one alert
 STATE_KINDS = ("down", "deploy-record", "spend-cap", "spend-rate", "spend-unreadable", "mode-unreadable",
-               "task-slow", "task-waits", "task-refused", "line-outside", "ledger-unreadable", "queue-empty", "queue-unreadable", "entry-left",
+               "task-slow", "task-waits", "task-refused", "line-outside", "ledger-unreadable", "queue-empty", "queue-unreadable", "entry-left", "dispatch-sessions", "dispatch-used",
                "loop-budget", "loop-used", "loop-budget-unreadable")  # true now or not
 # The rest are events and are never dropped: "hit", "unjudged", "not-recorded", "reproduction".
 
@@ -199,6 +199,10 @@ def words(kind: str, facts: dict) -> str:
         "entry-left": "LEFT FOR A PERSON: the dispatcher on this laptop tried {what} {tries} times without a landing and will not start it again. "
                       "What each try said is in the dispatcher's terminal; its work is kept as a stash or a branch aside/<task> in the session's folder. "
                       "To let it be tried again (a person): stop the dispatcher and start it with --fresh.",
+        "dispatch-sessions": "DISPATCHER AT {percent}%: this run has started {started} of the {allowed} sessions it may start (HARNESS_DISPATCH_SESSIONS). "
+                             "At {allowed} it starts nothing more. For more (a person): stop the dispatcher and start it again.",
+        "dispatch-used": "DISPATCHER STOPPED STARTING: this run has started all {allowed} of its sessions (HARNESS_DISPATCH_SESSIONS). What runs is looked after; "
+                         "nothing new is started, whatever is ready. For more (a person): stop the dispatcher and start it again.",
         "queue-unreadable": "The queue file breaks its rules: a dispatcher starts nothing until it is mended. See: uv run python -m ops.queue",
         "test": "Test alert from the sentinel. Nothing is wrong.",
     }[kind].format(**facts) + held
@@ -505,6 +509,21 @@ class Sentinel:
             if team.get("reached", True) and team.get("readable") is not False and not team.get("outside"):
                 for key in [k for k in state["sent"] if k.startswith("entry-left:") and k not in left_now]:
                     del state["sent"][key]  # tried again since, or landed: said again if it is left again
+
+            run, run_now = team.get("run"), set()
+            if isinstance(run, dict) and type(run.get("started")) is int and type(run.get("allowed")) is int and 0 <= run["started"] < 10**6 and 1 <= run["allowed"] <= 500:
+                facts = {"started": run["started"], "allowed": run["allowed"], "percent": int(100 * run["started"] / run["allowed"])}
+                if run["started"] >= run["allowed"]:
+                    run_now = {"dispatch-sessions", "dispatch-used"}  # at 100% the 80% line is not said after it
+                    if "dispatch-used" not in state["sent"]:
+                        raised.append(Alert("dispatch-used", "dispatch-used", facts))
+                elif run["started"] >= _watchdog.WARN_AT * run["allowed"]:
+                    run_now = {"dispatch-sessions"}
+                    if "dispatch-sessions" not in state["sent"]:  # said once per run
+                        raised.append(Alert("dispatch-sessions", "dispatch-sessions", facts))
+            if team.get("reached", True) and team.get("readable") is not False and not team.get("outside"):
+                for key in [k for k in ("dispatch-sessions", "dispatch-used") if k in state["sent"] and k not in run_now]:
+                    del state["sent"][key]  # a new run, or none: said again when it comes to it again
 
             lined_up = team.get("queue")
             if isinstance(lined_up, dict) and not team.get("outside") and team.get("readable") is not False and team.get("reached", True):

@@ -146,6 +146,28 @@ def left_for_a_person(root: Path) -> dict[str, int]:
     return {k: v for k, v in data.items() if isinstance(k, str) and type(v) is int and dispatch.TRIES <= v < 10**6}
 
 
+RUN_STALE = 600  # seconds since the dispatcher last wrote its count before it is read as not running
+
+
+def dispatch_run(root: Path, now: float | None = None) -> dict | None:
+    """{"started", "allowed"} for the dispatcher running on this laptop with a number of sessions set (HARNESS_DISPATCH_SESSIONS),
+    from the file it writes each round. None when there is no such file, it cannot be read, no number is set, or it was last
+    written more than RUN_STALE seconds ago: a run that has ended calls nobody. Reads one small file and changes nothing."""
+    from ops import dispatch
+
+    try:
+        common = Path(team_cli._git(root, "rev-parse", "--path-format=absolute", "--git-common-dir").stdout.strip())
+        data = json.loads((common / dispatch.RUN).read_text())
+        started, allowed, at = data["started"], data["allowed"], data["at"]
+    except Exception:  # noqa: BLE001 - no file, not a repository, not JSON, not the three fields
+        return None
+    if type(started) is not int or type(allowed) is not int or type(at) not in (int, float) or not 0 <= started < 10**6 or not 1 <= allowed <= 500:
+        return None
+    if not 0 <= (time.time() if now is None else now) - at <= RUN_STALE:
+        return None
+    return {"started": started, "allowed": allowed}
+
+
 def gathering_open(open_tasks) -> bool:
     """Does an open task hold one of the shared files: a gathering, a person's or the dispatcher's."""
     from ops import dispatch
@@ -197,6 +219,7 @@ def team_status(root: Path | None = None, now: float | None = None) -> dict:
     left = left_for_a_person(repo.path)
     out["left"] = [{"entry": entry, "tries": tries} for entry, tries in sorted(left.items())]
     out["gathering"] = gathering_open(seen.shared.open_tasks())
+    out["run"] = dispatch_run(repo.path, now)
     found = queue_status(repo.path, seen.shared.open_tasks(), left)
     if found is not None:
         out["queue"] = found

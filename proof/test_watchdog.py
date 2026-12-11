@@ -158,7 +158,7 @@ def repos(tmp_path, monkeypatch):
 
 def test_open_tasks_come_with_their_age_and_a_task_that_waits_for_an_owner_names_who(repos, capsys):
     origin, laptop, tasks = repos
-    assert watchdog.team_status(laptop) == {"reached": True, "readable": True, "outside": False, "tasks": [], "halted": [], "left": [], "gathering": False}
+    assert watchdog.team_status(laptop) == {"reached": True, "readable": True, "outside": False, "tasks": [], "halted": [], "left": [], "gathering": False, "run": None}
     assert team_cli.main(["open", "--as", "ada-1", "--scope", "ops/"], cwd=laptop) == 0
     assert team_cli.main(["open", "--as", "bob-1", "--scope", "proof/"], cwd=laptop) == 0
     (tasks / "bob-1" / "proof/b.py").write_text("1\n")
@@ -513,3 +513,68 @@ def test_an_open_task_that_holds_a_shared_file_is_a_gathering_whoever_started_it
     assert team_cli.main(["open", "--as", "jessica-11", "--scope", "PLAN.md", "EXPOSURES.md"], cwd=laptop) == 0
     assert watchdog.team_status(laptop)["gathering"] is True
 
+
+# --- the dispatcher's number of sessions, from the file it writes (t267)
+
+
+def test_a_run_at_80_percent_of_its_sessions_is_said_once_and_a_run_that_has_used_them_once_more(world):
+    world.team["run"] = {"started": 7, "allowed": 10}
+    world.look()
+    assert world.pushed == []  # 70%
+    world.team["run"] = {"started": 8, "allowed": 10}
+    world.look(), world.look(after=3600)
+    assert [a.key for a in world.pushed] == ["dispatch-sessions"]  # said once, hours apart
+    assert world.pushed[0].text.startswith("DISPATCHER AT 80%: this run has started 8 of the 10 sessions it may start (HARNESS_DISPATCH_SESSIONS).")
+    world.team["run"] = {"started": 9, "allowed": 10}
+    world.look(after=60)
+    assert len(world.pushed) == 1
+    world.team["run"] = {"started": 10, "allowed": 10}
+    world.look(after=60), world.look(after=3600)
+    assert [a.key for a in world.pushed] == ["dispatch-sessions", "dispatch-used"]
+    assert world.pushed[1].text.startswith("DISPATCHER STOPPED STARTING: this run has started all 10 of its sessions") and "stop the dispatcher and start it again" in world.pushed[1].text
+    world.team["run"] = {"started": 0, "allowed": 10}  # a person started it again
+    world.look(after=60)
+    world.team["run"] = {"started": 8, "allowed": 10}
+    world.look(after=60)
+    assert [a.key for a in world.pushed][2:] == ["dispatch-sessions"]  # a new run: said again
+
+
+def test_a_run_found_used_up_is_one_alert_and_no_run_no_number_or_a_damaged_answer_is_none(world):
+    world.team["run"] = {"started": 3, "allowed": 3}
+    world.look()
+    assert [a.key for a in world.pushed] == ["dispatch-used"]  # not the 80% line after it
+    world.team = {"reached": False}
+    world.look(after=60)
+    world.team = {"reached": True, "readable": True, "outside": False, "tasks": [], "halted": [], "run": {"started": 3, "allowed": 3}}
+    world.look(after=60)
+    assert len(world.pushed) == 1  # a look that did not reach the ledger forgets nothing
+    fresh = World(world.settings.dir.parent / "other", world.log_file)
+    for run in (None, CANARY, {"started": CANARY, "allowed": 3}, {"started": True, "allowed": True}, {"started": 5, "allowed": 0}, {"started": 5, "allowed": 10**9},
+                {"started": -1, "allowed": 3}, {"started": 4}, [8, 10]):
+        fresh.team["run"] = run
+        fresh.look(after=60)
+    assert fresh.pushed == []
+
+
+def test_the_dispatchers_own_file_is_read_from_this_clone_only_while_the_run_is_alive(repos):
+    from ops import dispatch
+
+    origin, laptop, tasks = repos
+    assert watchdog.dispatch_run(laptop) is None and watchdog.dispatch_run(origin.parent / "nowhere") is None
+    now = [1000.0]
+    made = dispatch.Dispatcher(laptop, "jessica", dispatch.Settings(sessions=5), clock=lambda: now[0])
+    made.started = 4
+    made._note_run()  # what the dispatcher itself writes, each round
+    assert watchdog.dispatch_run(laptop, now=1000.0) == {"started": 4, "allowed": 5}
+    assert watchdog.team_status(laptop, now=1030.0)["run"] == {"started": 4, "allowed": 5}
+    assert watchdog.dispatch_run(laptop, now=1000.0 + watchdog.RUN_STALE + 1) is None  # the run ended or died: nobody is called for it
+    assert watchdog.dispatch_run(laptop, now=900.0) is None  # written in the future: not believed
+    file = made._tried_file().with_name(dispatch.RUN)
+    before = sorted(p.name for p in file.parent.iterdir())
+    for damage in ("not json", "[]", json.dumps({"started": "4", "allowed": 5, "at": 1000.0}), json.dumps({"started": 4, "allowed": 5}),
+                   json.dumps({"started": 4, "allowed": 5, "at": "now"}), json.dumps({"started": True, "allowed": 5, "at": 1000.0})):
+        file.write_text(damage)
+        assert watchdog.dispatch_run(laptop, now=1000.0) is None
+    assert sorted(p.name for p in file.parent.iterdir()) == before  # read only
+    dispatch.Dispatcher(laptop, "jessica", dispatch.Settings(), clock=lambda: now[0])._note_run()  # no number set
+    assert watchdog.dispatch_run(laptop, now=1000.0) is None
