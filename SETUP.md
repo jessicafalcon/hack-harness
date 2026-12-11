@@ -24,7 +24,7 @@ cd hack-harness
 uv run pytest
 ```
 
-The first run builds the environment. The proof is about 700 tests with no model and no key, and takes about a minute. If it does not pass on a fresh clone, stop and say so in the channel: that is a finding, not something to work round.
+The first run builds the environment. The proof is over 1,100 tests with no model and no key, and takes about 95 seconds (the exact count is on the line "The proof" in `PLAN.md`, "Where we are"). *(Put right 2026-12-11, t279, after t277: this said about 700 tests and about a minute.)* If it does not pass on a fresh clone, stop and say so in the channel: that is a finding, not something to work round.
 
 ## 3. Your keys, by your own hand
 

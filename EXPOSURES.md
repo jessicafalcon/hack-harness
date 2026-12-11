@@ -507,6 +507,15 @@ No new component. Recorded here because each decision leaves something open.
   - The failure drill asks people to take the service's laptop away. If that laptop holds the only copy of the log and the spend total, the drill itself destroys them.
 - **Still exposed:** unlanded work cannot be handed to another laptop (no `handoffs/`, and a task folder is local); a replacement laptop starts with spend at zero and safe mode at normal, so a cap that had tripped is lifted by moving, and a hit recorded only in the lost log leaves no trace; both sheets are unowned and not on the freeze's allowed list, so a correction during a freeze needs an exception. The blanks are Jessica's: 6.3, 6.4, 6.5, the provisional cap and alarm, which keys the teammates use, who runs the sentinel.
 
+### A README for teammates (t277)
+
+`README.md`; no code and no test. The note is `notes/jessica-6/t277-readme-for-teammates.md`.
+
+- **Result:** a page of 118 lines at the top of the repo: start here, what to install, how it works (the defended system, the log, the suite, live operations, the hotfix loop, the attack side), how work gets done, five rules, where the project is at on 2026-12-11, where to read more. It sends the reader to `SETUP.md` and does not repeat it. Every command it names is one of "Commands" in `CLAUDE.md` or of `SETUP.md`.
+- **Does not show:** that a teammate can follow it: nobody but the session had read it. That it stays true: no test holds it to what exists, and its section on where the project is at is dated and will run behind.
+- **Possible attacks:** a page people trust and no test checks: a wrong command or rule written into it would be followed; it is owned by nobody and lands on the proof alone. It says in plain words how the defence is laid out and what is not built; the repo is private, and the page adds nothing the other records do not hold.
+- **Still exposed:** `SETUP.md` still has lines marked for Jessica to fill in (who invites, which keys, who runs the dispatcher, who may take over). `DESIGN.md`'s table of folders names `AGENTS.md`, `handoffs/` and `skills/learned/`, which do not exist.
+
 ## Hotfix steps 2 and 3: save a hit and reproduce it
 
 `suite/hotfix.py` (`python -m suite.hotfix <log id>`), `suite/replay.py` (`save_fixtures`, `fixtures_of`, earlier turns in a case), the command named in the sentinel's hit alert, `proof/test_hotfix.py`. Task 5.3c.

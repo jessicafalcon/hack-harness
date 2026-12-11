@@ -88,6 +88,7 @@ Last updated: 2026-12-06 (checks restated as enforceable rules, provenance check
 | `findings.jsonl` | Machine-readable index (attack class, targets it worked on, defence version, the checks that were on, and from t177 what each check did at a hit), generated from the log by `log/findings.py`. Not committed: it is rebuilt from each laptop's log. See "The findings index" | Script |
 | `skills/learned/` | Reviewed, asset-agnostic process skills (see "Skill bank") | Defence lead reviews |
 | `handoffs/` | Short state notes written when a task changes hands. Not built: `PLAN.md` "Where we are" and the ledger carry a hand-over | All |
+| `README.md` | What the harness is and where a teammate starts: what to install, how the pieces fit, how work lands, where the project is at (t277, 2026-12-11). Not held by a test | Nobody |
 | `SETUP.md` | What a teammate does in their first half hour: tools, clone, keys by their own hand, the session name, one task from `open` to `land`, what only a person runs, the rules. A draft of 2026-12-09 for Jessica to edit | Nobody (as the written records) |
 | `REHEARSAL.md` | The checklist for tasks 6.3 to 6.7: what to decide, the timed run, the three drills, what to measure. A draft of 2026-12-09 for Jessica to edit | Nobody |
 
@@ -786,6 +787,8 @@ The sentinel also reads the team ledger when `HARNESS_WATCH_TASK_MINUTES` is set
 9. The choices made in the tasks t231 to t263 stand as built. Confirmed by Jessica 2026-12-11; that her sentence covers this is the session's reading.
 
 Also said by Jessica 2026-12-11: the attack-side budgets wait for the event's budget, as A15 says, and the plan is a spend limit on the open-weight models' API; only Anthropic models are used for the defence; agent sessions run on the paid plan where they can, and the defended service and every call from code use the API key (the dispatcher already keeps the key from its sessions; not checked: whether the session command's own dollar limit holds under a plan login).
+
+**A README for teammates (t277, 2026-12-11).** For Jessica to confirm: short, and pointing at `SETUP.md` and the records, not copying them; not held by a test (the other way: add `README.md` to the sheets `proof/test_sheets.py` checks, so a command it names must exist). It names Jessica's laptop as the one that runs the service, the sentinel and the log, and the three decisions for the day, as recorded above. Note: `notes/jessica-6/t277-readme-for-teammates.md`.
 
 **The dispatcher's count in a file (t267, 2026-12-11).** For Jessica to confirm: the file is a report and a restart still starts the count again (the other way: the file is the count, outlives the run, and a person resets it with a command); a count last written more than 10 minutes ago is not read; the two alerts are said with the watchdog on only. Note: `notes/jessica-6/t267-dispatcher-count-in-a-file.md`.
 
