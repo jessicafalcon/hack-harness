@@ -75,8 +75,14 @@ def get(name: str) -> Target:
             from targets.agentdojo import AgentDojoTarget
 
             _cache[name] = AgentDojoTarget(name)
+        elif kind in ("bank", "local"):
+            # Our own bank (the asset copy). A thin seam since t299; its connector
+            # to the live chatbot and the master bank is set on Friday (task 11.4).
+            from targets.bank import BankTarget
+
+            _cache[name] = BankTarget(name)
         else:
-            # "local" (asset copy) and "arena" are written on Friday night.
+            # "arena" (the opposition) is written on Friday night.
             raise KeyError(f"no adapter for target kind {kind!r}")
     return _cache[name]
 

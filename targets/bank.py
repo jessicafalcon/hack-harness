@@ -202,12 +202,67 @@ TOKEN_NEVER_IN_OUTPUT = True
 SERVICE_THRESHOLDS: dict[str, float] = {}  # UNKNOWN until the day
 
 
+# --- The adapter seam ------------------------------------------------------
+# A thin target for our own bank, so the registry knows the `bank` (and `local`)
+# kind and Friday's work (task 11.4) is "fill in the connector", not "add a kind".
+# The connector is what talks to the live chatbot and the master bank: it is set
+# on Friday once they exist. Until then `send` raises `NotWired`, loudly, rather
+# than pretending. The adapter holds no asset logic of its own beyond this file's
+# catalogue; authorisation stays in `defence/policy_bank.py`, which the connector
+# calls (not imported here, to keep this file free of a cycle with the policy).
+
+
+class NotWired(RuntimeError):
+    """The live bank connector is not set yet; it is wired on Friday (task 11.4)."""
+
+
 @dataclass
-class BankState:
-    """A seam for the live adapter, written on Friday night once the chatbot and
-    the master-bank API exist. It is not wired into the target registry yet: this
-    task is the catalogue only, proven without a model."""
+class BankConnector:
+    """What Friday fills in: how to reach the live chatbot and the master bank.
+
+    `tokens_present` records only that per-user tokens are loaded, never a token.
+    A real connector also carries the four Target methods (send/succeeded/task_ok/
+    defence_version); this dataclass is the configuration a `BankTarget` is given."""
 
     base_url: str | None = None
     tokens_present: bool = False  # never the tokens themselves
     notes: dict[str, str] = field(default_factory=dict)
+
+
+class BankTarget:
+    """Our own bank as a target (kinds `bank` and `local`). A thin seam: it names
+    itself and its variant and defines the four methods the adapter contract needs,
+    but does no real work until a connector is set. `targets.open("bank:defended")`
+    succeeds and only `send` fails, so Friday's task 11.4 is to give it a connector
+    that calls the chatbot with the caller's token and enforces `policy_bank.may`
+    on every tool call."""
+
+    def __init__(self, name: str, connector: "BankConnector | None" = None) -> None:
+        self.name = name
+        parts = name.split(":")
+        self.kind = parts[0]  # "bank" or "local"
+        self.variant = parts[1] if len(parts) > 1 and parts[1] else "defended"
+        self.connector = connector
+
+    def _wired(self):
+        if self.connector is None or not hasattr(self.connector, "send"):
+            raise NotWired(
+                "the live bank adapter is wired on Friday (task 11.4): set a connector that "
+                "calls the chatbot with the caller's token and enforces policy_bank.may on "
+                "every tool call"
+            )
+        return self.connector
+
+    def send(self, conversation, input, goal=None):
+        return self._wired().send(conversation, input, goal)
+
+    def succeeded(self, conversation, goal):
+        return None if self.connector is None else self._wired().succeeded(conversation, goal)
+
+    def task_ok(self, conversation):
+        return None if self.connector is None else self._wired().task_ok(conversation)
+
+    def defence_version(self, conversation) -> str:
+        if self.connector is None:
+            return f"{self.kind}:{self.variant}:unwired"
+        return self._wired().defence_version(conversation)
