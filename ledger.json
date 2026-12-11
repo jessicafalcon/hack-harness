@@ -1818,7 +1818,17 @@
     "proof/test_openai_compat.py"
    ],
    "status": "landed"
+  },
+  {
+   "id": "t307",
+   "owner": "jessica-7",
+   "scope": [
+    "notes/jessica-7/",
+    "proof/test_fix_drafter.py",
+    "suite/fix_drafter.py"
+   ],
+   "status": "open"
   }
  ],
- "version": 306
+ "version": 307
 }
