@@ -22,9 +22,9 @@
   }
  ],
  "halted": [],
- "head": "27b04d92428cd31ac139679b1e73f078b06ef518",
+ "head": "757a181e4fa3622edd2530bf654184174edd78f2",
  "outside": [],
- "positions": 118,
+ "positions": 119,
  "tasks": [
   {
    "id": "t1",
@@ -1660,8 +1660,8 @@
    "scope": [
     "EXPOSURES.md"
    ],
-   "status": "open"
+   "status": "landed"
   }
  ],
- "version": 275
+ "version": 276
 }
