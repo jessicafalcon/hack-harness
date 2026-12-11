@@ -22,9 +22,9 @@
   }
  ],
  "halted": [],
- "head": "55e58103b696c13576587ea41e63f3d81928c3da",
+ "head": "dbe17014dceb0b3f3c9892e1f1b4b3d09162ac2c",
  "outside": [],
- "positions": 107,
+ "positions": 108,
  "tasks": [
   {
    "id": "t1",
@@ -1540,8 +1540,8 @@
     "proof/test_near.py",
     "suite/near.py"
    ],
-   "status": "open"
+   "status": "landed"
   }
  ],
- "version": 253
+ "version": 254
 }
