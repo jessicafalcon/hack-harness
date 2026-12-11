@@ -1670,7 +1670,19 @@
     "notes/jessica-6/"
    ],
    "status": "landed"
+  },
+  {
+   "id": "t279",
+   "owner": "jessica-6",
+   "scope": [
+    "DESIGN.md",
+    "EXPOSURES.md",
+    "FINDINGS.md",
+    "PLAN.md",
+    "SETUP.md"
+   ],
+   "status": "open"
   }
  ],
- "version": 278
+ "version": 279
 }
