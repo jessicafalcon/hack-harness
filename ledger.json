@@ -22,9 +22,9 @@
   }
  ],
  "halted": [],
- "head": "7194794dcdb78fb42122d9d03d8f9a486100f3f5",
+ "head": "fd5c8c83abbc2cb9e7cd7fc108dd70dec8f0bddf",
  "outside": [],
- "positions": 121,
+ "positions": 122,
  "tasks": [
   {
    "id": "t1",
@@ -1689,8 +1689,8 @@
    "scope": [
     "email20h31.txt"
    ],
-   "status": "open"
+   "status": "landed"
   }
  ],
- "version": 281
+ "version": 282
 }
