@@ -22,9 +22,9 @@
   }
  ],
  "halted": [],
- "head": "8f80886aa6d1ff82020b2d55e1ecd588fff46853",
+ "head": "baf05e19b2ec9d69f558cbec0df660a2a744b5b9",
  "outside": [],
- "positions": 101,
+ "positions": 102,
  "tasks": [
   {
    "id": "t1",
@@ -1472,8 +1472,8 @@
     "proof/test_attack_budget.py",
     "proof/test_view.py"
    ],
-   "status": "open"
+   "status": "landed"
   }
  ],
- "version": 241
+ "version": 242
 }
