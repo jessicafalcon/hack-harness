@@ -1621,7 +1621,19 @@
     "sentinel/watchdog.py"
    ],
    "status": "landed"
+  },
+  {
+   "id": "t269",
+   "owner": "jessica-6",
+   "scope": [
+    "CLAUDE.md",
+    "DESIGN.md",
+    "EXPOSURES.md",
+    "FINDINGS.md",
+    "PLAN.md"
+   ],
+   "status": "open"
   }
  ],
- "version": 268
+ "version": 269
 }
