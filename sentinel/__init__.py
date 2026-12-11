@@ -93,7 +93,7 @@ NAMES = ("HARNESS_SENTINEL_SOURCES", "HARNESS_SENTINEL_COOLDOWN_MINUTES", "HARNE
 DOWN_LOOKS = 2  # looks in a row without an answer before "down" is an alert
 KEPT = 5  # log IDs and goal names carried by one alert
 STATE_KINDS = ("down", "deploy-record", "spend-cap", "spend-rate", "spend-unreadable", "mode-unreadable",
-               "task-slow", "task-waits", "task-refused", "line-outside", "ledger-unreadable", "queue-empty", "queue-unreadable",
+               "task-slow", "task-waits", "task-refused", "line-outside", "ledger-unreadable", "queue-empty", "queue-unreadable", "entry-left",
                "loop-budget", "loop-used", "loop-budget-unreadable")  # true now or not
 # The rest are events and are never dropped: "hit", "unjudged", "not-recorded", "reproduction".
 
@@ -196,6 +196,9 @@ def words(kind: str, facts: dict) -> str:
         "queue-empty": "QUEUE EMPTY: no task in the queue is ready or being worked on ({waiting} waiting, {done} done). A dispatcher starts nothing "
                        "until an entry is added or a wait is lifted. See: uv run python -m ops.queue",
         "loop-budget-unreadable": "The attack side's budget cannot be read (its file is damaged, or a budget setting is badly written): every attack loop is refused. See: uv run python -m attacks.budget",
+        "entry-left": "LEFT FOR A PERSON: the dispatcher on this laptop tried {what} {tries} times without a landing and will not start it again. "
+                      "What each try said is in the dispatcher's terminal; its work is kept as a stash or a branch aside/<task> in the session's folder. "
+                      "To let it be tried again (a person): stop the dispatcher and start it with --fresh.",
         "queue-unreadable": "The queue file breaks its rules: a dispatcher starts nothing until it is mended. See: uv run python -m ops.queue",
         "test": "Test alert from the sentinel. Nothing is wrong.",
     }[kind].format(**facts) + held
@@ -490,11 +493,24 @@ class Sentinel:
                 if isinstance(task.get("refused"), int) and task["refused"] >= REFUSED_TIMES:
                     raised.append(Alert("task-refused", f"task-refused:{who['task']}", {**who, "times": task["refused"]}))
 
+            left_now = set()
+            for row in (team.get("left") or [])[:KEPT * 4] if isinstance(team.get("left"), list) else []:
+                if not isinstance(row, dict) or type(row.get("tries")) is not int:
+                    continue
+                entry = name(str(row.get("entry")))
+                key = f"entry-left:{entry}"
+                left_now.add(key)
+                if key not in state["sent"]:  # said once: it stays true until a person acts
+                    raised.append(Alert("entry-left", key, {"what": "the gathering of the notes that wait" if entry == "gather" else f"the queue entry {entry}", "tries": row["tries"]}))
+            if team.get("reached", True) and team.get("readable") is not False and not team.get("outside"):
+                for key in [k for k in state["sent"] if k.startswith("entry-left:") and k not in left_now]:
+                    del state["sent"][key]  # tried again since, or landed: said again if it is left again
+
             lined_up = team.get("queue")
             if isinstance(lined_up, dict) and not team.get("outside") and team.get("readable") is not False and team.get("reached", True):
                 if lined_up.get("readable") is False:
                     raised.append(Alert("queue-unreadable", "queue-unreadable"))
-                elif lined_up.get("ready") == 0 and lined_up.get("held") == 0:
+                elif lined_up.get("ready") == 0 and lined_up.get("held") == 0 and not team.get("gathering"):
                     # Said once, not once per cooldown: a queue can rightly stay empty for hours. Said again after it has had work in between.
                     if "queue-empty" not in state["sent"]:
                         raised.append(Alert("queue-empty", "queue-empty", {k: int(lined_up.get(k) or 0) for k in ("waiting", "done")}))

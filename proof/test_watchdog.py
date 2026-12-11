@@ -158,7 +158,7 @@ def repos(tmp_path, monkeypatch):
 
 def test_open_tasks_come_with_their_age_and_a_task_that_waits_for_an_owner_names_who(repos, capsys):
     origin, laptop, tasks = repos
-    assert watchdog.team_status(laptop) == {"reached": True, "readable": True, "outside": False, "tasks": [], "halted": []}
+    assert watchdog.team_status(laptop) == {"reached": True, "readable": True, "outside": False, "tasks": [], "halted": [], "left": [], "gathering": False}
     assert team_cli.main(["open", "--as", "ada-1", "--scope", "ops/"], cwd=laptop) == 0
     assert team_cli.main(["open", "--as", "bob-1", "--scope", "proof/"], cwd=laptop) == 0
     (tasks / "bob-1" / "proof/b.py").write_text("1\n")
@@ -248,9 +248,9 @@ def test_the_queue_is_counted_from_this_checkout_and_the_ledgers_open_tasks(repo
     assert "queue" not in watchdog.team_status(laptop)  # no queue file here
     entry = lambda id, scope, done, waits="": {"id": id, "title": f"Stand-in {id}", "scope": [scope], "after": [], "waits": waits, "done": [done]}  # noqa: E731
     (laptop / "ops/queue.json").write_text(json.dumps({"entries": [entry("1.1", "ops/a.py", "ops/a.py"), entry("1.2", "proof/", "proof/new.py"), entry("1.3", "suite/", "suite/x.py", "a person")]}))
-    assert watchdog.team_status(laptop)["queue"] == {"readable": True, "ready": 1, "held": 0, "waiting": 1, "done": 1}
+    assert watchdog.team_status(laptop)["queue"] == {"readable": True, "ready": 1, "left": 0, "held": 0, "waiting": 1, "done": 1}
     assert team_cli.main(["open", "--as", "bob-1", "--scope", "proof/"], cwd=laptop) == 0
-    assert watchdog.team_status(laptop)["queue"] == {"readable": True, "ready": 0, "held": 1, "waiting": 1, "done": 1}
+    assert watchdog.team_status(laptop)["queue"] == {"readable": True, "ready": 0, "left": 0, "held": 1, "waiting": 1, "done": 1}
     (laptop / "ops/queue.json").write_text("not json")
     assert watchdog.team_status(laptop)["queue"] == {"readable": False}
 
@@ -432,3 +432,84 @@ def test_the_sentinels_own_reproductions_at_four_fifths_of_their_budget_are_said
     look()
     assert [a.key for a in pushed][2:] == ["loop-budget:reproduction"]
     assert look(usd=0)["loops_at_80_percent_or_more"] == {}  # a budget of 0 is free targets only: there is no share of nothing
+
+
+# --- what the dispatcher gave up on, and the gathering (t249)
+
+
+def test_an_entry_the_dispatcher_gave_up_on_is_said_once_and_the_gathering_is_named_as_one(world):
+    world.team["left"] = [{"entry": "1.2", "tries": 2}, {"entry": "gather", "tries": 2}]
+    world.look()
+    assert [a.key for a in world.pushed] == ["entry-left:1.2", "entry-left:gather"]
+    assert world.pushed[0].text.startswith("LEFT FOR A PERSON: the dispatcher on this laptop tried the queue entry 1.2 2 times without a landing")
+    assert "tried the gathering of the notes that wait 2 times" in world.pushed[1].text and "start it with --fresh" in world.pushed[1].text
+    world.look(after=3600), world.look(after=3600)
+    assert len(world.pushed) == 2  # still left, hours later: said once
+    world.team["left"] = [{"entry": "gather", "tries": 2}]  # a person started the dispatcher fresh, or 1.2 landed
+    world.look(after=60)
+    world.team["left"] = [{"entry": "1.2", "tries": 2}, {"entry": "gather", "tries": 2}]
+    world.look(after=60)
+    assert [a.key for a in world.pushed][2:] == ["entry-left:1.2"]  # left again: said again; the gathering was said already
+
+
+def test_what_was_said_is_not_forgotten_by_a_look_that_could_not_read_the_ledger_and_nothing_but_names_and_numbers_is_said(world):
+    world.team["left"] = [{"entry": "1.2", "tries": 2}]
+    world.look()
+    world.team = {"reached": False}
+    world.look(after=60)
+    world.team = {"reached": True, "readable": True, "outside": False, "tasks": [], "halted": [], "left": [{"entry": "1.2", "tries": 2}]}
+    world.look(after=60)
+    assert [a.key for a in world.pushed] == ["entry-left:1.2"]
+    fresh = World(world.settings.dir.parent / "other", world.log_file)
+    fresh.team["left"] = [{"entry": CANARY, "tries": 2}, {"entry": "1.3", "tries": CANARY}, CANARY, {"entry": "1.4", "tries": True}]
+    fresh.look()
+    said = " ".join(a.text + a.key for a in fresh.pushed)
+    assert len(fresh.pushed) == 1 and "CANARY" not in said and "stand-in text" not in said and "unprintable-" in said
+    for broken in (CANARY, {"entry": "1.2"}, None):
+        again = World(world.settings.dir.parent / f"b{len(str(broken))}", world.log_file)
+        again.team["left"] = broken
+        again.look()
+        assert again.pushed == []
+
+
+def test_a_queue_is_not_called_empty_while_a_gathering_is_open(world):
+    world.team["queue"] = {"readable": True, "ready": 0, "left": 0, "held": 0, "waiting": 2, "done": 5}
+    world.team["gathering"] = True
+    world.look()
+    assert world.pushed == []  # the gathering is work, though it is no entry of the queue
+    world.team["gathering"] = False
+    world.look(after=60)
+    assert [a.kind for a in world.pushed] == ["queue-empty"]
+
+
+def test_the_dispatchers_count_of_tries_is_read_from_this_clone_and_an_entry_it_gave_up_on_is_not_ready(repos):
+    from ops import dispatch
+
+    origin, laptop, tasks = repos
+    assert watchdog.left_for_a_person(laptop) == {} and watchdog.left_for_a_person(origin.parent / "nowhere") == {}
+    entry = lambda id, scope, done: {"id": id, "title": f"Stand-in {id}", "scope": [scope], "after": [], "waits": "", "done": [done]}  # noqa: E731
+    (laptop / "ops/queue.json").write_text(json.dumps({"entries": [entry("1.1", "ops/new.py", "ops/new.py"), entry("1.2", "proof/", "proof/new.py")]}))
+    made = dispatch.Dispatcher(laptop, "jessica", dispatch.Settings())
+    made._note_try("1.2"), made._note_try("1.1"), made._note_try("1.2"), made._note_try(dispatch.GATHER, last=True)  # what the dispatcher itself writes
+    assert watchdog.left_for_a_person(laptop) == {"1.2": 2, "gather": 2}  # 1.1 has a try left
+    seen = watchdog.team_status(laptop)
+    assert seen["left"] == [{"entry": "1.2", "tries": 2}, {"entry": "gather", "tries": 2}] and seen["gathering"] is False
+    assert seen["queue"] == {"readable": True, "ready": 1, "left": 1, "held": 0, "waiting": 0, "done": 0}
+    made._note_try("1.1")
+    assert watchdog.team_status(laptop)["queue"]["ready"] == 0  # every entry is left: the sentinel may now call the queue empty
+    before = sorted(p.name for p in made._tried_file().parent.iterdir())
+    for damage in ("not json", "[]", json.dumps({"1.2": "two", "1.1": True, "x": 2.5, "y": 10**9})):
+        made._tried_file().write_text(damage)
+        assert watchdog.left_for_a_person(laptop) == {}
+    assert sorted(p.name for p in made._tried_file().parent.iterdir()) == before  # read only
+    made._note_try(None)  # --fresh
+    assert watchdog.team_status(laptop)["left"] == []
+
+
+def test_an_open_task_that_holds_a_shared_file_is_a_gathering_whoever_started_it(repos):
+    origin, laptop, tasks = repos
+    assert team_cli.main(["open", "--as", "ada-1", "--scope", "ops/"], cwd=laptop) == 0
+    assert watchdog.team_status(laptop)["gathering"] is False
+    assert team_cli.main(["open", "--as", "jessica-11", "--scope", "PLAN.md", "EXPOSURES.md"], cwd=laptop) == 0
+    assert watchdog.team_status(laptop)["gathering"] is True
+

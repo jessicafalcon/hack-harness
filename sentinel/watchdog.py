@@ -22,6 +22,15 @@ and `budget_levels` says which loops are at 80% or more and which are used up, f
 sentinel's own reproductions (`HARNESS_SENTINEL_REPRO_USD` per cooldown). A loop with no budget set is refused
 everything and is not called: that is its state until a person gives it one.
 
+What the dispatcher gave up on (t249): the dispatcher keeps, per entry, how many tries ended without a landing
+(`team_dispatch.json` in the Git folder the clone's checkouts share), and after `ops.dispatch.TRIES` it leaves the
+entry for a person and says so only in its own terminal. `left_for_a_person` reads that file, and the sentinel
+says each such entry once. The gathering the dispatcher starts by itself is one of them, under the id `gather`:
+it is in no queue file, so before t249 nothing here knew it. Two things follow for the count of the queue: an
+entry the dispatcher will not start again is not "ready", and an open task that holds one of the shared files (a
+gathering, whoever started it) is work going on, so the queue is not called empty while it runs. The file is this
+laptop's: a dispatcher on another laptop is not seen.
+
 The queue is read from this checkout (`ops/queue.json`, and the files that say an entry is done), so a checkout
 behind `main` can call the queue empty or not empty wrongly; a dispatcher on the same laptop pulls every round. A
 checkout with no queue file says nothing about a queue.
@@ -33,6 +42,7 @@ name through the label rule before it reaches an alert.
 
 from __future__ import annotations
 
+import json
 import re
 import time
 from pathlib import Path
@@ -121,17 +131,42 @@ def _waits_for(repo: Repo, seen: team_git.Read, task: team.Task) -> list[str]:
     return sorted(person for person in needed if Approval(task.id, person, change) not in seen.shared.approvals)
 
 
-def queue_status(root: Path, open_tasks) -> dict | None:
-    """How many entries of the queue are ready, held, waiting (for a person, a date or another entry) and done.
-    None if this checkout has no queue file. Never raises: a file that breaks its rules is said in the answer."""
+def left_for_a_person(root: Path) -> dict[str, int]:
+    """Entry id -> failed tries, for each entry the dispatcher on this laptop will not start again. {} if it keeps no such
+    file here or the file cannot be read. Reads one small file; starts no dispatcher and changes nothing."""
+    from ops import dispatch
+
+    try:
+        common = Path(team_cli._git(root, "rev-parse", "--path-format=absolute", "--git-common-dir").stdout.strip())
+        data = json.loads((common / dispatch.TRIED).read_text())
+    except Exception:  # noqa: BLE001 - no file, not a repository, not JSON: nothing is known to be left
+        return {}
+    if not isinstance(data, dict):
+        return {}
+    return {k: v for k, v in data.items() if isinstance(k, str) and type(v) is int and dispatch.TRIES <= v < 10**6}
+
+
+def gathering_open(open_tasks) -> bool:
+    """Does an open task hold one of the shared files: a gathering, a person's or the dispatcher's."""
+    from ops import dispatch
+
+    return any(team.overlap(task.scope, frozenset(dispatch.GATHER_SCOPE)) for task in open_tasks)
+
+
+def queue_status(root: Path, open_tasks, left: dict[str, int] | None = None) -> dict | None:
+    """How many entries of the queue are ready, held, waiting (for a person, a date or another entry) and done, and how many
+    would be ready but for the dispatcher having given up on them (`left`). None if this checkout has no queue file.
+    Never raises: a file that breaks its rules is said in the answer."""
     if not (root / queue.FILE).is_file():
         return None
     try:
         rows = queue.states(queue.load(root / queue.FILE), root, tuple(open_tasks))
     except Exception:  # noqa: BLE001 - queue.Bad, or a file that cannot be read
         return {"readable": False}
+    given_up = sum(state == queue.READY and entry.id in (left or {}) for entry, state, _ in rows)
     count = lambda *kinds: sum(state in kinds for _, state, _ in rows)  # noqa: E731
-    return {"readable": True, "ready": count(queue.READY), "held": count(queue.HELD), "waiting": count(queue.WAITS, queue.AFTER), "done": count(queue.DONE)}
+    return {"readable": True, "ready": count(queue.READY) - given_up, "left": given_up, "held": count(queue.HELD),
+            "waiting": count(queue.WAITS, queue.AFTER), "done": count(queue.DONE)}
 
 
 def team_status(root: Path | None = None, now: float | None = None) -> dict:
@@ -159,7 +194,10 @@ def team_status(root: Path | None = None, now: float | None = None) -> dict:
             "waits_for": waits, "refused": refused.get(task.id, 0), "halted": team.halted_by(seen.shared, task.owner) is not None,
         })
     out["halted"] = [h.name for h in seen.shared.halted]
-    found = queue_status(repo.path, seen.shared.open_tasks())
+    left = left_for_a_person(repo.path)
+    out["left"] = [{"entry": entry, "tries": tries} for entry, tries in sorted(left.items())]
+    out["gathering"] = gathering_open(seen.shared.open_tasks())
+    found = queue_status(repo.path, seen.shared.open_tasks(), left)
     if found is not None:
         out["queue"] = found
     return out
