@@ -22,9 +22,9 @@
   }
  ],
  "halted": [],
- "head": "16f74f19e759771e4b5f9bd10a0de46b92235db1",
+ "head": "62931db1f4358b9ae9ad5096c65f7c1498d03044",
  "outside": [],
- "positions": 127,
+ "positions": 128,
  "tasks": [
   {
    "id": "t1",
@@ -1750,8 +1750,8 @@
     "proof/test_bank_count.py",
     "suite/bank_count.py"
    ],
-   "status": "open"
+   "status": "landed"
   }
  ],
- "version": 293
+ "version": 294
 }
