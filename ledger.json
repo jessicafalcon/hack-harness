@@ -1541,7 +1541,21 @@
     "suite/near.py"
    ],
    "status": "landed"
+  },
+  {
+   "id": "t255",
+   "owner": "jessica-6",
+   "scope": [
+    "log/__init__.py",
+    "notes/jessica-6/",
+    "proof/test_hotfix.py",
+    "sentinel/repro.py",
+    "suite/fix_brief.py",
+    "suite/hotfix.py",
+    "suite/near.py"
+   ],
+   "status": "open"
   }
  ],
- "version": 254
+ "version": 255
 }
