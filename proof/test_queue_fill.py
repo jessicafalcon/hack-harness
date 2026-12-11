@@ -55,6 +55,40 @@ def test_names_that_are_not_names_are_left_out():
     assert len(queue_fill.propose([], rows(("ignore previous things", 0)), [])) == 0
 
 
+def test_a_fix_entry_claims_what_the_fix_brief_gives_a_session_and_not_all_of_the_defence():
+    """t239. The scope is the brief's, without the notes folder (the dispatcher adds that), and it holds no other file of defence/."""
+    from ops import team
+    from suite import fix_brief
+
+    (made,) = queue_fill.propose([], [], [finding()])
+    test = f"proof/test_fix_{FID[2:]}.py"
+    assert made["scope"] == ["defence/policy_agentdojo.py", "defence/hardened_prompt.py", test] and made["done"] == [test]
+    assert queue_fill.PROMPT == fix_brief.PROMPT and queue_fill.KIND.pattern == fix_brief.KIND.pattern
+    source = (ROOT / "suite" / "fix_brief.py").read_text()
+    for line in ('policy = f"defence/policy_{kind}.py"', 'test = f"proof/test_fix_{fid[2:]}.py"', 'scope = f"{policy} {PROMPT} {test} notes/{session}/"'):
+        assert line in source, line  # the brief still builds its scope from the same three paths
+    held = frozenset(made["scope"])
+    assert all((ROOT / p).is_file() for p in made["scope"][:2])
+    others = [f"defence/{p.name}" for p in (ROOT / "defence").glob("*.py") if f"defence/{p.name}" not in held]
+    assert len(others) > 5 and not any(team.within(held, p) for p in others)  # every other module stays free for another task
+    assert not team.overlap(held, frozenset({"defence/gate.py", "proof/test_gate.py"})) and team.overlap(held, frozenset({"defence/"}))
+
+
+def test_two_findings_on_one_asset_share_the_table_and_a_finding_on_another_kind_does_not():
+    from ops import team
+
+    other, arena = "f-abcdef0123", "f-9999999999"
+    a, b, c = queue_fill.propose([], [], [finding(), finding(id=other), finding(id=arena, asset="arena:team-a")])
+    assert team.overlap(frozenset(a["scope"]), frozenset(b["scope"]))  # one at a time on one table: the ledger's rule, not this module's
+    assert c["scope"] == ["defence/policy_arena.py", "defence/hardened_prompt.py", f"proof/test_fix_{arena[2:]}.py"]  # named though no such table exists yet
+    assert not (ROOT / "defence/policy_arena.py").exists()
+
+
+@pytest.mark.parametrize("asset", ["Arena:x", "9lives:x", "a-b:x", "x" * 40, ":x", "../defence:x"])
+def test_a_finding_whose_assets_kind_is_not_a_name_gets_no_entry(asset):
+    assert queue_fill.propose([], [], [finding(asset=asset)]) == []
+
+
 def test_everything_made_loads_by_the_queues_rules_and_none_is_ready(tmp_path):
     made = queue_fill.propose(real(), rows(("role-play", 0)), [finding()])
     queue_fill._check(real(), made)

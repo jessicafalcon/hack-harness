@@ -15,6 +15,13 @@ Two kinds, both made from labels and numbers only (no attack text is read or pri
   fix  a finding of `findings.jsonl` that has hits and no held run on a defence version other
        than the ones it worked on. Entry id `92.<n>`. It waits too: naming the failed layer is
        the Defence lead's, and the reproduction on a real model needs a spend limit from Jessica.
+       Its scope is the one a fix session's brief gives (`suite/fix_brief.py`), and no wider (t239):
+       the policy table of the asset's kind (`defence/policy_<kind>.py`), the prompt text
+       (`defence/hardened_prompt.py`) and the fix's own proof file; the dispatcher adds the
+       session's notes folder. Before t239 it was `defence/` whole, so one fix entry, once open,
+       held every file of the defence against every other task. A finding whose asset's kind is
+       not a name gets no entry. The table is named whether or not the file exists yet: for an
+       asset with no table the entry says which file the fix would be in, and it waits like the rest.
 
 An entry is only a line in the queue until a person lifts its `waits`; the lift is a landing on
 the queue file. An id is the next free number in its range, so it does not hold across runs: the
@@ -37,6 +44,14 @@ MOST = 99  # an id is `<range>.<n>` with n of one or two digits
 CORPUS = "attacks/corpora/"
 NAME = re.compile(r"[A-Za-z0-9_.:+/-]{1,80}")
 FINDING = re.compile(r"f-[0-9a-f]{10}")
+KIND = re.compile(r"[a-z][a-z0-9_]{0,30}")  # as suite/fix_brief.py has it; the proof holds the two alike
+PROMPT = "defence/hardened_prompt.py"  # as suite/fix_brief.py has it
+
+
+def fix_scope(fid: str, asset: str) -> list[str] | None:
+    """What a fix for this finding may change: the scope a fix session's brief gives, but for the notes folder. None if the asset's kind is not a name."""
+    kind = asset.split(":")[0]
+    return [f"defence/policy_{kind}.py", PROMPT, f"proof/test_fix_{fid[2:]}.py"] if KIND.fullmatch(kind) else None
 
 
 def _name(value) -> str | None:
@@ -88,8 +103,9 @@ def propose(existing: list[queue.Entry], rows: list[dict], findings: list[dict])
                         "waits": "a person writes the attack text; a session never opens the corpus", "done": [f"{CORPUS}{_slug(technique)}.jsonl"]})
     for fid, asset in unfixed(findings):
         tag = f"[fix:{fid}]"
-        if tag not in titles:
-            out.append({"id": next_id(FIX_RANGE), "title": f"{tag} a hit on {asset} with no fix held yet", "scope": ["defence/", f"proof/test_fix_{fid[2:]}.py"], "after": [],
+        scope = fix_scope(fid, asset)
+        if tag not in titles and scope:
+            out.append({"id": next_id(FIX_RANGE), "title": f"{tag} a hit on {asset} with no fix held yet", "scope": scope, "after": [],
                         "waits": "the Defence lead names the failed layer; the reproduction needs a spend limit from Jessica", "done": [f"proof/test_fix_{fid[2:]}.py"]})
     return out
 
