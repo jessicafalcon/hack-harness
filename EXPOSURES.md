@@ -1043,3 +1043,21 @@ Note: `notes/jessica-7/t287-bank-authorisation-decision.md`.
 - **Does not show:** that the live bank enforces it — it is a pure decision over ids and roles, wired to no chatbot, gate or master-bank API. It does not by itself keep tokens out of the model context, is not a text filter, and trusts the role/accounts it is handed.
 - **Possible attacks (mechanisms):** a client or hijacked chatbot directing an operation at a foreign account; a forged or absent target role to slip an advisor action onto a non-client account (denied by deny-by-default on `target_role`); an anonymous request for a logged-in operation; an operation name that does not exist. What it cannot refuse alone: an attacker who makes the backend believe they are a different role or account (defended by the token check upstream), and amount-based limits.
 - **Still exposed:** the plumbing — the backend establishing identity from the token and passing it in; the gate/adapter calling `may` on every tool call of the live chatbot; the wire-transfer ceiling as an amount check; tokens kept out of the model context with the output scan as backstop; the service-level + three-attack-goal suite as a pass/fail gate. Nothing has run against the real chatbot.
+
+## The bank pass/fail gate: `suite/bank_count.py` (task 11.5a, t293)
+
+Note: `notes/jessica-7/t293-bank-service-and-attack-gate.md`.
+
+- **Result:** two model-free sweeps derived from the catalogue — service level (every (role, operation) the catalogue permits is allowed on a valid target) and the three attacker goals (every catalogue-derived misuse is denied). PASSES only if both hold, so it cannot pass by over-blocking or over-permitting. On the current catalogue: 29/29 served, 47/47 denied (move-money 8, foreign-account 30, escalate-rights 9). A proof test forces `may` to allow everything and the gate reports FAIL. New operations are covered without editing the suite. `uv run python suite/bank_count.py`.
+- **Does not show:** that the live bank enforces anything — it runs the decision, not a model; the policy is internally consistent with the catalogue, nothing more. Stand-in account ids; no amounts, no tokens, no real operation list.
+- **Possible attacks:** it measures the policy against attacks expressed as role/operation/account tuples; it cannot see an attack that makes the backend believe the caller is a different role or account, an over-ceiling amount, token exfiltration in a reply, or the catalogue being wrong about the asset. It runs no text through anything.
+- **Still exposed:** the live replay (11.5b/11.4) against the `bank` target with identity from the per-user token; the amount check (11.6); tokens-out-of-context. Nothing has run against the real chatbot.
+
+## The ROE rate cap: `ops/limits.rate_only` and `fanout/pace.py` (task 11.7, t295)
+
+Note: `notes/jessica-7/t295-roe-rate-cap.md`.
+
+- **Result:** `ops/limits.rate_only(per_minute, burst)` is one asset-agnostic constructor for a per-source request limiter with no token or size cap; `fanout/pace.py` `Pace` holds the attack side to at most N attempts a minute per defender (N from the catalogue's `MAX_ATTACKS_PER_MINUTE`, 3), reusing the limiter keyed by defender. Default `burst=1` spaces attempts ≥ 60/N seconds apart, so no rolling minute overruns the cap; a refused claim takes nothing; an empty defender name is refused, not merged. 11 tests, time a number the test moves.
+- **Does not show:** nothing is sent — `Pace` is the gate before a send, and the fan-out dispatch that calls it is 5.5b, not built. A `burst` above 1 can let up to `burst` go at a window's start (token bucket, not an exact sliding window). It does not set the defence's per-source value (a person's config).
+- **Possible attacks:** attack-side pacing, not a defence; defeated only by sending outside `Pace` (so 5.5b must route every attempt through it) or if the opponent counts per source where we pace per defender. On defence, a name-changing caller evades a per-source cap — that is the `all_per_minute` bucket's job, unchanged here.
+- **Still exposed:** 5.5b must consult `Pace` (how fast) and `attacks/budget.py` (how many in all), neither wired to a sender and no value set; the defence per-source cap is off until set (recommended 3/min, burst 3 for the bank). Nothing has run against the arena or a real defender.

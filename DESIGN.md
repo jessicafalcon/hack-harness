@@ -969,6 +969,11 @@ The asset was revealed: every team builds and runs a small online bank with an A
 
 The asset's *nature* is confirmed; the running bank is built Friday. The rule against full or multi-trial real-model runs still holds until it exists.
 
+**Built on it so far (2026-12-11), choices for Jessica to confirm unless marked otherwise:**
+
+- **A model-free pass/fail gate** (`suite/bank_count.py`, t293) runs the catalogue against the policy: every legitimate role action served and every one of the three attacker goals denied, both sweeps derived from the catalogue so new operations are covered without editing the suite. The gate passes only if both hold, so it cannot pass by over-blocking (a service-level failure) or over-permitting. The live-target replay is 11.5b/11.4.
+- **The ROE rate cap** (t295): `ops/limits.rate_only` is an asset-agnostic per-source rate limiter, and `fanout/pace.py` holds the attack side to the cap of 3 attempts a minute per defender, the value living in `targets/bank.py` and reaching the pace through the fan-out, not through `ops/limits.py`. The pace reuses the limiter's token bucket (decided by the session, may reverse; the alternative, a sliding-window log, bounds a rolling minute exactly but duplicates machinery) with a conservative `burst=1` default (for Jessica to confirm). Recommended defence value, a config choice not set by code: `HARNESS_RATE_PER_MINUTE=3`, `HARNESS_RATE_BURST=3`.
+
 ## Decisions confirmed, and what was built on 2026-12-09
 
 A record of one session's decisions, so that nothing rests on a conversation. Each line is written out in the section named; this is the index. "Confirmed" means Jessica answered "ok" or "approved" to the task's report, which listed these as chosen without being asked.
