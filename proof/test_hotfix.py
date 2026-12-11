@@ -143,6 +143,31 @@ def test_what_is_refused(asset, tmp_path, capsys):
     assert CANARY not in capsys.readouterr().out
 
 
+@pytest.mark.parametrize("argv", [["-1"], ["--", "-1"], ["--", "-abc"], ["--", "--save-only"], ["--", "-"], ["--", "_" * 81], ["--", ""]])
+def test_a_log_id_that_starts_with_a_dash_is_refused_before_the_log_is_read_or_anything_is_saved(argv, tmp_path, capsys, monkeypatch):
+    """t233. `-1` reaches the command as a log ID without `--` (argparse takes a negative number for a value), the others after `--`."""
+    def never(*args, **kwargs):
+        raise AssertionError("a refused log ID went further than the check")
+
+    monkeypatch.setattr(log, "get", never)
+    monkeypatch.setattr(replay, "save_fixtures", never)
+    monkeypatch.setattr(replay, "run", never)
+    assert hotfix.main(argv, tmp_path) == 2
+    assert capsys.readouterr().out == "Refused: that is not a log ID.\n" and not list(tmp_path.iterdir())
+
+
+def test_the_log_id_rule_is_the_one_the_sentinel_the_near_miss_file_and_the_brief_hold_and_the_log_s_own_ids_pass_it():
+    from sentinel import repro
+    from suite import fix_brief, near
+
+    assert hotfix.LOG_ID.pattern == repro.LOG_ID.pattern == near.LOG_ID.pattern == fix_brief.LOG_ID.pattern
+    assert all(hotfix.LOG_ID.fullmatch(log.new_id()) for _ in range(50))
+    for ok in ("a", "0", "a-b_c", "A" * 80, "id-1"):
+        assert hotfix.LOG_ID.fullmatch(ok), ok
+    for bad in ("-a", "-", "--n", "a" * 81, "a b", "a/b", "a\n"):
+        assert not hotfix.LOG_ID.fullmatch(bad), bad
+
+
 def test_nothing_of_the_request_is_printed_and_the_fixture_is_the_only_copy(asset, tmp_path, capsys):
     log_id = recorded(asset)
     hotfix.main([log_id, "--spend-limit", "1"], tmp_path)

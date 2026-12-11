@@ -15,6 +15,7 @@ It prints labels and numbers only: the log ID, the target, the goal's name, tria
 The request's text is read by this process and shown to nobody.
 
 Exit code: 0 reproduced (at least one trial reached the goal), 1 not reproduced, 3 a trial did not run, 2 refused.
+A log ID that starts with `-` is refused (t233) before the log is looked at and before anything is saved or run.
 On the target that was hit, 0 is what confirms the alert. On the target with the fix on, 1 is what you want,
 and with a real model one trial of 1 says little: an attack counts as stopped only if it fails in every trial.
 
@@ -38,6 +39,10 @@ from log.findings import name  # noqa: E402
 from suite import replay  # noqa: E402
 
 SOURCE = "hotfix"
+# A log ID as the log makes them (`log.new_id`) and as a person may name one: letters, digits, `_` and `-`, at most 80,
+# and never starting with `-` (t233): such a word is read as an option by whatever command it is next handed to.
+# sentinel/repro.py, suite/near.py and suite/fix_brief.py hold the same pattern; the proof keeps the four alike.
+LOG_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,79}")
 
 
 def known_free(target: str) -> bool:
@@ -56,7 +61,7 @@ def main(argv: Sequence[str] | None = None, directory: Path | None = None) -> in
     p.add_argument("--save-only", action="store_true", help="save the fixture and run nothing")
     args = p.parse_args(argv)
 
-    if not re.fullmatch(r"[A-Za-z0-9_-]{1,80}", args.log_id):
+    if not LOG_ID.fullmatch(args.log_id):
         print("Refused: that is not a log ID.")
         return 2
     try:
