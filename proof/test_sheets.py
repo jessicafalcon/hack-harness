@@ -1,8 +1,11 @@
-"""Proof for the two sheets people read: SETUP.md (a teammate's first half hour) and REHEARSAL.md (tasks 6.3 to 6.7).
+"""Proof for the sheets people read: SETUP.md (a teammate's first half hour), REHEARSAL.md
+(tasks 6.3 to 6.7) and RUNBOOK.md (the arena playbook, t315).
 
-Both are prose a person edits, so the proof only holds them to what code can check:
+All are prose a person edits, so the proof only holds them to what code can check:
 every command and file they name exists, the commands only a person may run are
-all listed as such, and neither holds anything that looks like a key.
+all listed as such, and none holds anything that looks like a key. The SETUP-specific
+and REHEARSAL-specific tests below name their sheet directly; the parametrized ones
+cover every sheet, RUNBOOK included.
 """
 
 import importlib.util
@@ -14,7 +17,7 @@ import pytest
 from ops import team_cli
 
 ROOT = Path(__file__).resolve().parent.parent
-SHEETS = ("SETUP.md", "REHEARSAL.md")
+SHEETS = ("SETUP.md", "REHEARSAL.md", "RUNBOOK.md")
 TEAM_COMMANDS = {"status", "open", "land", "release", "resume", *team_cli.PERSON_ONLY}
 
 
