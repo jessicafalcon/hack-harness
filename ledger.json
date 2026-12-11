@@ -1435,7 +1435,20 @@
     "suite/fix_check.py"
    ],
    "status": "landed"
+  },
+  {
+   "id": "t237",
+   "owner": "jessica-6",
+   "scope": [
+    "CLAUDE.md",
+    "DESIGN.md",
+    "EXPOSURES.md",
+    "FINDINGS.md",
+    "PLAN.md",
+    "REHEARSAL.md"
+   ],
+   "status": "open"
   }
  ],
- "version": 236
+ "version": 237
 }
