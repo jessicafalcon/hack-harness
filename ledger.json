@@ -1458,7 +1458,22 @@
     "proof/test_queue_fill.py"
    ],
    "status": "landed"
+  },
+  {
+   "id": "t241",
+   "owner": "jessica-6",
+   "scope": [
+    ".env.example",
+    "attacks/budget.py",
+    "notes/jessica-6/",
+    "ops/env.py",
+    "ops/view.py",
+    "proof/conftest.py",
+    "proof/test_attack_budget.py",
+    "proof/test_view.py"
+   ],
+   "status": "open"
   }
  ],
- "version": 240
+ "version": 241
 }
