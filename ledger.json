@@ -22,9 +22,9 @@
   }
  ],
  "halted": [],
- "head": "757a181e4fa3622edd2530bf654184174edd78f2",
+ "head": "d1fb7b6ca420e3e5441c356fc739ff5ffa964b46",
  "outside": [],
- "positions": 119,
+ "positions": 120,
  "tasks": [
   {
    "id": "t1",
@@ -1669,8 +1669,8 @@
     "README.md",
     "notes/jessica-6/"
    ],
-   "status": "open"
+   "status": "landed"
   }
  ],
- "version": 277
+ "version": 278
 }
