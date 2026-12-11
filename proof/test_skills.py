@@ -138,7 +138,8 @@ PERSONS = "for a person in their own terminal only"
 
 def persons_commands(text: str) -> set[tuple[str, str]]:
     """(module, first word) of every command the "Commands" section gives to a person with the sentence above.
-    The words are those in backticks in that sentence; a sentence with none means the line's own command."""
+    The words are those in backticks in that sentence; a sentence with none means the line's own command, and ""
+    when that command has no word of its own: the module with any argument (the sentinel, t263)."""
     import re
 
     found = set()
@@ -150,7 +151,7 @@ def persons_commands(text: str) -> set[tuple[str, str]]:
             if PERSONS not in sentence.lower():
                 continue
             words = [t.split()[0] for t in re.findall(r"`([^`]+)`", sentence)]
-            words = [w for w in words if re.fullmatch(r"[a-z][a-z-]*", w)] or own.group(2).split()[:1]
+            words = [w for w in words if re.fullmatch(r"[a-z][a-z-]*", w)] or own.group(2).split()[:1] or [""]  # "": the command with any argument
             found |= {(own.group(1), w) for w in words}
     return found
 
@@ -159,9 +160,10 @@ def test_every_command_the_rules_file_gives_to_a_person_is_refused_as_a_check():
     found = persons_commands((ROOT / "CLAUDE.md").read_text())
     known = {("ops.spend", "lift"), ("attacks.budget", "reset"), ("ops.mode", "set"), ("ops.deploy", "deploy"), ("ops.deploy", "rollback"), ("ops.deploy", "stop"),
              ("ops.freeze", "on"), ("ops.freeze", "off"), ("ops.freeze", "allow"), ("ops.team", "init"), ("ops.team", "take-over"), ("ops.team", "resync"),
-             ("ops.team", "approve"), ("ops.team", "halt"), ("ops.team", "unhalt"), ("ops.dispatch", "run"), ("log", "reply")}
+             ("ops.team", "approve"), ("ops.team", "halt"), ("ops.team", "unhalt"), ("ops.dispatch", "run"), ("log", "reply"), ("sentinel", "")}
     assert known <= found, known - found  # the reading still finds what it found on 2026-12-11: a reworded list does not empty this test
     allowed = {(module, word) for module, word in found if skills.checkable(f"uv run python -m {module} {word} --by someone", ROOT) is None}
+    assert all(skills.checkable(f"uv run python -m {module} {tail}".strip(), ROOT) is not None for module, word in found if not word for tail in ("", "--watch 5", "anything"))
     assert allowed == set(), allowed  # a command added to the list for a person is added to ops/skills.py in the same landing
 
 
@@ -171,5 +173,6 @@ def test_the_reading_of_the_command_list_takes_the_words_of_the_sentence_or_the_
         "- `uv run python -m ops.two go <id>`: does it. For a person in their own terminal only.",
         "- `uv run python -m ops.three`: reads only. `also` is fine from a session.",
         "- `uv run pytest`: the proof; not for a person in their own terminal only.",
+        "- `uv run python -m four`: one look. Four, with any argument, is for a person in their own terminal only: not from a session.",
     ])
-    assert persons_commands(text) == {("ops.one", "raise"), ("ops.one", "lower"), ("ops.two", "go")}
+    assert persons_commands(text) == {("ops.one", "raise"), ("ops.one", "lower"), ("ops.two", "go"), ("four", "")}

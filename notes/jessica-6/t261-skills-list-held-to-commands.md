@@ -27,7 +27,7 @@
 
 ## Still exposed
 
-- The sentinel and any command marked for a person in other words are held by hand only.
+- Any command marked for a person in other words is held by hand only. *(Put right 2026-12-11, t263: this said the sentinel and any command marked in other words are held by hand only; the sentinel's line carries the sentence since t263 and the test reads it.)*
 - `skills/` still has no owner.
 
 ## Decisions
