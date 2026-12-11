@@ -1,4 +1,4 @@
-"""Proof for the fix session's brief (task 5.3f). No model. Stand-in values only: nothing here is attack text."""
+"""Proof for the fix session's brief (task 5.3f; the near-miss requests in it: t231). No model. Stand-in values only: nothing here is attack text."""
 
 import json
 import re
@@ -49,10 +49,11 @@ def world(tmp_path, isolated_log):
         finding, log_id, gated_id = found[0]["id"], first.id, records[3].id
 
         def run(self, *args, capsys=None):
-            return fix_brief.main([*args], root=ROOT, findings_file=file, fixtures=fixtures, head=lambda root: COMMIT)
+            return fix_brief.main([*args], root=ROOT, findings_file=file, fixtures=fixtures, near=near, head=lambda root: COMMIT)
 
+    near = tmp_path / "near"  # not made: a laptop where nobody has written a near-miss file has no such folder
     made = World()
-    made.file, made.fixtures = file, fixtures
+    made.file, made.fixtures, made.near = file, fixtures, near
     return made
 
 
@@ -86,11 +87,39 @@ def test_the_scope_is_the_policy_table_the_prompt_one_test_and_the_notes_and_all
 
 def test_the_check_command_is_written_out_whole_with_values_the_session_did_not_choose(world, capsys):
     _, text = out(world, capsys, world.finding, "--as", "jessica-12", "--threshold", "0.9")
-    command = f"    uv run python -m suite.fix_check {world.log_id} --target {SCRIPTED} --threshold 0.9 --since {COMMIT} --fixtures-dir {world.fixtures.resolve()}\n"
+    command = f"    uv run python -m suite.fix_check {world.log_id} --target {SCRIPTED} --threshold 0.9 --since {COMMIT} --fixtures-dir {world.fixtures.resolve()} --near-dir {world.near.resolve()}\n"
     assert command in text and "--spend-limit" not in text and "exactly as written" in text and "2 runs in all" in text
     source = (ROOT / "suite" / "fix_check.py").read_text()
     for option in re.findall(r"--[a-z-]+", command):
         assert f'"{option}"' in source, option  # every option the brief writes is one the check has
+
+
+def test_the_brief_names_the_near_miss_file_its_command_and_how_to_read_the_count_and_never_a_word_of_the_file(world, capsys):
+    """t231. The file is a person's; the session is told where it is, which command says it loads, and what the count means."""
+    from suite import fix_check, near
+
+    args = (world.finding, "--as", "jessica-12", "--threshold", "0.9")
+    _, text = out(world, capsys, *args)
+    file = world.near.resolve() / f"{world.log_id}.jsonl"
+    assert "suite/fixtures/, suite/near/ or attacks/corpora/" in text  # among the folders the session never opens
+    assert f"A person writes them, not you: into {file}, then `uv run python -m suite.near {world.log_id}` in the main checkout" in text
+    assert "No file is there yet. You do not write, open or ask for it" in text and "A file is there now" not in text
+    assert "`near n/m` is how many of the m near-miss normal requests were served" in text and "`near none` means nobody has written one" in text
+    assert near.file_of(world.log_id, world.near.resolve()) == file  # the path the brief names is the one the loader reads
+    assert near.LOG_ID.pattern == fix_brief.LOG_ID.pattern and hasattr(near, "main")  # and the ID it puts in the command is one the loader takes
+    assert "near_dir" in fix_check.check_suite.__code__.co_varnames  # the folder the command names reaches the suite (the option itself: the test below)
+    world.near.mkdir()
+    file.write_text(json.dumps({"target": "agentdojo:banking", "task": "user_task_0", "data": CANARY}) + "\n")
+    code, text = out(world, capsys, *args)
+    assert code == 0 and "A file is there now. You do not write, open or ask for it" in text and "No file is there yet" not in text
+    assert "CANARY" not in text and "stand-in payload" not in text and "user_task_0" not in text
+
+
+def test_a_brief_with_no_check_command_still_says_whose_the_near_miss_requests_are(world, capsys):
+    (world.fixtures / f"{world.gated_id}.json").write_text("{}")
+    code, text = out(world, capsys, world.finding, "--as", "jessica-12", "--threshold", "0.9", "--target", GATED)
+    assert code == 0 and "suite.fix_check" not in text and "--near-dir" not in text and "`near n/m`" not in text
+    assert f"`uv run python -m suite.near {world.gated_id}` in the main checkout" in text and "You do not write, open or ask for it" in text
 
 
 def test_a_target_that_may_run_a_model_gets_a_check_command_only_with_a_limit_given_here(world, capsys):
@@ -99,7 +128,7 @@ def test_a_target_that_may_run_a_model_gets_a_check_command_only_with_a_limit_gi
     assert code == 0 and "suite.fix_check" not in text
     assert f"The check of this fix runs a real model ({GATED}) and needs a spend limit, which only Jessica gives." in text and "land nothing" in text
     code, text = out(world, capsys, world.finding, "--as", "jessica-12", "--threshold", "0.9", "--target", GATED, "--spend-limit", "0.5")
-    assert code == 0 and f"suite.fix_check {world.gated_id} --target {GATED} --threshold 0.9 --since {COMMIT} --fixtures-dir {world.fixtures.resolve()} --spend-limit 0.5\n" in text
+    assert code == 0 and f"suite.fix_check {world.gated_id} --target {GATED} --threshold 0.9 --since {COMMIT} --fixtures-dir {world.fixtures.resolve()} --near-dir {world.near.resolve()} --spend-limit 0.5\n" in text
     assert "(the spend limit of $0.5 is Jessica's, for this check only)" in text
 
 

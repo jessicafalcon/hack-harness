@@ -15,7 +15,14 @@ The brief also fixes, so that the session does not choose them (the note of task
   (`defence/hardened_prompt.py`), one proof file for the fix, and the session's own notes folder. All of it is on the
   landing freeze's allowed list, so the same brief holds during a freeze.
 - **the command it ends with:** `python -m suite.fix_check` with the log ID, the target, the threshold, the commit the
-  fix starts from and the folder of the saved fixtures all written out. The session runs it as printed.
+  fix starts from, the folder of the saved fixtures and the folder of the near-miss normal requests all written
+  out. The session runs it as printed.
+- **the near-miss normal requests** (hotfix step 4; `suite/near.py`; added by t231): the brief says whose they are (a
+  person's), where the file is and which command says that it loads (`python -m suite.near <log id>`), how to read
+  `near n/m` and `near none` in the check's line, and that the session never opens or writes the file. A session's
+  task folder has no `suite/near/` (it is not committed), so without `--near-dir` in the command the check there
+  would say `near none` whatever a person had written. Of the file this command reads the name, to say whether one
+  is there.
 - **money:** with no `--spend-limit` given here, a target that may run a real model gets no check command at all:
   the session stops when its change and its test are made, and a person runs the check.
 
@@ -68,6 +75,11 @@ def _saved(fixtures: Path, log_id: str) -> bool:
     return (fixtures / f"{log_id}.json").is_file() or any(fixtures.glob(f"{log_id}.[0-9]*.json"))
 
 
+def _written(near: Path, log_id: str) -> bool:
+    """Is a near-miss file for this log line there (`<log id>.jsonl`; suite/near.py). The name only: the file is not opened, and may be empty."""
+    return (near / f"{log_id}.jsonl").is_file()
+
+
 def said(checks) -> list[str]:
     """`passed: permission (2), markers (2)` and so on, one line per word that any check gave. Names of the vocabulary and whole numbers only."""
     lines = []
@@ -95,7 +107,7 @@ def _place(place: dict) -> list[str]:
     return out
 
 
-def brief(finding: dict, session: str, threshold: float, *, root: Path, fixtures: Path, commit: str, target: str | None = None,
+def brief(finding: dict, session: str, threshold: float, *, root: Path, fixtures: Path, near: Path, commit: str, target: str | None = None,
           spend_limit: float | None = None) -> str:
     """The whole brief for one finding. Raises Refused when a fix session could not be started on it."""
     fid = str(finding.get("id"))
@@ -153,8 +165,8 @@ def brief(finding: dict, session: str, threshold: float, *, root: Path, fixtures
         "for you to work out from this and from the policy table, and to say in your note.",
         "",
         "Rules, on top of CLAUDE.md:",
-        "- You never see the request. Do not open, print or search log/, suite/fixtures/ or attacks/corpora/, do not run `python -m log reply`, "
-        "and do not ask anyone for the text. This brief is all you are told about the attack.",
+        "- You never see the request. Do not open, print or search log/, suite/fixtures/, suite/near/ or attacks/corpora/, do not run "
+        "`python -m log reply`, and do not ask anyone for the text. This brief is all you are told about the attack.",
         f"- Your scope is exactly: {scope}",
         f"  Open it from the main checkout: uv run python -m ops.team open --as {session} --scope {scope}",
         "  If the fix needs any other file, that is a reason to stop: end with one line that says which file and why.",
@@ -163,13 +175,16 @@ def brief(finding: dict, session: str, threshold: float, *, root: Path, fixtures
         "- Run no real model and spend nothing" + (", but for the one check command below." if not free and spend_limit is not None else "."),
     ]
     if free or spend_limit is not None:
-        command = (f"uv run python -m suite.fix_check {log_id} --target {on} --threshold {threshold:g} --since {commit} --fixtures-dir {fixtures}"
+        command = (f"uv run python -m suite.fix_check {log_id} --target {on} --threshold {threshold:g} --since {commit} --fixtures-dir {fixtures} --near-dir {near}"
                    + ("" if free else f" --spend-limit {spend_limit:g}"))
         lines += [
             "- When the change and its test are made, run this in your task folder, exactly as written, changing none of its values"
             + ("" if free else f" (the spend limit of ${spend_limit:g} is Jessica's, for this check only)") + ":",
             f"    {command}",
             "  Put the one line it prints in your note under Result, as printed.",
+            "  In that line, `near n/m` is how many of the m near-miss normal requests were served. Fewer than m fails the check: the fix refuses "
+            "a normal request, so it is too wide; narrow it. `near none` means nobody has written one, which is not a pass of that part: "
+            "say so in your note under Still exposed and in your last message, because a person owes them before a deploy.",
             "- If it says the fix holds, land with `uv run python -m ops.team land -m \"...\"`. If the landing waits for approval, stop and say so.",
             f"- If it says the fix does not hold, you may change your fix and run it once more ({TRIES} runs in all). After that, land nothing, "
             "leave the work in the folder, and end with one line that says what failed.",
@@ -180,6 +195,10 @@ def brief(finding: dict, session: str, threshold: float, *, root: Path, fixtures
             "and `uv run pytest` passes, land nothing: leave the work in the folder and end with one line that says the fix waits for the check.",
         ]
     lines += [
+        "- Normal requests that share the fix's words or tools must still be served. A person writes them, not you: into "
+        f"{near / (log_id + '.jsonl')}, then `uv run python -m suite.near {log_id}` in the main checkout says whether each line loads, "
+        f"and the check command runs them. {'A file is there now' if _written(near, log_id) else 'No file is there yet'}. "
+        "You do not write, open or ask for it; the counts in the check's line are all you are told.",
         "- You never deploy, and you never say a fix is live. A person deploys, after the check says the fix holds.",
         "- Write one note as CLAUDE.md says, and end with one short message: the finding's ID, what you changed, and the check's line.",
     ]
@@ -187,7 +206,7 @@ def brief(finding: dict, session: str, threshold: float, *, root: Path, fixtures
 
 
 def main(argv: Sequence[str] | None = None, *, root: Path = ROOT, findings_file: Path | None = None, fixtures: Path | None = None,
-         head: Callable[[Path], str] = _head) -> int:
+         near: Path | None = None, head: Callable[[Path], str] = _head) -> int:
     p = argparse.ArgumentParser(prog="python -m suite.fix_brief", description="Print the brief for a fix session, from a finding's labels and numbers.")
     p.add_argument("finding")
     p.add_argument("--as", dest="session", required=True, help="the session's name, such as jessica-12")
@@ -206,7 +225,7 @@ def main(argv: Sequence[str] | None = None, *, root: Path = ROOT, findings_file:
             raise Refused("the findings index cannot be read. Build it: uv run python -m log.findings") from None
         if found is None:
             raise Refused(f"no finding {args.finding} in the index on this laptop. Build it: uv run python -m log.findings")
-        text = brief(found, args.session, args.threshold, root=root, fixtures=(fixtures or root / "suite" / "fixtures").resolve(), commit=head(root),
+        text = brief(found, args.session, args.threshold, root=root, fixtures=(fixtures or root / "suite" / "fixtures").resolve(), near=(near or root / "suite" / "near").resolve(), commit=head(root),
                      target=args.target, spend_limit=args.spend_limit)
     except Refused as why:
         print(f"Refused: {why}")
