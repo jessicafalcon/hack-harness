@@ -1415,7 +1415,17 @@
     "suite/fix_brief.py"
    ],
    "status": "landed"
+  },
+  {
+   "id": "t233",
+   "owner": "jessica-6",
+   "scope": [
+    "notes/jessica-6/",
+    "proof/test_hotfix.py",
+    "suite/hotfix.py"
+   ],
+   "status": "open"
   }
  ],
- "version": 232
+ "version": 233
 }
