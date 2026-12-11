@@ -1397,3 +1397,17 @@ Asked for by Jessica 2026-12-10. Note: `notes/jessica-1/t74-first-approve-review
 
 - t233a: `-1` on its own reached the command as a log ID (its parser takes a word that looks like a negative number as a value, not an option) and was answered "no line -1 in the log on this laptop"; after `--`, any word that starts with a dash got that far. None found a line: the log's own IDs (`log.new_id`) start with a hex digit. So nothing was saved or run under such a name; the name went one step further than it should, and into a printed sentence. Each is refused before the log is read since t233.
 - **Does not show:** anything about an ID that came from outside the log's own making; no log was looked in.
+
+## t249. Two silent states of the watchdog about the dispatcher
+
+2026-12-11, model-free; nothing spent. Reproduce: `uv run pytest proof/test_watchdog.py`. Note: `notes/jessica-6/t249-watchdog-knows-gathering-and-left-entries.md`.
+
+- t249: after two failed tries the dispatcher leaves an entry, or the gathering, for a person and says so only in its own terminal; the watchdog said nothing and counted such an entry as ready, so the queue was "not empty" while nothing would ever be started. In the other direction it could call the queue empty while a gathering was at work, since a gathering is no entry of the queue. Both are closed since t249.
+- **Does not show:** read from the code; no dispatcher was run.
+
+## t251. The dispatched case in the model of the team rules
+
+2026-12-11, model-free; nothing spent. Reproduce: `uv run python suite/team_count.py` (the new row), or `uv run pytest proof/test_team.py` for the smaller search. Note: `notes/jessica-6/t251-model-dispatched-approval.md`.
+
+- t251a: two sessions of one person, one of them dispatched, the rules file owned by that person and one free path, two tasks, crashes and take-overs on, one approval: 357,116 states and 2,865,740 steps, no invariant broken (I1 to I12; I12 is new), no state stuck, 26 seconds. With the rule of t217 left out, a dispatched session lands a change to the rules file unapproved in 4 steps (447 states visited).
+- **Does not show:** anything beyond those bounds. The new row and its counterexample were run by themselves; the whole of `suite/team_count.py` was not run after the change.
