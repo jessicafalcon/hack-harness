@@ -1806,7 +1806,19 @@
     "proof/test_autodeploy.py"
    ],
    "status": "landed"
+  },
+  {
+   "id": "t305",
+   "owner": "jessica-7",
+   "scope": [
+    ".env.example",
+    "notes/jessica-7/",
+    "ops/env.py",
+    "ops/openai_compat.py",
+    "proof/test_openai_compat.py"
+   ],
+   "status": "open"
   }
  ],
- "version": 304
+ "version": 305
 }
