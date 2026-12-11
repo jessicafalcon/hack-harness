@@ -1796,7 +1796,17 @@
     "proof/test_autodeploy.py"
    ],
    "status": "landed"
+  },
+  {
+   "id": "t303",
+   "owner": "jessica-7",
+   "scope": [
+    "notes/jessica-7/",
+    "ops/autodeploy.py",
+    "proof/test_autodeploy.py"
+   ],
+   "status": "open"
   }
  ],
- "version": 302
+ "version": 303
 }
