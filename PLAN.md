@@ -8,8 +8,8 @@ Phases 1 to 3 can only be finished in order. Phases 4 and 6 do not depend on the
 
 *Added 2026-12-09, later the same day, by the review session (t53). Jessica asked for a look at the whole harness against its objective and at another team's public repo, then asked for what was found to be planned in phases and small tasks. **That plan is phases 8, 9 and 10 below, with additions to phases 5, 6 and 7. It is a plan, not yet a set of decisions:** each task says whether it waits for her yes, a person, or the asset. The review is `FINDINGS.md` F53; its proposals are in `DESIGN.md`, "The review of 2026-12-09"; its four parts are in `EXPOSURES.md` under the same name. No code changed and nothing was spent. What follows this paragraph is the handover from before the review and still holds, but for its "Next task" line.*
 
-- **Notes gathered:** t59, t61, t63, t67, t69, t70, t74, t78, t83, t87, t91, t108, t110, t113, t117, t119, t121, t131, t135, t137, t144, t148, t152, t154, t158, t161, t167, t169, t170, t177, t183, t187, t188, t189, t197, t199, t203, t209, t213, t217, t223, t227, t231, t233, t235, t239, t241, t243, t247, t249, t251, t253, t255, t257
-- **The proof:** 1117 tests, 1002 without the team tests (2026-12-11, at t257, counted on `main`). *This line holds the test counts since t221, at Jessica's word: they were in `CLAUDE.md` under "Commands", where every change to them made a dispatched gathering wait for her yes. A gathering puts the numbers right here.*
+- **Notes gathered:** t59, t61, t63, t67, t69, t70, t74, t78, t83, t87, t91, t108, t110, t113, t117, t119, t121, t131, t135, t137, t144, t148, t152, t154, t158, t161, t167, t169, t170, t177, t183, t187, t188, t189, t197, t199, t203, t209, t213, t217, t223, t227, t231, t233, t235, t239, t241, t243, t247, t249, t251, t253, t255, t257, t261, t263
+- **The proof:** 1119 tests, 1004 without the team tests (2026-12-11, at t263, counted on `main`). *This line holds the test counts since t221, at Jessica's word: they were in `CLAUDE.md` under "Commands", where every change to them made a dispatched gathering wait for her yes. A gathering puts the numbers right here.*
 - **Told by Jessica 2026-12-09:** there are 20 teams, and other teams may attack only the asset, not the teams' computers. So up to 19 teams send requests to our system, and item 2 of `EXPOSURES.md` "Across everything" (the user is assumed honest) is the main case, not a side one.
 - **Decided by Jessica 2026-12-09:** the five attack skills of the other repo are read by a separate session on Opus, not by a working session; it is task 10.1 and is only documented now.
 - **Found by the review (F53):** two tasks cannot be open at once, because every task must change `EXPOSURES.md` and `PLAN.md` and a claim is exclusive. With four people this makes all work take turns. Task 8.1 is the answer and is recommended first.
@@ -86,6 +86,8 @@ Phases 1 to 3 can only be finished in order. Phases 4 and 6 do not depend on the
 - **`suite.near` takes a folder (2026-12-11, t253):** `--dir <folder>`. Note: `notes/jessica-6/t253-near-check-takes-a-folder.md`.
 - **The log ID pattern is written once (2026-12-11, t255),** in `log/__init__.py`. Note: `notes/jessica-6/t255-log-id-pattern-one-place.md`.
 - **5.6a is done (2026-12-11, t257): the shape of a skill is held by the proof, and no skill exists.** The rules are `ops/skills.py`; 5.6 stays open (the writer session, the review step, the measurement). `skills/` has no owner. Note: `notes/jessica-6/t257-shape-of-a-learned-skill.md`.
+- **The skills module's list of a person's commands is held to "Commands" in `CLAUDE.md` (2026-12-11, t261 and t263):** a test reads every command marked "for a person in their own terminal only" (18, the sentinel among them since its line carries the sentence, t263) and each is refused as a skill's check. Notes: `notes/jessica-6/t261-skills-list-held-to-commands.md`, `notes/jessica-6/t263-sentinel-line-says-a-persons.md`.
+- **Told by Jessica 2026-12-11:** "jev" (task 9.9) is a classifier; whether it runs on a laptop without a network call is not yet said. The attack lines of the corpus (2.6b, 3.6) and 5.5b stay with her: she builds them with another model, and a session of this harness does not take them.
 
 *Updated 2026-12-09, at the end of the session that worked down Jessica's list for building alone until Thursday. The list of six is finished, with 5.2b and 5.3c after it, and Jessica has confirmed every choice made on the way. **Nothing is left that a session can start without her:** see "Next task" below. The decisions of the session are indexed in `DESIGN.md`, "Decisions confirmed, and what was built on 2026-12-09".*
 
@@ -334,7 +336,7 @@ Defence and operations tasks from the review. Each says what it waits for.
   - [ ] 9.6b After her yes: the value in the target's policy file, a mark on a log line where it appears in a request or a reply, and a sentinel alert
 - [x] 9.7 The record of the wrapper as an exposure is made (this task, `EXPOSURES.md` item 12). What to build for it is 9.3b
 - [x] 9.8 Friday questions 20 to 23 are written (this task, `DESIGN.md`)
-- [ ] 9.9 A classifier as a signal for the sentinel, never as a gate. Waits on Jessica: what "jev" is, and whether it runs on a laptop without a network call
+- [ ] 9.9 A classifier as a signal for the sentinel, never as a gate. Waits on Jessica: what "jev" is, and whether it runs on a laptop without a network call *Told by Jessica 2026-12-11: "jev" is a classifier. Still open: whether it runs on a laptop without a network call.*
 
 ## Phase 10. The other repo's material (from the review of 2026-12-09)
 
