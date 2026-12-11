@@ -1763,7 +1763,19 @@
     "proof/test_limits.py"
    ],
    "status": "landed"
+  },
+  {
+   "id": "t297",
+   "owner": "jessica-7",
+   "scope": [
+    "CLAUDE.md",
+    "DESIGN.md",
+    "EXPOSURES.md",
+    "FINDINGS.md",
+    "PLAN.md"
+   ],
+   "status": "open"
   }
  ],
- "version": 296
+ "version": 297
 }
