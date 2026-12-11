@@ -86,7 +86,7 @@ uv run python -m ops.team land -m "what the change does"
 ```
 
 - **`land` is run in that folder.** It makes one commit of everything in it, runs the proof, and sends it only if the proof passes. One landing per task.
-- **Afterwards, in the main checkout:** `git pull --ff-only`.
+- **Afterwards, in the main checkout:** `git pull --ff-only`. If it reports "refusing to merge unrelated histories" (see section 9), fetch and fast-forward in two steps instead.
 
 What a refusal means:
 
@@ -137,6 +137,7 @@ These refuse when an agent runs them. Do not ask an agent to try, and do not run
 | What you see | What it is | What to do |
 |---|---|---|
 | Git asks for your password | Something called GitHub without the team command | Cancel it. Check `gh auth status`. Do not change the Git configuration |
+| `git pull --ff-only` says "refusing to merge unrelated histories" | A spurious merge-base complaint on git 2.56 (t289, 2026-12-11); the histories are related, so a fast-forward is valid | Fetch and fast-forward in two steps: `git fetch origin main` then `git merge --ff-only origin/main`. If the keychain prompts, prefix the fetch with `GIT_TERMINAL_PROMPT=0 git -c credential.helper= -c credential.helper='!gh auth git-credential'`. Do not pass `--allow-unrelated-histories` |
 | `uv run python -m ops.team status` shows your session holding a task you forgot | A task left open | `resume --as <session>`, then `land` or `release` in its folder |
 | A teammate's task blocks you and they are away | An open scope with no timer | Ask in the channel. A take-over is theirs or Jessica's |
 | `uv run python -m ops.team_audit` exits 1 | A step in the ledger's history did not follow the rules | Tell Jessica. Do not try to mend the ledger |
