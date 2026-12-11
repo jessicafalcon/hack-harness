@@ -22,9 +22,9 @@
   }
  ],
  "halted": [],
- "head": "a6067238798c0e0f82e8b621ee330c067cf18236",
+ "head": "e38e115a43feff78553eca88359895fdfdb102d6",
  "outside": [],
- "positions": 129,
+ "positions": 130,
  "tasks": [
   {
    "id": "t1",
@@ -1774,8 +1774,8 @@
     "FINDINGS.md",
     "PLAN.md"
    ],
-   "status": "open"
+   "status": "landed"
   }
  ],
- "version": 297
+ "version": 298
 }
