@@ -1608,7 +1608,20 @@
     "PLAN.md"
    ],
    "status": "landed"
+  },
+  {
+   "id": "t267",
+   "owner": "jessica-6",
+   "scope": [
+    "notes/jessica-6/",
+    "ops/dispatch.py",
+    "proof/test_dispatch.py",
+    "proof/test_watchdog.py",
+    "sentinel/__init__.py",
+    "sentinel/watchdog.py"
+   ],
+   "status": "open"
   }
  ],
- "version": 266
+ "version": 267
 }
