@@ -1577,7 +1577,17 @@
     "PLAN.md"
    ],
    "status": "landed"
+  },
+  {
+   "id": "t261",
+   "owner": "jessica-6",
+   "scope": [
+    "notes/jessica-6/",
+    "ops/skills.py",
+    "proof/test_skills.py"
+   ],
+   "status": "open"
   }
  ],
- "version": 260
+ "version": 261
 }
