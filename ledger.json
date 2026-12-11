@@ -22,9 +22,9 @@
   }
  ],
  "halted": [],
- "head": "68bb17ca26d664a649fd71b5597c60fd4d90336d",
+ "head": "55e58103b696c13576587ea41e63f3d81928c3da",
  "outside": [],
- "positions": 106,
+ "positions": 107,
  "tasks": [
   {
    "id": "t1",
@@ -1530,8 +1530,8 @@
     "suite/team_count.py",
     "suite/team_model.py"
    ],
-   "status": "open"
+   "status": "landed"
   }
  ],
- "version": 251
+ "version": 252
 }
