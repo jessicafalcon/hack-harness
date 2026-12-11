@@ -1555,7 +1555,17 @@
     "suite/near.py"
    ],
    "status": "landed"
+  },
+  {
+   "id": "t257",
+   "owner": "jessica-6",
+   "scope": [
+    "notes/jessica-6/",
+    "ops/skills.py",
+    "proof/test_skills.py"
+   ],
+   "status": "open"
   }
  ],
- "version": 256
+ "version": 257
 }
