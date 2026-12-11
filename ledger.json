@@ -1867,7 +1867,18 @@
     "proof/test_sheets.py"
    ],
    "status": "landed"
+  },
+  {
+   "id": "t317",
+   "owner": "jessica-7",
+   "scope": [
+    "DESIGN.md",
+    "EXPOSURES.md",
+    "FINDINGS.md",
+    "PLAN.md"
+   ],
+   "status": "open"
   }
  ],
- "version": 316
+ "version": 317
 }
