@@ -49,6 +49,8 @@ def main() -> None:
 
     run("2 agents, 2 paths, 2 tasks, path a owned by B, one approval", model.Bounds(guards=(("a", "B"),), max_approvals=1), keep=True)
 
+    run("2 sessions of one person, one of them dispatched, the rules file owned by that person and one free path, one approval", model.DISPATCHED, keep=True)
+
     run("2 agents, 2 paths, 2 tasks, a person halts or lifts once, no crash, no take-over", model.Bounds(max_halt_steps=1, crashes=False, take_overs=False))
     run("the same, twice", model.Bounds(max_halt_steps=2, crashes=False, take_overs=False))
     run("2 agents, 2 paths, 2 tasks, a person halts or lifts once, crashes and take-overs on", model.Bounds(max_halt_steps=1))
@@ -69,6 +71,13 @@ def main() -> None:
         if "halt" in name:
             found = model.explore(halts, rules)
             print(f"**{name}** (a person may halt once; {found.states:,} states visited): {found.broken}")
+            for n, step in enumerate(found.trace, 1):
+                print(f"  {n}. {step}")
+            print()
+            continue
+        if "dispatched" in name:
+            found = model.explore(model.DISPATCHED, rules)
+            print(f"**{name}** (the rules file owned by B, sessions B-1 and B-11; {found.states:,} states visited): {found.broken}")
             for n, step in enumerate(found.trace, 1):
                 print(f"  {n}. {step}")
             print()

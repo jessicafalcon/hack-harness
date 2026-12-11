@@ -69,6 +69,11 @@ class Bounds:
         return [frozenset(c) for n in range(1, len(self.paths) + 1) for c in combinations(self.paths, n)]
 
 
+# Two agents of one person, B: a session B started and one the dispatcher started (its number is 11 or above), and the
+# rules file, which B owns, beside a path nobody owns. The case of t217: B is asked about the dispatched one only.
+DISPATCHED = Bounds(agents=("B-1", "B-11"), paths=(team.RULES, "b"), guards=((team.RULES, "B"),), max_approvals=1)
+
+
 # --- the rules, and the same rules with one thing left out
 
 
@@ -139,6 +144,13 @@ def _land_without_asking_the_owner(shared, seen, task_id, owner, base_tree, work
     return team.land(shared, seen.version, task_id, owner, work, proof, ())
 
 
+def _land_as_if_a_person_had_started_it(shared, seen, task_id, owner, base_tree, work, proof, guards=()):
+    """Left out: asking the owner of the rules file about a change by their own dispatched session (t217).
+    The owners are asked as they were before: never about a session of their own, whoever started it."""
+    mine = tuple((path, person) for path, person in guards if person != team.person_of(owner))
+    return team.land(shared, seen.version, task_id, owner, work, proof, mine)
+
+
 def _claim_though_halted(shared, seen, owner, scope):
     """Left out: asking at a claim whether the session is halted."""
     return replace(team.claim(replace(shared, halted=()), seen.version, owner, scope), halted=shared.halted)
@@ -158,6 +170,7 @@ VARIANTS = {
     "base not checked at landing": Rules(_claim, _land_without_base),
     "approval not tied to the change": Rules(_claim, _land_with_an_approval_of_anything),
     "owner not asked": Rules(_claim, _land_without_asking_the_owner),
+    "rules file not held from a dispatched session": Rules(_claim, _land_as_if_a_person_had_started_it),
     "halt not asked at a claim": Rules(_claim_though_halted, _land),
     "halt not asked at a landing": Rules(_claim, _land_though_halted),
 }
@@ -340,6 +353,12 @@ def broken_by(before: State, actor: int | None, after: State, bounds: Bounds) ->
         if not touched or any(not team.within(task.scope, p) for p in touched):
             return f"I4 {position.task} changed {sorted(touched)}, outside its scope {sorted(task.scope)}"
         change = team.change_of(head, position.tree)
+        # I12, written without `approvers_needed` so that it does not move if that function does, and asked before I10 so
+        # that it is the one named: nobody reads a session the dispatcher started, so its change to the rules file has
+        # the yes of the file's owner, whoever that is.
+        keeper = team.owner_of(bounds.guards, team.RULES)
+        if keeper and team.RULES in touched and team.dispatched(task.owner) and team.Approval(task.id, keeper, change) not in old.approvals:
+            return f"I12 {position.task}, by the dispatched session {task.owner}, changed the rules file without {keeper} having approved that change"
         for person in team.approvers_needed(bounds.guards, touched, task.owner):
             if team.Approval(task.id, person, change) not in old.approvals:
                 return f"I10 {position.task} changed {sorted(touched)} without {person} having approved that change"

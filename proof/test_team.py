@@ -261,6 +261,45 @@ def test_the_approval_rule_is_needed_leaving_part_of_it_out_has_a_counterexample
     assert found.broken is not None and found.broken.startswith("I10"), found.broken
 
 
+# --- a dispatched session and the rules file, in the model (t251; the rule is t217's)
+
+
+@pytest.mark.team
+def test_in_every_order_of_events_a_dispatched_sessions_change_to_the_rules_file_has_its_persons_yes_and_her_own_session_needs_none():
+    """Two sessions of B, one she started and one the dispatcher started; B owns the rules file. Crashes and take-overs
+    off to keep it to seconds; the full version is in suite/team_count.py."""
+    bounds = model.Bounds(agents=model.DISPATCHED.agents, paths=model.DISPATCHED.paths, guards=model.DISPATCHED.guards, max_approvals=1, crashes=False, take_overs=False)
+    assert bounds.agents == ("B-1", "B-11") and team.dispatched("B-11") and not team.dispatched("B-1") and team.RULES in bounds.paths
+    found = model.explore(bounds, keep=True)
+    assert found.broken is None, (found.broken, found.trace)
+    assert "approve" in {kind for out in found.edges for kind, _, _ in out}
+    landed = [(p, s.shared) for s in found.order for p in s.shared.line[1:] if dict(p.tree)[team.RULES] == "1"]
+    by_dispatched = [shared for p, shared in landed if p.owner == "B-11" and p is shared.line[-1] and dict(shared.line[-2].tree)[team.RULES] == "0"]
+    by_her_own = [shared for p, shared in landed if p.owner == "B-1" and p is shared.line[-1] and dict(shared.line[-2].tree)[team.RULES] == "0"]
+    assert by_dispatched and all(any(a.by == "B" and a.task == shared.line[-1].task for a in shared.approvals) for shared in by_dispatched)  # it does land, with her yes
+    assert any(not shared.approvals for shared in by_her_own)  # and a session she started lands the same change with no approval at all
+
+
+@pytest.mark.team
+def test_the_rule_for_a_dispatched_session_is_needed_and_the_invariant_does_not_lean_on_the_function_it_checks(monkeypatch):
+    found = model.explore(model.DISPATCHED, model.VARIANTS["rules file not held from a dispatched session"])
+    assert found.broken is not None and found.broken.startswith("I12") and "B-11" in found.broken, found.broken
+    assert any("B-11" in step and "lands" in step for step in found.trace) and not any("approves" in step for step in found.trace)
+    # the rule taken out of the ledger itself, as it was before t217: the sound rules then break the same invariant
+    before = lambda guards, touched, session: frozenset(o for path in touched if (o := team.owner_of(guards, path)) and o != team.person_of(session))  # noqa: E731
+    monkeypatch.setattr(team, "approvers_needed", before)
+    found = model.explore(model.DISPATCHED)
+    assert found.broken is not None and found.broken.startswith("I12"), found.broken
+
+
+def test_the_count_of_the_team_rules_runs_the_dispatched_case_and_its_left_out_rule():
+    from pathlib import Path
+
+    source = (Path(model.__file__).parent / "team_count.py").read_text()
+    assert "model.DISPATCHED, keep=True" in source and 'if "dispatched" in name:' in source
+    assert "rules file not held from a dispatched session" in model.VARIANTS
+
+
 # --- a person's halt (task 8.7)
 
 
