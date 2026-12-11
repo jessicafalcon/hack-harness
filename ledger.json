@@ -1565,7 +1565,19 @@
     "proof/test_skills.py"
    ],
    "status": "landed"
+  },
+  {
+   "id": "t259",
+   "owner": "jessica-6",
+   "scope": [
+    "CLAUDE.md",
+    "DESIGN.md",
+    "EXPOSURES.md",
+    "FINDINGS.md",
+    "PLAN.md"
+   ],
+   "status": "open"
   }
  ],
- "version": 258
+ "version": 259
 }
