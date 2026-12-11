@@ -120,6 +120,18 @@ class Settings:
         return any(v is not None for v in (self.per_minute, self.all_per_minute, self.source_tokens_per_minute, self.conversation_tokens, self.input_chars))
 
 
+def rate_only(per_minute: float, burst: int | None = None, clock: Callable[[], float] = time.monotonic) -> "Limiter":
+    """A limiter that caps only requests per source: no token caps, no input-size cap.
+
+    One blessed place that turns "N per minute per source" into a limiter. The defence can
+    use it for a plain per-source request cap, and the attack-side pace (`fanout/pace.py`)
+    uses it to hold to a per-target rate. Asset-agnostic: the number is the caller's, never
+    read from any asset here. `burst` is how many may come at once; left unset it is one
+    minute's worth (`max(1, per_minute)`), as `Settings` does for the per-source bucket.
+    """
+    return Limiter(Settings(per_minute=float(per_minute), burst=burst), clock=clock)
+
+
 @dataclass(frozen=True)
 class Decision:
     allowed: bool

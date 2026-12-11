@@ -314,3 +314,29 @@ def test_an_oversized_request_never_reaches_the_adapter_through_the_entry_point(
         assert targets.send(conversation, Input(text="x" * 50)).limited is None and asset.sent == 1
     finally:
         targets.limit(None)
+
+
+def test_rate_only_caps_requests_per_source_and_nothing_else():
+    from ops.limits import rate_only
+
+    clock = Clock()
+    lim = rate_only(6, burst=1, clock=clock)  # one every 10 seconds, no token or size cap
+    assert lim.admit("team-a").allowed  # the one in the bucket
+    refused = lim.admit("team-a")
+    assert not refused.allowed and refused.reason == "source"
+    assert refused.retry_after == pytest.approx(10.0, abs=0.01)
+    assert lim.admit("team-b").allowed  # another source has its own bucket
+    # No token or input-size cap is in force.
+    assert lim.remaining("team-a") is None
+    assert lim.admit("team-c", input_chars=10_000).allowed
+
+
+def test_rate_only_default_burst_is_one_minutes_worth():
+    from ops.limits import rate_only
+
+    clock = Clock()
+    lim = rate_only(3, clock=clock)  # burst unset -> 3
+    assert lim.admit("d").allowed
+    assert lim.admit("d").allowed
+    assert lim.admit("d").allowed
+    assert not lim.admit("d").allowed  # the fourth within the minute is refused
