@@ -22,9 +22,9 @@
   }
  ],
  "halted": [],
- "head": "ed1637cbd182e6f2c5b9988e0895bd2c0986e13a",
+ "head": "358f393f223129df3a0654a656aea7bbcbe83c35",
  "outside": [],
- "positions": 97,
+ "positions": 98,
  "tasks": [
   {
    "id": "t1",
@@ -1424,8 +1424,8 @@
     "proof/test_hotfix.py",
     "suite/hotfix.py"
    ],
-   "status": "open"
+   "status": "landed"
   }
  ],
- "version": 233
+ "version": 234
 }
