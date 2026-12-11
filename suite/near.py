@@ -22,6 +22,8 @@ So nothing here prints a word of a line: `Near` has no text in its repr, an erro
 and a fixed sentence, and a case is named `near:<log id>:<line number>`.
 
     uv run python -m suite.near [<log id> ...]     does every line load, and can it be run: numbers and fixed sentences
+    uv run python -m suite.near --dir <folder> [<log id> ...]    the same for a folder that is not `suite/near` here (t253):
+                                                   from a task folder, which has none, a person names the main checkout's
     uv run python -m suite.replay --target <target> --near [<log id>]
 
 **Served, decided by code** (`served`): the turn ran, its line in the log has a verdict for every check
@@ -190,6 +192,16 @@ def main(argv: Sequence[str] | None = None, directory: Path | None = None) -> in
 
     warnings.simplefilter("ignore")
     wanted = list(sys.argv[1:] if argv is None else argv)
+    if "--dir" in wanted:  # a log ID never starts with "-", so this word can only be the option
+        at = wanted.index("--dir")
+        if wanted.count("--dir") > 1 or at + 1 >= len(wanted) or not wanted[at + 1] or wanted[at + 1].startswith("-"):
+            print("usage: python -m suite.near [--dir <folder>] [<log id> ...]")
+            return 2
+        directory = Path(wanted[at + 1])
+        del wanted[at:at + 2]
+        if not directory.is_dir():
+            print("Refused: --dir names no folder on this laptop.")
+            return 2
     try:
         for log_id in wanted:
             file_of(log_id, directory)

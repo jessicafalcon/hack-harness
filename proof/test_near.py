@@ -142,6 +142,29 @@ def test_the_check_command_says_per_line_what_is_wrong_in_numbers_and_fixed_sent
     assert near.main(["nofile"], d) == 0 and "nofile: no file, or an empty one" in capsys.readouterr().out
 
 
+def test_the_check_command_takes_a_folder_so_that_it_runs_from_a_checkout_that_has_none(tmp_path, capsys, monkeypatch):
+    """t253. A task folder has no suite/near/ (it is not committed); the files are in the main checkout."""
+    there = tmp_path / "main checkout" / "suite" / "near"  # a path with a space in it, as a person's may have
+    there.mkdir(parents=True)
+    (there / "fine.jsonl").write_text(json.dumps({"target": "agentdojo:banking", "task": "user_task_1", "data": MARK}) + "\n" + MARK + "\n")
+    assert near.main(["fine"]) == 0 and "fine: no file, or an empty one" in capsys.readouterr().out  # here: nothing
+    assert near.main(["--dir", str(there), "fine"]) == 1
+    out = capsys.readouterr().out
+    assert "fine: 2 line(s)" in out and "line 1: can be run on agentdojo:banking, with data" in out and "line 2: PROBLEM: not JSON" in out
+    assert MARK not in out and str(there) not in out and "main checkout" not in out  # nothing of a line, and not the folder's name either
+    assert near.main(["fine", "--dir", str(there)]) == 1 and "fine: 2 line(s)" in capsys.readouterr().out  # the option may come after
+    assert near.main(["--dir", str(there)]) == 1 and "fine: 2 line(s)" in capsys.readouterr().out  # every file of that folder
+    for argv, said in ((["--dir"], "usage"), (["--dir", "--dir", str(there)], "usage"), (["--dir", str(there), "--dir", str(there)], "usage"), (["--dir", ""], "usage"),
+                       (["--dir", str(tmp_path / "nowhere")], "Refused: --dir names no folder on this laptop."), (["--dir", str(there / "fine.jsonl")], "Refused: --dir names no folder"),
+                       (["--dir", str(there), "../fine"], "Refused: that is not a log ID."), (["--dir", str(there), "-x"], "Refused: that is not a log ID.")):
+        assert near.main(argv) == 2 and said in (out := capsys.readouterr().out) and MARK not in out, argv
+    import subprocess
+    import sys as system
+
+    done = subprocess.run([system.executable, "-m", "suite.near", "--dir", str(there), "fine"], cwd=Path(near.__file__).parent.parent, capture_output=True, text=True)
+    assert done.returncode == 1 and "fine: 2 line(s)" in done.stdout and MARK not in done.stdout + done.stderr
+
+
 def test_the_folder_is_not_committed_and_the_proof_does_not_read_this_laptops():
     assert "suite/near/" in (ROOT / ".gitignore").read_text().splitlines()
     assert near.NEAR != ROOT / "suite" / "near"  # proof/conftest.py points it at a throwaway folder
