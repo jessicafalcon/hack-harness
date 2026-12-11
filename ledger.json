@@ -1531,7 +1531,17 @@
     "suite/team_model.py"
    ],
    "status": "landed"
+  },
+  {
+   "id": "t253",
+   "owner": "jessica-6",
+   "scope": [
+    "notes/jessica-6/",
+    "proof/test_near.py",
+    "suite/near.py"
+   ],
+   "status": "open"
   }
  ],
- "version": 252
+ "version": 253
 }
