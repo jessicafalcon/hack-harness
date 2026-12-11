@@ -13,9 +13,12 @@ import os
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SECRET_NAMES = ("ANTHROPIC_API_KEY", "FEATHERLESS_API_KEY", "HARNESS_SENTINEL_DISCORD_WEBHOOK")
+SECRET_NAMES = ("ANTHROPIC_API_KEY", "FEATHERLESS_API_KEY", "REFUSELESS_API_KEY", "HARNESS_SENTINEL_DISCORD_WEBHOOK")
 PLAIN_NAMES = (
     "HARNESS_MODEL",
+    # ops/openai_compat.py: the base URL of the open-weight, OpenAI-compatible provider
+    # (refuseless). Off until REFUSELESS_API_KEY is set; never used by the defended service.
+    "HARNESS_REFUSELESS_BASE_URL",
     "HARNESS_SPEND_LIMIT_USD",
     "HARNESS_LOG",
     "HARNESS_FINDINGS",
