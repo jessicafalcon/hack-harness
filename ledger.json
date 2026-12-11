@@ -22,9 +22,9 @@
   }
  ],
  "halted": [],
- "head": "23f2035638816b5c3acf6ad7e7df1bffa552adbe",
+ "head": "fb43ebed6c7933fe69e4a63fe3169d42505d7d42",
  "outside": [],
- "positions": 124,
+ "positions": 125,
  "tasks": [
   {
    "id": "t1",
@@ -1719,8 +1719,8 @@
     "notes/jessica-7/",
     "proof/test_policy_bank.py"
    ],
-   "status": "open"
+   "status": "landed"
   }
  ],
- "version": 287
+ "version": 288
 }
