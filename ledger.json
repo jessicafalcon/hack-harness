@@ -1653,7 +1653,15 @@
     "PLAN.md"
    ],
    "status": "landed"
+  },
+  {
+   "id": "t275",
+   "owner": "jessica-6",
+   "scope": [
+    "EXPOSURES.md"
+   ],
+   "status": "open"
   }
  ],
- "version": 274
+ "version": 275
 }
