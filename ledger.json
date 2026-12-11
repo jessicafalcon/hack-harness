@@ -1720,7 +1720,17 @@
     "proof/test_policy_bank.py"
    ],
    "status": "landed"
+  },
+  {
+   "id": "t289",
+   "owner": "jessica-7",
+   "scope": [
+    "CLAUDE.md",
+    "SETUP.md",
+    "notes/jessica-7/"
+   ],
+   "status": "open"
   }
  ],
- "version": 288
+ "version": 289
 }
