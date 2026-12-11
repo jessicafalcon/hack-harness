@@ -1520,7 +1520,18 @@
     "sentinel/watchdog.py"
    ],
    "status": "landed"
+  },
+  {
+   "id": "t251",
+   "owner": "jessica-6",
+   "scope": [
+    "notes/jessica-6/",
+    "proof/test_team.py",
+    "suite/team_count.py",
+    "suite/team_model.py"
+   ],
+   "status": "open"
   }
  ],
- "version": 250
+ "version": 251
 }
