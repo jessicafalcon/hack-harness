@@ -5,6 +5,7 @@
 A screen made by code from what already exists. It keeps nothing: every line is
 read, when the command runs, from where that thing lives (the ledger on GitHub,
 the notes, the freeze file, the deploy record, the mode file, the spend file,
+the attack side's budget file,
 the sentinel's alerts, the log's size, the findings index), and nothing is
 written. DESIGN.md decided against a dashboard that is kept by hand or holds
 state; this is neither.
@@ -106,6 +107,13 @@ def spend() -> dict:
             "alarm_usd": settings.alarm_usd, "window_minutes": settings.alarm_window_minutes}
 
 
+def attack_budget() -> dict:
+    """The attack side's budget as its file has it (attacks/budget.py). Read without its lock, for the same reason as the spend file."""
+    from attacks import budget
+
+    return budget.peek(budget.Settings.from_env())
+
+
 def sentinel_dir() -> Path:
     import sentinel
 
@@ -156,7 +164,7 @@ def findings_file() -> dict:
 
 
 SOURCES: dict[str, Callable[[], object]] = {"team": team, "notes": notes_waiting, "freeze": freeze, "release": release, "mode": mode,
-                                            "spend": spend, "alerts": alerts, "log": log_file, "findings": findings_file}
+                                            "spend": spend, "attack": attack_budget, "alerts": alerts, "log": log_file, "findings": findings_file}
 
 
 def gather(sources: dict[str, Callable[[], object]] | None = None) -> dict:
@@ -234,6 +242,11 @@ def render(seen: dict, now: float) -> str:
         second = (f"alarm at {_dollars(alarm)} in {s['window_minutes']:g} minutes" if alarm is not None else "no alarm set") + "; the rate itself is not shown here: the sentinel alerts on it"
         return [first, second]
 
+    def say_attack(s) -> list[str]:
+        from attacks import budget
+
+        return budget.lines(s)
+
     def say_alerts(a) -> list[str]:
         looked = f"the sentinel last looked {ago(a['looked'], now)}" if a["looked"] is not None else "the sentinel has not looked from this folder"
         if not a["last"]:
@@ -255,6 +268,7 @@ def render(seen: dict, now: float) -> str:
     part("release", "Release", say_release)
     part("mode", "Mode", say_mode)
     part("spend", "Spend", say_spend)
+    part("attack", "Attack", say_attack)
     out.append("")
     part("alerts", "Alerts", say_alerts)
     part("log", "Log", say_log)

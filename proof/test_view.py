@@ -23,6 +23,9 @@ def sources(**over):
         "mode": lambda: {"level": "read-only", "readable": True, "set_by": "sofia", "set_at": NOW - 7200, "changes_kept": 2},
         "spend": lambda: {"readable": True, "total_usd": 3.5, "since_lift_usd": 1.25, "cap_usd": 5.0, "tripped": False, "refusing": False, "turns": 40, "unknown_turns": 0,
                           "lifts": 1, "window_minutes": 10.0, "alarm_usd": 2.0},
+        "attack": lambda: {"readable": True, "resets": 0, "loops": {
+            "writer": {"set": True, "caps": {"attempts": 200, "usd": 5.0}, "used": {"attempts": 50, "tokens": 9000, "usd": 4.5}, "unknown": 2, "share": 0.9, "warn": True, "refusing": False},
+            "fanout": {"set": False, "caps": {}, "used": {"attempts": 0, "tokens": 0, "usd": 0.0}, "unknown": 0, "share": None, "warn": False, "refusing": True}}},
         "alerts": lambda: {"looked": NOW - 30, "count": 2, "whole": True, "skipped": 0,
                            "last": [{"time": NOW - 60, "kind": "hit", "text": "HIT: 1 success mark(s) on agentdojo:banking."}, {"time": NOW - 4000, "kind": "down", "text": "DOWN: release x."}]},
         "log": lambda: {"bytes": 123456, "written": NOW - 5},
@@ -39,7 +42,8 @@ def test_one_screen_says_each_thing_from_its_source_with_ages_in_words():
     said = screen()
     for words in ("t9 sofia-1 ops/limits.py notes/sofia-1/ (approved by jessica)", "2 not yet gathered, newest first: t9 (sofia-1), t7 (carlos-2)", "Freeze    off",
                   "3fa1c20b7e11 is live, running, answers; set by sofia 12 minute(s) ago (deploy); a rollback goes to 0aa1c20b7e22; 1 withdrawn",
-                  "READ-ONLY, set by sofia 2 hour(s) ago", "$1.25 since the last lift, cap $5.00 (25%); $3.50 in all over 40 turn(s)", "alarm at $2.00 in 10 minutes",
+                  "READ-ONLY, set by sofia 2 hour(s) ago", "Attack    writer: AT 80% OR MORE. 50 of 200 attempts, $4.50 of $5.00 (90%); 2 attempt(s) of unknown cost",
+                  "          fanout: no budget set, so every attempt is refused (0 attempt(s) counted so far)", "$1.25 since the last lift, cap $5.00 (25%); $3.50 in all over 40 turn(s)", "alarm at $2.00 in 10 minutes",
                   "2 in the file, the last 2 newest first; the sentinel last looked 30 second(s) ago", "1 minute(s) ago: [hit] HIT: 1 success mark(s) on agentdojo:banking.",
                   "123,456 bytes, last written 5 second(s) ago", "39 in the index, built 2 day(s) ago"):
         assert words in said, words
@@ -119,20 +123,24 @@ def test_the_command_prints_one_screen_and_writes_nothing(tmp_path):
     logged = tmp_path / "results.jsonl"
     logged.write_text(CANARY + "\n")
     env = {**os.environ, "HARNESS_SENTINEL_DIR": str(state / "sentinel"), "HARNESS_MODE_FILE": str(state / "mode.json"), "HARNESS_LOG": str(logged),
-           "HARNESS_FINDINGS": str(tmp_path / "findings.jsonl"), "HARNESS_SPEND_FILE": str(state / "spend.json"), "HARNESS_DEPLOY_DIR": str(state / "deploy")}
+           "HARNESS_FINDINGS": str(tmp_path / "findings.jsonl"), "HARNESS_SPEND_FILE": str(state / "spend.json"), "HARNESS_DEPLOY_DIR": str(state / "deploy"),
+           "HARNESS_ATTACK_BUDGET_FILE": str(state / "attack_budget.json")}
     before = sorted(str(p) for p in tmp_path.rglob("*"))
     done = subprocess.run([sys.executable, "-c", "import sys; from ops import view; view.SOURCES['team'] = lambda: 'no open task'; raise SystemExit(view.main(sys.argv[1:]))"],
                           cwd=ROOT, capture_output=True, text=True, env=env)
     assert done.returncode == 0, done.stderr
-    for words in ("One view.", "Team      no open task", "[test] Test alert from the sentinel", "Mode      normal (never set)", f"{len(CANARY) + 1} bytes", "no index built"):
+    for words in ("One view.", "Team      no open task", "Attack    writer: no budget set, so every attempt is refused", "[test] Test alert from the sentinel", "Mode      normal (never set)", f"{len(CANARY) + 1} bytes", "no index built"):
         assert words in done.stdout, (words, done.stdout)
     assert "CANARY" not in done.stdout and sorted(str(p) for p in tmp_path.rglob("*")) == before  # nothing made, nothing kept
+    (state / "attack_budget.json").write_text(json.dumps({"loops": {"writer": {"attempts": 3, "tokens": 0, "usd": 0.0, "unknown": 3},
+                                                                    "fanout": {"attempts": 0, "tokens": 0, "usd": 0.0, "unknown": 0}}, "resets": []}))
     (state / "spend.json").write_text(json.dumps({"total_usd": 6.0, "since_lift_usd": 5.5, "turns": 3, "unknown_turns": 0, "tripped": True, "lifts": []}))
     (state / "mode.json").write_text(CANARY)
     capped = subprocess.run([sys.executable, "-c", "import sys; from ops import view; view.SOURCES['team'] = lambda: 'no open task'; raise SystemExit(view.main(sys.argv[1:]))"],
-                            cwd=ROOT, capture_output=True, text=True, env={**env, "HARNESS_SPEND_CAP_USD": "5"})
+                            cwd=ROOT, capture_output=True, text=True, env={**env, "HARNESS_SPEND_CAP_USD": "5", "HARNESS_ATTACK_BUDGET_WRITER": "attempts=3"})
+    assert "writer: USED UP, REFUSING. 3 of 3 attempts (100%); 3 attempt(s) of unknown cost" in capped.stdout, capped.stdout
     assert "REFUSING EVERY REQUEST. $5.50 since the last lift, cap $5.00 (110%); $6.00 in all over 3 turn(s)" in capped.stdout, capped.stdout
     assert "THE MODE FILE CANNOT BE READ" in capped.stdout and "CANARY" not in capped.stdout
-    assert sorted(p.name for p in state.iterdir()) == ["mode.json", "sentinel", "spend.json"]  # still no lock, no copy
+    assert sorted(p.name for p in state.iterdir()) == ["attack_budget.json", "mode.json", "sentinel", "spend.json"]  # still no lock, no copy
     refused = subprocess.run([sys.executable, "-m", "ops.view", "--anything"], cwd=ROOT, capture_output=True, text=True)
     assert refused.returncode == 2 and "usage" in refused.stdout

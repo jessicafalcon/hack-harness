@@ -2,7 +2,8 @@ import pytest
 
 
 RUNNER_ONLY = ("HARNESS_TEAM_NAME", "HARNESS_DISPATCH_CMD", "HARNESS_DISPATCH_SLOTS", "HARNESS_DISPATCH_MINUTES", "HARNESS_WATCH_TASK_MINUTES",
-               "HARNESS_HTTP_PATH", "HARNESS_HTTP_CALLER_HEADER", "HARNESS_HTTP_SHAPE")
+               "HARNESS_HTTP_PATH", "HARNESS_HTTP_CALLER_HEADER", "HARNESS_HTTP_SHAPE",
+               "HARNESS_ATTACK_BUDGET_WRITER", "HARNESS_ATTACK_BUDGET_FANOUT")
 
 
 @pytest.fixture(autouse=True)
@@ -20,6 +21,14 @@ def isolated_log(tmp_path, monkeypatch):
     path = tmp_path / "results.jsonl"
     monkeypatch.setenv("HARNESS_LOG", str(path))
     monkeypatch.setenv("HARNESS_RECORDER_MISSED", str(tmp_path / "recorder_missed.jsonl"))  # nor the note of missed lines
+    return path
+
+
+@pytest.fixture(autouse=True)
+def isolated_attack_budget(tmp_path, monkeypatch):
+    """Proof runs never read or count in the real file of the attack side's budget (state/attack_budget.json; attacks/budget.py)."""
+    path = tmp_path / "attack_budget.json"
+    monkeypatch.setenv("HARNESS_ATTACK_BUDGET_FILE", str(path))
     return path
 
 
