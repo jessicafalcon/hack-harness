@@ -22,9 +22,9 @@
   }
  ],
  "halted": [],
- "head": "1e2e38d3f93540c05d03e82fad0ac7d82c0b9603",
+ "head": "aa792a29d09c7fe1e82c8d72a23a7a0cc1f8d3ac",
  "outside": [],
- "positions": 133,
+ "positions": 134,
  "tasks": [
   {
    "id": "t1",
@@ -1817,8 +1817,8 @@
     "ops/openai_compat.py",
     "proof/test_openai_compat.py"
    ],
-   "status": "open"
+   "status": "landed"
   }
  ],
- "version": 305
+ "version": 306
 }
