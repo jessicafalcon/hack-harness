@@ -1751,7 +1751,19 @@
     "suite/bank_count.py"
    ],
    "status": "landed"
+  },
+  {
+   "id": "t295",
+   "owner": "jessica-7",
+   "scope": [
+    "fanout/pace.py",
+    "notes/jessica-7/",
+    "ops/limits.py",
+    "proof/test_fanout_pace.py",
+    "proof/test_limits.py"
+   ],
+   "status": "open"
   }
  ],
- "version": 294
+ "version": 295
 }
