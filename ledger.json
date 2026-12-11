@@ -1587,7 +1587,17 @@
     "proof/test_skills.py"
    ],
    "status": "landed"
+  },
+  {
+   "id": "t263",
+   "owner": "jessica-6",
+   "scope": [
+    "CLAUDE.md",
+    "notes/jessica-6/",
+    "proof/test_skills.py"
+   ],
+   "status": "open"
   }
  ],
- "version": 262
+ "version": 263
 }
