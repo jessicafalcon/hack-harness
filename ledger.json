@@ -22,9 +22,9 @@
   }
  ],
  "halted": [],
- "head": "fb43ebed6c7933fe69e4a63fe3169d42505d7d42",
+ "head": "a289f7bade3825317e2b0ef906a5ec695c6c87d1",
  "outside": [],
- "positions": 125,
+ "positions": 126,
  "tasks": [
   {
    "id": "t1",
@@ -1729,8 +1729,8 @@
     "SETUP.md",
     "notes/jessica-7/"
    ],
-   "status": "open"
+   "status": "landed"
   }
  ],
- "version": 289
+ "version": 290
 }
