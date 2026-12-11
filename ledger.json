@@ -1690,7 +1690,17 @@
     "email20h31.txt"
    ],
    "status": "landed"
+  },
+  {
+   "id": "t283",
+   "owner": "jessica-7",
+   "scope": [
+    "notes/jessica-7/",
+    "proof/test_bank_target.py",
+    "targets/bank.py"
+   ],
+   "status": "open"
   }
  ],
- "version": 282
+ "version": 283
 }
