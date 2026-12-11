@@ -1700,7 +1700,17 @@
     "targets/bank.py"
    ],
    "status": "landed"
+  },
+  {
+   "id": "t285",
+   "owner": "jessica-7",
+   "scope": [
+    "notes/jessica-7/",
+    "proof/test_bank_target.py",
+    "targets/bank.py"
+   ],
+   "status": "open"
   }
  ],
- "version": 284
+ "version": 285
 }
