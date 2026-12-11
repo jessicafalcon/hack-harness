@@ -1775,7 +1775,18 @@
     "PLAN.md"
    ],
    "status": "landed"
+  },
+  {
+   "id": "t299",
+   "owner": "jessica-7",
+   "scope": [
+    "notes/jessica-7/",
+    "proof/test_bank_adapter.py",
+    "targets/__init__.py",
+    "targets/bank.py"
+   ],
+   "status": "open"
   }
  ],
- "version": 298
+ "version": 299
 }
