@@ -472,3 +472,57 @@ def test_the_dispatcher_cannot_land_approve_halt_take_over_or_change_the_queue()
     for forbidden in ("team_git.land(", "team_cli.land(", "approve(", "team_git.halt(", "unhalt(", "take_over(", "resync(", "os.kill", "killpg", "queue.json\").write", "stash\", \"drop", "reset\", \"--hard"):
         assert forbidden not in code, forbidden
     assert code.count(".terminate()") == 1  # one place where a process is stopped: a session the dispatcher itself started
+
+
+# --- how many sessions one run may start (t247)
+
+
+def test_a_run_starts_no_more_sessions_than_its_number_says_so_once_and_claims_nothing_it_will_not_start(world):
+    world.behave = {"1.1": "nothing", "1.2": "nothing", "1.3": "runs", "1.4": "runs"}
+    d = world.dispatcher(settings=Settings(command=("agent",), slots=2, sessions=3))
+    assert [line for line in d.tick() if "started" in line] == ["jessica-11 started on 1.1 as t1", "jessica-12 started on 1.2 as t2"] and d.started == 2
+    said = d.tick()  # both ended without landing; two slots are free and three entries may be opened, and one session is left
+    assert [line for line in said if " started on " in line] == ["jessica-11 started on 1.1 as t5"]  # a second try counts as a session
+    assert said[-1] == ("this run has started its 3 session(s) (HARNESS_DISPATCH_SESSIONS): nothing more is started, though 2 entries are ready. "
+                        "A person stops this run and starts it again for more")
+    assert d.started == 3 and len(world.started) == 3 and set(world.open_tasks()) == {"jessica-11"}  # no task was opened for jessica-12
+    for _ in range(3):
+        assert not [line for line in d.tick() if "started" in line or "HARNESS_DISPATCH_SESSIONS" in line]  # said once, and the last try is looked after
+    assert len(world.started) == 3 and "jessica-12" not in world.open_tasks()
+    again = world.dispatcher(settings=Settings(command=("agent",), slots=2, sessions=3))  # a person stopped it and started run again
+    assert [line for line in again.tick() if " started on " in line] == ["jessica-11 started on 1.2 as t7", "jessica-12 started on 1.3 as t8"] and again.started == 2  # it counts from nothing
+
+
+def test_a_session_that_is_still_running_is_looked_after_when_the_number_is_used(world):
+    world.behave = {"1.1": "lands"}
+    d = world.dispatcher(settings=Settings(command=("agent",), slots=1, sessions=1))
+    d.tick()
+    said = d.tick()
+    assert said[0].startswith("jessica-11 ended on 1.1: t1 is no longer open") and "HARNESS_DISPATCH_SESSIONS" in said[-1] and len(world.started) == 1
+    world.now += 3600
+    assert d.tick() == [] and d.used_up()
+
+
+def test_a_gathering_counts_as_a_session_and_with_no_number_set_nothing_is_counted_against(world):
+    g = Gathering(world, dispatch.GATHER_AT, lands=False)
+    world.settings = Settings(command=("agent",), slots=2, sessions=1)
+    d = g.dispatcher()
+    said = d.tick()
+    assert [line for line in said if " started on " in line] == ["jessica-11 started on gather as t1"] and "HARNESS_DISPATCH_SESSIONS" in said[-1] and d.started == 1
+    free = world.dispatcher(settings=Settings(command=("agent",), slots=2))  # no number: as before t247
+    assert not free.used_up() and free.settings.sessions is None
+
+
+def test_the_number_of_sessions_is_a_setting_read_and_checked_and_the_look_says_whether_one_is_set(world, monkeypatch, capsys):
+    assert Settings.from_env({"HARNESS_DISPATCH_SESSIONS": "12"}).sessions == 12 and Settings.from_env({}).sessions is None
+    for bad in ("0", "-3", "many", "2.5", str(dispatch.MOST_SESSIONS + 1)):
+        with pytest.raises(ValueError, match=f"HARNESS_DISPATCH_SESSIONS must be a number above 0 and at most {dispatch.MOST_SESSIONS}"):
+            Settings.from_env({"HARNESS_DISPATCH_SESSIONS": bad})
+    assert "HARNESS_DISPATCH_SESSIONS" in dispatch.NAMES and "HARNESS_DISPATCH_SESSIONS" not in dispatch.session_env("jessica-11", {"HARNESS_DISPATCH_SESSIONS": "5"})
+    monkeypatch.setattr(env, "load", lambda: None)
+    assert dispatch.main(["--as", "jessica"], root=world.laptop) == 0
+    assert "sessions one run may start: NO NUMBER SET (HARNESS_DISPATCH_SESSIONS): as many as there are ready entries" in capsys.readouterr().out
+    monkeypatch.setenv("HARNESS_DISPATCH_SESSIONS", "12")
+    assert dispatch.main(["--as", "jessica"], root=world.laptop) == 0 and "sessions one run may start: 12\n" in capsys.readouterr().out
+    monkeypatch.setenv("HARNESS_DISPATCH_SESSIONS", "lots")
+    assert dispatch.main(["--as", "jessica"], root=world.laptop) == 2 and "HARNESS_DISPATCH_SESSIONS must be a number" in capsys.readouterr().out

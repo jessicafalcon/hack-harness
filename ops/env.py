@@ -59,6 +59,7 @@ PLAIN_NAMES = (
     "HARNESS_DISPATCH_CMD",
     "HARNESS_DISPATCH_SLOTS",
     "HARNESS_DISPATCH_MINUTES",
+    "HARNESS_DISPATCH_SESSIONS",
     # recorder/: where a request that left no log line is noted
     "HARNESS_RECORDER_MISSED",
     # recorder/http.py: the request path, the header with the caller's name and the shape of a request

@@ -60,6 +60,14 @@ split as a shell would; the brief is added as its last argument. There is no def
 permissions and which model, is a person's choice, and every session started costs tokens. Without it `run`
 refuses. The brief is fixed words around the entry's id, title, scope and files (`brief`).
 
+**How many sessions it may start** (t247; item 14 of "Across everything" in `EXPOSURES.md`): with
+`HARNESS_DISPATCH_SESSIONS` set, one `run` starts at most that many sessions, gatherings and second tries
+included, and then starts nothing more: it says so once, goes on looking after the sessions it has running, and
+a person who wants more stops it and starts `run` again. The count is of sessions, not of money: the dispatcher
+does not know what a session cost. It is kept in memory, so it is per `run` and a restart is the lift, which only
+a person in their own terminal can do. Unset, there is no number and it starts sessions for as long as entries
+are ready; the read-only command says which.
+
 What the dispatcher never does: land, approve, halt or lift a halt, take a task over, change the queue, or touch
 a session it did not start. It keeps one small file, in the Git folder all checkouts of the clone share
 (`team_dispatch.json`): the failed tries per entry. `--fresh` forgets them.
@@ -85,7 +93,8 @@ from ops.team import Refused
 from ops.team_git import Repo
 
 ROOT = Path(__file__).resolve().parent.parent
-NAMES = ("HARNESS_DISPATCH_CMD", "HARNESS_DISPATCH_SLOTS", "HARNESS_DISPATCH_MINUTES")
+NAMES = ("HARNESS_DISPATCH_CMD", "HARNESS_DISPATCH_SLOTS", "HARNESS_DISPATCH_MINUTES", "HARNESS_DISPATCH_SESSIONS")
+MOST_SESSIONS = 500  # no setting may ask for more sessions in one run than this
 TRIES = 2  # failed tries of one entry before it is left for a person
 FIRST_SLOT = 11  # jessica-11, jessica-12: clear of the names people give their own sessions
 TRIED = "team_dispatch.json"
@@ -99,6 +108,7 @@ class Settings:
     command: tuple[str, ...] = ()
     slots: int = 2
     minutes: float | None = None
+    sessions: int | None = None  # how many sessions one run may start; None: no number set
 
     @classmethod
     def from_env(cls, environ=None) -> Settings:
@@ -109,13 +119,14 @@ class Settings:
                 made["command"] = tuple(shlex.split(environ["HARNESS_DISPATCH_CMD"]))
             except ValueError:
                 raise ValueError("HARNESS_DISPATCH_CMD cannot be split into a command") from None
-        for name, key, kind in (("HARNESS_DISPATCH_SLOTS", "slots", int), ("HARNESS_DISPATCH_MINUTES", "minutes", float)):
+        for name, key, kind, most in (("HARNESS_DISPATCH_SLOTS", "slots", int, 8), ("HARNESS_DISPATCH_MINUTES", "minutes", float, None),
+                                      ("HARNESS_DISPATCH_SESSIONS", "sessions", int, MOST_SESSIONS)):
             if (environ.get(name) or "").strip():
                 try:
                     made[key] = kind(environ[name])
-                    assert made[key] > 0 and (key != "slots" or made[key] <= 8)
+                    assert made[key] > 0 and (most is None or made[key] <= most)
                 except (ValueError, AssertionError):
-                    raise ValueError(f"{name} must be a number above 0" + (" and at most 8" if key == "slots" else "")) from None
+                    raise ValueError(f"{name} must be a number above 0" + (f" and at most {most}" if most else "")) from None
         return cls(**made)
 
 
@@ -255,6 +266,8 @@ class Dispatcher:
     running: dict[str, Running] = field(default_factory=dict)
     notes_waiting: Callable[[Path], int] = _notes_waiting
     frozen: Callable[[Path], bool] = _frozen
+    started: int = 0  # sessions this run has started, against settings.sessions
+    said_used: bool = False  # the line that says the number is used is said once
 
     # --- names and the one file it keeps
 
@@ -347,6 +360,12 @@ class Dispatcher:
         if free and not self.settings.command:
             return said + ["HARNESS_DISPATCH_CMD is not set: nothing started"]
         for name in free:
+            if self.used_up():
+                if entries and not self.said_used:
+                    self.said_used = True
+                    said.append(f"this run has started its {self.settings.sessions} session(s) (HARNESS_DISPATCH_SESSIONS): nothing more is started, though "
+                                f"{len(entries)} entr{'y is' if len(entries) == 1 else 'ies are'} ready. A person stops this run and starts it again for more")
+                break
             while entries:
                 entry = entries.pop(0)
                 try:
@@ -358,11 +377,16 @@ class Dispatcher:
                 told = gather_brief(name, task_id, folder, self.notes_waiting(self.root)) if entry.id == GATHER else brief(entry, name, task_id, folder)
                 process = self.start([*self.settings.command, told], folder, name, said_file(self.root, name, task_id))
                 self.running[name] = Running(name, entry.id, task_id, process, now)
+                self.started += 1
                 said.append(f"{name} started on {entry.id} as {task_id}")
                 break
         if not self.running and not entries:
             said.append("nothing running and nothing ready in the queue")
         return said
+
+    def used_up(self) -> bool:
+        """Has this run started as many sessions as it may. A claim is not made for a session that would not be started."""
+        return self.settings.sessions is not None and self.started >= self.settings.sessions
 
     def _awaits_approval(self, task_id: str) -> bool:
         """Did the session's `land` publish the work for an owner. Only that publishes, and a landing takes it down."""
@@ -424,7 +448,7 @@ def main(argv: list[str], root: Path | None = None, at_terminal: Callable[[], bo
             print(f"Not read ({type(error).__name__}).")
             return 1
         print(f"slots: {' '.join(made.slots())}; free now: {' '.join(free) or 'none'}")
-        print(f"session command: {'set' if settings.command else 'NOT SET (HARNESS_DISPATCH_CMD): run would start nothing'}; limit: {f'{settings.minutes:g} minutes' if settings.minutes else 'none'}")
+        print(f"session command: {'set' if settings.command else 'NOT SET (HARNESS_DISPATCH_CMD): run would start nothing'}; limit: {f'{settings.minutes:g} minutes' if settings.minutes else 'none'}; sessions one run may start: {settings.sessions if settings.sessions else 'NO NUMBER SET (HARNESS_DISPATCH_SESSIONS): as many as there are ready entries'}")
         print("would open, in order: " + (", ".join(e.id for e in entries) or "nothing"))
         print(f"notes waiting: {made.notes_waiting(root)}; a gathering starts by itself at {GATHER_AT}" + ("; not now: a landing freeze is on" if made.frozen(root) else ""))
         left = sorted(k for k, v in made.tried().items() if v >= TRIES)
