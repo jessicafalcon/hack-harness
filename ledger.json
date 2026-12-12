@@ -1897,7 +1897,19 @@
     "notes/jessica-7/"
    ],
    "status": "landed"
+  },
+  {
+   "id": "t323",
+   "owner": "jessica-7",
+   "scope": [
+    "CLAUDE.md",
+    "DESIGN.md",
+    "EXPOSURES.md",
+    "FINDINGS.md",
+    "PLAN.md"
+   ],
+   "status": "open"
   }
  ],
- "version": 322
+ "version": 323
 }
