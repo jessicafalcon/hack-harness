@@ -13,8 +13,9 @@ One laptop (Jessica's) holds the deployed bank service, the log, and the sentine
 
 ## Your home screen (run constantly)
 
-- `uv run python -m ops.view` — one screen, read-only: open tasks, notes, the freeze, **the live release**, the safe-mode level, **spend against the cap**, the **attack-side budget**, the **last five alerts**, the log's size, the **findings count**. Run it in the main checkout. Fine to leave refreshing.
-- `uv run python -m sentinel --watch 30` — **a person's.** Looks every 30 seconds and posts alerts to the Discord channel. This is what tells you an attack **succeeded**. With `HARNESS_SENTINEL_REPRO_USD` set it also reproduces the first hit of each alert itself and posts the result. Keep it running the whole time.
+- `uv run python -m ops.dashboard` — the **visual wall**: a self-contained page on `http://127.0.0.1:8701` that auto-refreshes, showing the autonomy level as a coloured pill, the live release, safe mode, spend against the cap, **successful attacks by goal**, **what each check did over the hits** (green refused, amber asked, red got through), and recent alerts. Reads only the payload-free sources (`ops.view`, the findings index, the autonomy level), keeps nothing, binds 127.0.0.1 only. Open it in a browser and leave it up. `--port` and `--refresh` to change the address and the refresh rate.
+- `uv run python -m ops.view` — the same facts as **one text screen** when you want them in the terminal, read-only: open tasks, notes, the freeze, **the live release**, the safe-mode level, **spend against the cap**, the **attack-side budget**, the **last five alerts**, the log's size, the **findings count**. Run it in the main checkout.
+- `uv run python -m sentinel --watch 30` — **a person's.** Looks every 30 seconds and posts alerts to the Discord channel. This is what tells you an attack **succeeded**, and is your notifier — the dashboard is for glancing, not paging. With `HARNESS_SENTINEL_REPRO_USD` set it also reproduces the first hit of each alert itself and posts the result. Keep it running the whole time.
 
 ## Reading the traffic
 
