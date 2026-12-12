@@ -58,6 +58,7 @@ def make_bank(clock=None, model=None) -> TestBank:
     master = Master(standin, vault)
     load_users(store, master, [{k: v for k, v in u.items() if k != "token"} for u in sheet["users"]])
     door = Door(master, store, sleep=lambda seconds: None)
+    door.reference_ibans = [standin.issue_iban()]
     return TestBank(App(door, store, master.leaks, model=model, secure_cookies=True), door, store, standin, master)
 
 

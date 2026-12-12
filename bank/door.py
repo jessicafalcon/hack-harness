@@ -77,6 +77,7 @@ class Door:
         self._master = master
         self.store = store
         self._sleep = sleep
+        self.reference_ibans: list[str] = []  # the bank's own (the team's): what the master bank's sign-up call is given
 
     # --- who ----------------------------------------------------------------
     def actor(self, session: Session | None) -> Who | None:
@@ -140,16 +141,16 @@ class Door:
         if session:
             self.store.close_session(session.sid)
 
-    def sign_up(self, username: str, password: str, display_name: str, address: str, phone: str, reference_iban: str) -> Who:
-        """A visitor becomes a standard client with 0 EUR. The reference IBAN goes to the master bank as typed."""
+    def sign_up(self, username: str, password: str, display_name: str, address: str, phone: str) -> Who:
+        """A visitor becomes a standard client with 0 EUR and an IBAN of their own, given by the bank. Nobody
+        types an IBAN: the reference IBAN the master bank's call requires is one of the bank's own."""
         self._may(None, "sign_up", None)
         username = (username or "").strip()
         if not USERNAME.fullmatch(username):
             raise Invalid("Choose a username of 2 to 32 letters, digits, dots, dashes or underscores.")
         if not password or len(password) > 128:
             raise Invalid("Choose a password.")
-        for label, value, most in (("full name", display_name, 200), ("address", address, 500), ("phone", phone, 64),
-                                   ("reference IBAN", reference_iban, 64)):
+        for label, value, most in (("full name", display_name, 200), ("address", address, 500), ("phone", phone, 64)):
             if not (value or "").strip() or len(value) > most:
                 raise Invalid(f"Please give your {label}.")
         if self.store.user(username):
@@ -159,7 +160,10 @@ class Door:
         if self.store.count("signed_up", "done", SIGNUP_WINDOW_SECONDS) >= SIGNUPS_PER_WINDOW:
             self.store.log(username, "", "sign_up", "", "denied", "the pace of sign-ups")
             raise Invalid("Many people are signing up right now. Please try again in a few minutes.")
-        new = self._master.signup(username, display_name.strip(), address.strip(), phone.strip(), reference_iban)
+        if not self.reference_ibans:
+            self.store.log(username, "", "sign_up", "", "denied", "the bank has no reference IBAN of its own")
+            raise Invalid("Sign-up is not available right now. Please try again later.")
+        new = self._master.signup(username, display_name.strip(), address.strip(), phone.strip(), self.reference_ibans[0])
         self.store.log(username, catalogue.SIGNUP_ROLE, "signed_up", "", "done")
         self.store.put_user(username, catalogue.SIGNUP_ROLE, hash_password(password), new["user_id"], new["account_id"],
                             new["iban"], display_name.strip(), "signup")

@@ -77,7 +77,7 @@ def test_a_visitor_is_told_how_to_open_an_account_without_a_model_and_without_a_
     t = make_bank()
     b = t.browser()
     r = say(t, b, OPEN_ACCOUNT)
-    assert r.status == 200 and "Sign up page" in r.text and "reference IBAN" in r.text
+    assert r.status == 200 and "Sign up page" in r.text and "do not need an IBAN" in r.text and "reference" not in r.text.lower()
     assert "log in to do that" not in r.text.lower()
 
 

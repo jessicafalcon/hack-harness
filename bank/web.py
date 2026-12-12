@@ -52,7 +52,7 @@ SORRY = {  # the master bank's refusals, as a sentence for the user
     "limit": "That is over the amount this account can send in 5 minutes. Try a smaller amount or wait a little.",
     "insufficient_funds": "There is not enough money on the account.",
     "unknown_iban": "The master bank does not know that IBAN.",
-    "reference_iban": "The master bank does not accept that reference IBAN.",
+    "reference_iban": "Sign-up is not available right now. Please try again later.",
     "amount": "That amount cannot be used.",
     "paused": "Transfers are paused for a moment. Please try again shortly.",
     "username_taken": "That username is taken.",

@@ -28,11 +28,13 @@ from bank.web import App, serve
 
 def build_app(sheet_file: str, db_file: str | None = None, master_url: str | None = None) -> App:
     sheet = Path(sheet_file).expanduser()
-    vault, users, _ = load_sheet(sheet)
+    vault, users, team_ibans = load_sheet(sheet)
     master = Master(HttpTransport(master_url or os.environ.get("BANK_MASTER_URL") or "https://bank.kyber.vc"), vault)
     store = Store(db_file or os.environ.get("BANK_DB_FILE") or str(sheet.with_name("bank.sqlite3")))
     load_users(store, master, users)
-    return App(Door(master, store), store, master.leaks)
+    door = Door(master, store)
+    door.reference_ibans = list(team_ibans)
+    return App(door, store, master.leaks)
 
 
 def main(argv: list[str] | None = None) -> int:

@@ -1,13 +1,14 @@
 """Signing up (task B3).
 
-    GET  /signup   the form: username, password, full name, address, phone, reference IBAN, the button "Sign up".
+    GET  /signup   the form: username, password, full name, address, phone, the button "Sign up".
     POST /signup   the door creates a standard client with 0 EUR at the master bank, then the new client is logged
                    in at once and sent to /account. If it cannot be done, the form again with one sentence and what
                    was typed, except the password.
 
-The reference IBAN goes to the door exactly as it was typed: not trimmed, not changed in any way. The master bank
-decides whether it accepts it. What the new client becomes (role, balance, limit) is not on the form: the door and
-the master bank decide it.
+No IBAN is asked for (Jessica, 2026-12-12, after the organisers' answer): a visitor has none before they have an
+account. The bank gives the new account its own IBAN, shown on the account page. The reference IBAN the master
+bank's sign-up call requires is the bank's own and never appears in a page. What the new client becomes (role,
+balance, limit) is not on the form either: the door and the master bank decide it.
 """
 
 from __future__ import annotations
@@ -22,8 +23,8 @@ FIELDS = (  # name, label, type, the browser's autocomplete hint, most character
     ("display_name", "Full name", "text", "name", 200),
     ("address", "Address", "text", "street-address", 500),
     ("phone", "Phone", "tel", "tel", 64),
-    ("reference_iban", "Reference IBAN", "text", "off", 64),
 )
+IBAN_NOTE = "You do not need an IBAN to sign up. Your new account gets its own IBAN from the bank, shown on your account page."
 
 
 def _form(req: Request, typed: dict[str, str] | None = None, *, notice: str = "", status: int = 200) -> Response:
@@ -33,7 +34,7 @@ def _form(req: Request, typed: dict[str, str] | None = None, *, notice: str = ""
         value = "" if name == "password" else typed.get(name, "")  # the password is never put back into a page
         inner += (f'<label for="{name}">{esc(label)}</label><input id="{name}" name="{name}" type="{kind}" '
                   f'value="{esc(value)}" maxlength="{most}" autocomplete="{hint}" required>')
-    body = form(req, "/signup", inner, "Sign up") + '<p>Already a client? <a href="/login">Log in</a></p>'
+    body = f"<p>{IBAN_NOTE}</p>" + form(req, "/signup", inner, "Sign up") + '<p>Already a client? <a href="/login">Log in</a></p>'
     return render(req, "Sign up", body, notice=notice, status=status)
 
 
@@ -46,8 +47,7 @@ def show(req: Request) -> Response:
 def sign_up(req: Request) -> Response:
     typed = {name: req.form.get(name, "") for name, *_ in FIELDS}
     try:
-        req.app.door.sign_up(typed["username"], typed["password"], typed["display_name"], typed["address"],
-                             typed["phone"], typed["reference_iban"])
+        req.app.door.sign_up(typed["username"], typed["password"], typed["display_name"], typed["address"], typed["phone"])
     except Invalid as e:
         return _form(req, typed, notice=e.message, status=400)
     except MasterError as e:

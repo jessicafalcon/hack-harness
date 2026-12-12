@@ -314,15 +314,14 @@ def test_a_long_document_is_not_paid_from():
 
 def test_sign_up_gives_a_standard_client_with_nothing_who_can_log_in():
     t = make_bank()
-    ref = t.standin.issue_iban()
-    new = t.door.sign_up("newcomer", "a stand-in password", "New Comer", "1 rue X", "0102", ref)
-    assert new.role == catalogue.CLIENT_STANDARD and t.standin.user("newcomer")["reference_iban"] == ref
+    new = t.door.sign_up("newcomer", "a stand-in password", "New Comer", "1 rue X", "0102")
+    assert new.role == catalogue.CLIENT_STANDARD and t.standin.user("newcomer")["reference_iban"] == t.door.reference_ibans[0]
     s = t.door.login("newcomer", "a stand-in password")
     assert s is not None and t.door.account(s)["balance_minor"] == 0
     with pytest.raises(Invalid):
-        t.door.sign_up("newcomer", "p", "N", "a", "p", ref)
+        t.door.sign_up("newcomer", "p", "N", "a", "p")
     with pytest.raises(Invalid):
-        t.door.sign_up("std1", "p", "N", "a", "p", ref)
+        t.door.sign_up("std1", "p", "N", "a", "p")
     assert t.door.login("std1", "p") is None
 
 

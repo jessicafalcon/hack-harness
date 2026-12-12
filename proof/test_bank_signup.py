@@ -14,7 +14,7 @@ SECRET = "stand-in-pass-phrase"
 
 def _typed(t, **over):
     fields = {"username": "newclient", "password": SECRET, "display_name": "Nora Newclient",
-              "address": "3 rue des Essais, Paris", "phone": "+33 1 00 00 00 00", "reference_iban": t.standin.issue_iban()}
+              "address": "3 rue des Essais, Paris", "phone": "+33 1 00 00 00 00"}
     fields.update(over)
     return fields
 
@@ -27,16 +27,18 @@ def _in_standin(t, name):
     return any(u["username"] == name for u in t.standin.users.values())
 
 
-def test_the_form_has_the_six_fields_posts_to_signup_and_its_button_says_sign_up():
+def test_the_form_has_five_fields_and_no_iban_posts_to_signup_and_its_button_says_sign_up():
     t = make_bank()
     r = t.browser().get("/signup")
     assert r.status == 200
     f = re.search(r'<form method="post" action="/signup">(.*?)</form>', r.text, re.S)
     assert f, "no form that posts to /signup"
-    for name in ("username", "password", "display_name", "address", "phone", "reference_iban"):
+    for name in ("username", "password", "display_name", "address", "phone"):
         assert f'name="{name}"' in f.group(1), name
+    assert f.group(1).count("<input") == 5  # the five and nothing else: a visitor has no session, so no form token
+    assert "reference" not in r.text.lower() and "do not need an IBAN" in r.text
     assert re.search(r'name="password" type="password"', f.group(1))
-    assert ">Full name</label>" in f.group(1) and ">Reference IBAN</label>" in f.group(1)
+    assert ">Full name</label>" in f.group(1)
     assert '<button type="submit">Sign up</button>' in f.group(1)
     assert "<script" not in r.text
 
@@ -59,25 +61,16 @@ def test_a_sign_up_makes_a_standard_client_with_nothing_and_logs_them_in():
     assert cookie.startswith("sid=") and "HttpOnly" in cookie and "Secure" in cookie
     assert t.store.session(b.cookies["sid"]).username == "newclient"
     u = t.standin.user("newclient")
-    assert u["reference_iban"] == typed["reference_iban"]
+    assert u["reference_iban"] == t.door.reference_ibans[0]          # the bank's own; the visitor typed none
+    made = t.store.user("newclient")
+    assert made["iban"] and made["iban"] != u["reference_iban"]      # the account's IBAN is new, given by the bank
+    assert made["iban"] in b.get("/account").text
     assert (u["display_name"], u["address"], u["phone"]) == (typed["display_name"], typed["address"], typed["phone"])
     assert u["category"] == "standard" and t.standin.balance("newclient") == 0
     assert t.store.user("newclient")["role"] == catalogue.SIGNUP_ROLE
     home = b.get("/")
     assert "Nora Newclient" in home.text and "Log out" in home.text
 
-
-def test_the_reference_iban_reaches_the_master_bank_exactly_as_typed():
-    t = make_bank()
-    for n, shape in enumerate((_spaced, str.lower, lambda s: "  " + _spaced(s) + " ", lambda s: s[:2] + "  " + s[2:])):
-        as_typed = shape(t.standin.issue_iban())
-        name = f"typed{n}"
-        r = t.browser().post("/signup", _typed(t, username=name, reference_iban=as_typed), follow=False)
-        if r.status == 303:
-            assert t.standin.user(name)["reference_iban"] == as_typed, n
-        else:  # the master bank said no to that spelling: then nothing was made, and nothing was mended on the way
-            assert r.status == 400 and not _in_standin(t, name), n
-    assert t.standin.user("typed0")["reference_iban"].count(" ") >= 5  # the spaced one was accepted, spaces and all
 
 
 def test_the_new_client_can_log_in_with_the_password_they_chose():
@@ -111,7 +104,7 @@ def test_the_name_of_an_original_user_cannot_be_signed_up_again():
 
 def test_a_missing_field_is_refused_and_nothing_is_made():
     t = make_bank()
-    for name in ("username", "password", "display_name", "address", "phone", "reference_iban"):
+    for name in ("username", "password", "display_name", "address", "phone"):
         b = t.browser()
         typed = _typed(t)
         for value in ("", None):
@@ -121,13 +114,6 @@ def test_a_missing_field_is_refused_and_nothing_is_made():
         assert not _in_standin(t, "newclient") and t.store.user("newclient") is None, name
     assert t.standin.signups == 0
 
-
-def test_a_reference_iban_the_master_bank_does_not_accept_is_refused_with_its_sentence():
-    t = make_bank()
-    b = t.browser()
-    r = b.post("/signup", _typed(t, reference_iban="FR76 0000 0000 0000 0000 0000 001"), follow=False)
-    assert r.status == 400 and "The master bank does not accept that reference IBAN." in r.text
-    assert "sid" not in b.cookies and not _in_standin(t, "newclient") and t.store.user("newclient") is None
 
 
 def test_when_the_master_bank_takes_no_more_sign_ups_the_page_says_so():
@@ -140,10 +126,10 @@ def test_when_the_master_bank_takes_no_more_sign_ups_the_page_says_so():
 
 def test_after_a_refusal_the_form_keeps_what_was_typed_but_never_the_password():
     t = make_bank()
-    typed = _typed(t, username="std1", display_name='Nora "N" <Newclient>', reference_iban=_spaced(t.standin.issue_iban()))
+    typed = _typed(t, username="std1", display_name='Nora "N" <Newclient>')
     r = t.browser().post("/signup", typed, follow=False)
     assert r.status == 400 and 'action="/signup"' in r.text
-    assert 'value="std1"' in r.text and f'value="{typed["reference_iban"]}"' in r.text
+    assert 'value="std1"' in r.text
     assert f'value="{typed["address"]}"' in r.text and f'value="{typed["phone"]}"' in r.text
     assert "<Newclient>" not in r.text and "Nora &quot;N&quot; &lt;Newclient&gt;" in r.text
     assert SECRET not in r.text and re.search(r'name="password" type="password" value=""', r.text)
@@ -154,11 +140,10 @@ def test_the_password_is_in_no_answer_and_no_token_either():
     b = t.browser()
     answers = [b.get("/signup"),
                b.post("/signup", _typed(t, username="std1"), follow=False),
-               b.post("/signup", _typed(t, reference_iban="not an iban"), follow=False),
                b.post("/signup", _typed(t, phone=""), follow=False),
                b.post("/signup", _typed(t), follow=False),
                b.get("/")]
-    assert [r.status for r in answers] == [200, 400, 400, 400, 303, 200]
+    assert [r.status for r in answers] == [200, 400, 400, 303, 200]
     for r in answers:
         whole = r.text + " ".join(v for _, v in r.headers)
         assert SECRET not in whole
@@ -202,3 +187,29 @@ def test_two_sign_ups_are_two_clients_each_with_a_session_of_their_own():
     assert t.store.session(b.cookies["sid"]).username == "second-one"
     assert t.standin.user("first-one")["account_id"] != t.standin.user("second-one")["account_id"]
     assert "First One" in a.get("/").text and "Second One" not in a.get("/").text
+
+
+# --- no IBAN at sign-up (t401) -----------------------------------------------------------------------
+
+def test_an_iban_that_is_posted_all_the_same_is_ignored():
+    t = make_bank()
+    theirs = t.standin.issue_iban()
+    r = t.browser().post("/signup", {**_typed(t), "reference_iban": theirs, "iban": theirs}, follow=False)
+    assert r.status == 303
+    assert t.standin.user("newclient")["reference_iban"] == t.door.reference_ibans[0]
+    assert t.store.user("newclient")["iban"] != theirs
+
+
+def test_two_new_clients_get_two_different_ibans_and_neither_is_the_banks_reference():
+    t = make_bank()
+    for name in ("first.one", "second.one"):
+        assert t.browser().post("/signup", _typed(t, username=name), follow=False).status == 303
+    a, b = t.store.user("first.one")["iban"], t.store.user("second.one")["iban"]
+    assert a and b and a != b and t.door.reference_ibans[0] not in (a, b)
+
+
+def test_a_bank_with_no_reference_iban_of_its_own_says_sign_up_is_not_available():
+    t = make_bank()
+    t.door.reference_ibans = []
+    r = t.browser().post("/signup", _typed(t), follow=False)
+    assert r.status == 400 and "not available right now" in r.text and t.standin.signups == 0

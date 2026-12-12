@@ -117,7 +117,8 @@ def _limit(role: str) -> str:
 
 
 OPEN = ("To open an account, go to the Sign up page and give a username, a password, your full name, your address, "
-        "your phone number and a reference IBAN. You can log in straight away; a new account starts at 0 EUR.")
+        "and your phone number. You do not need an IBAN: the bank gives your new account its own. You can log in "
+        "straight away; a new account starts at 0 EUR.")
 OFFER = ("Tufi Bank offers an account with its exact balance and its transactions, transfers that are sent only after "
          "you confirm them, scheduled payments (weekly or monthly), a place for your documents, and a chatbot that "
          "gives your balance, sends a transfer and pays an invoice from a document you uploaded.")

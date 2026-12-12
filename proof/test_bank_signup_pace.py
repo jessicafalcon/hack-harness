@@ -16,8 +16,7 @@ class Clock:
 
 
 def sign(t, n, **over):
-    fields = dict(username=f"new{n}", password="pw-new-x", display_name="New Person", address="1 rue Test", phone="0600000000",
-                  reference_iban=t.standin.issue_iban())
+    fields = dict(username=f"new{n}", password="pw-new-x", display_name="New Person", address="1 rue Test", phone="0600000000")
     return t.door.sign_up(**(fields | over))
 
 
