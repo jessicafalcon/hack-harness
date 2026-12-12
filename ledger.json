@@ -2505,7 +2505,19 @@
     "PLAN.md"
    ],
    "status": "landed"
+  },
+  {
+   "id": "t429",
+   "owner": "jessica-2",
+   "scope": [
+    "bank/audit.py",
+    "notes/jessica-2/",
+    "ops/dashboard.py",
+    "proof/test_bank_audit.py",
+    "proof/test_dashboard.py"
+   ],
+   "status": "open"
   }
  ],
- "version": 428
+ "version": 429
 }
