@@ -22,7 +22,7 @@
   }
  ],
  "halted": [],
- "head": "8f8b7dcca1712c710e6346423f01ffc6ce0ed2d3",
+ "head": "482c3cd35e5d2cacf68127fef84c01c96e37dd7a",
  "outside": [
   {
    "by": "jessica",
@@ -31,7 +31,7 @@
    "version": 343
   }
  ],
- "positions": 188,
+ "positions": 189,
  "tasks": [
   {
    "id": "t1",
@@ -2561,7 +2561,7 @@
     "notes/jessica-6/",
     "proof/test_bank_reset.py"
    ],
-   "status": "open"
+   "status": "landed"
   },
   {
    "id": "t434",
@@ -2575,5 +2575,5 @@
    "status": "open"
   }
  ],
- "version": 434
+ "version": 435
 }
