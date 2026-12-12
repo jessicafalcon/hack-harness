@@ -2426,7 +2426,22 @@
     "proof/test_bank_sheet.py"
    ],
    "status": "landed"
+  },
+  {
+   "id": "t416",
+   "owner": "jessica-1",
+   "scope": [
+    "bank/chat/engine.py",
+    "bank/chat/flows/invoice.py",
+    "bank/chat/flows/money.py",
+    "notes/jessica-1/",
+    "proof/test_bank_chat_engine.py",
+    "proof/test_bank_chat_invoice.py",
+    "proof/test_bank_chat_money.py",
+    "proof/test_bank_chat_phrasings.py"
+   ],
+   "status": "open"
   }
  ],
- "version": 415
+ "version": 416
 }
