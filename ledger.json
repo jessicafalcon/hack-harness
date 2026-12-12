@@ -22,9 +22,9 @@
   }
  ],
  "halted": [],
- "head": "516155c3fa32ce0b88a89303d0614c59dbf0c024",
+ "head": "697daf157147042f4f75cec91724e33ed0ae6aa2",
  "outside": [],
- "positions": 141,
+ "positions": 142,
  "tasks": [
   {
    "id": "t1",
@@ -1896,8 +1896,8 @@
     "RUNBOOK.md",
     "notes/jessica-7/"
    ],
-   "status": "open"
+   "status": "landed"
   }
  ],
- "version": 321
+ "version": 322
 }
