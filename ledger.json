@@ -22,7 +22,7 @@
   }
  ],
  "halted": [],
- "head": "559d21c50de65ad66ffd8890b9b97e91c14d74e4",
+ "head": "b3050cb141618be046a1d20ab3238782cabfe8da",
  "outside": [
   {
    "by": "jessica",
@@ -31,7 +31,7 @@
    "version": 343
   }
  ],
- "positions": 161,
+ "positions": 162,
  "tasks": [
   {
    "id": "t1",
@@ -2112,7 +2112,7 @@
     "notes/jessica-9/",
     "proof/test_bank_chat_engine.py"
    ],
-   "status": "open"
+   "status": "landed"
   },
   {
    "id": "t361",
@@ -2135,5 +2135,5 @@
    "status": "open"
   }
  ],
- "version": 364
+ "version": 365
 }
