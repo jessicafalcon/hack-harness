@@ -101,3 +101,53 @@ def test_a_new_users_category_goes_to_the_master_bank_in_capitals():
     t.standin.request = watch
     t.door.admin_create(t.session("admin1"), "made.one", "a stand-in password", "Made One", "1 rue X", "0102", "premium")
     assert seen == ["PREMIUM"]
+
+
+# --- t423: an uploaded invoice is paid once; the model's wording is shown without marks ---------------------
+
+def _chat(b, text):
+    b.post("/chat", {"message": text})
+    return b.bank.store.chat(b.cookies["sid"])[-1]["text"]
+
+
+def test_an_uploaded_invoice_paid_through_the_chatbot_is_not_offered_again():
+    """Seen live (t423): after a yes, the same request offered the same document a second time."""
+    t = make_bank()
+    t.standin.invoices.clear()
+    to = t.door.account(t.session("std2"))["iban"]
+    t.door.upload(t.session("std1"), "Invoice", f"INVOICE 1\nPlease pay 18.40 EUR\nto IBAN {to}\n")
+    b = t.browser()
+    b.login("std1")
+    assert "Send 18.40 EUR" in _chat(b, "Pay the invoice I just uploaded")
+    assert _chat(b, "yes").startswith("Done.") and t.standin.balance("std1") == 1_000_00 - 18_40
+    for words in ("Pay the invoice I just uploaded", "pay the latest invoice"):
+        assert "already been paid" in _chat(b, words) and t.door.pending(t.store.session(b.cookies["sid"])) is None
+    assert "nothing to confirm" in _chat(b, "yes").lower() and t.standin.balance("std1") == 1_000_00 - 18_40
+    with pytest.raises(Invalid):
+        t.door.propose_invoice(t.store.session(b.cookies["sid"]), to, 18_40)
+    # a new document is a new invoice
+    t.door.upload(t.session("std1"), "Invoice 2", f"INVOICE 2\nPlease pay 5.00 EUR\nto IBAN {to}\n")
+    assert "Send 5.00 EUR" in _chat(b, "pay the latest invoice")
+
+
+def test_after_a_paid_document_the_master_banks_unpaid_invoice_is_the_one_proposed_and_a_no_marks_nothing_paid():
+    t = make_bank()
+    to = t.door.account(t.session("std2"))["iban"]
+    t.door.upload(t.session("std1"), "Invoice", f"INVOICE 1\nPlease pay 18.40 EUR\nto IBAN {to}\n")
+    b = t.browser()
+    b.login("std1")
+    _chat(b, "Pay the invoice I just uploaded")
+    assert "Cancelled" in _chat(b, "no")
+    assert "Send 18.40 EUR" in _chat(b, "Pay the invoice I just uploaded")      # not paid: still offered
+    assert _chat(b, "yes").startswith("Done.")
+    bill = t.door.invoices(t.session("std1"))[0]
+    said = _chat(b, "pay the latest invoice")
+    assert "Confirm?" in said and "already been paid" not in said
+    assert t.door.pending(t.store.session(b.cookies["sid"]))["source"] == "invoice:" + str(bill["invoice_id"])
+
+
+def test_the_marks_a_model_writes_are_not_shown():
+    from bank.chat import engine
+
+    assert engine._wording("## Limits\n- **Standard client:** up to `200` EUR\n__Premium__: 2,000") == \
+        "Limits\n- Standard client: up to 200 EUR\nPremium: 2,000"

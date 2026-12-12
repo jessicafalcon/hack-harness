@@ -19,7 +19,7 @@ import unicodedata
 from bank import util
 from bank.chat import engine
 from bank.chat.engine import Reply, ask, flow
-from bank.door import Denied, Invalid
+from bank.door import ALREADY_PAID, Denied, Invalid
 from targets import bank as catalogue
 
 TRIES = 3
@@ -169,13 +169,14 @@ def pay_invoice(req, text, state):
         if said_upload:
             raise
         found, no_document = None, e
-    if found is None or (not said_upload and not (found["ibans"] and found["amounts"])):
+    paid = found is not None and found["paid"]  # a document paid from here once is not offered a second time
+    if found is None or paid or (not said_upload and not (found["ibans"] and found["amounts"])):
         try:
             return ask(req, door.propose_bill(session))
         except Invalid:
             if found is None:
                 raise no_document from None  # nothing at the master bank either: say how to upload one
-            return Reply(UNCLEAR)
+            return Reply(ALREADY_PAID if paid else UNCLEAR)
     document = found["document"]
     chosen = pick(req.app.model, document["content"] or "", found["ibans"], found["amounts"])
     if chosen is None:

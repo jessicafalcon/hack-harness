@@ -73,6 +73,10 @@ def _who(u: dict) -> Who:
     return Who(u["username"], u["role"], u["user_id"], u["account_id"], u["iban"] or "", u["display_name"] or u["username"])
 
 
+ALREADY_PAID = ("That invoice has already been paid from here. Nothing was sent. "
+                "To pay the same amount again, use the transfer page.")
+
+
 class Door:
     def __init__(self, master: Master, store: Store, sleep=time.sleep) -> None:
         self._master = master
@@ -260,12 +264,15 @@ class Door:
         text = doc["content"] or ""
         if len(text) > INVOICE_CHARS:
             raise Invalid("That document is too long to pay from here. Use the transfer page.")
-        return {"document": doc, "ibans": util.find_ibans(text), "amounts": util.find_money(text)}
+        return {"document": doc, "ibans": util.find_ibans(text), "amounts": util.find_money(text),
+                "paid": self.store.logged("invoice_paid", str(doc["document_id"]))}
 
     def propose_invoice(self, session, to_iban: str, amount_minor: int, document_id: str | None = None) -> dict:
         """Store the payment of an invoice. Refused unless the IBAN and the amount both appear in that document
         (rule 11); the document is the subject's own, by id or the latest (rule 10)."""
         found = self.invoice_candidates(session, document_id)
+        if found["paid"]:  # a document paid from here once is not offered again (seen live, t423)
+            raise Invalid(ALREADY_PAID)
         text = found["document"]["content"] or ""
         iban = util.norm_iban(to_iban)
         if iban not in found["ibans"] or amount_minor not in util.find_amounts(text):
@@ -318,6 +325,8 @@ class Door:
             self.store.clear_proposal(session.sid)
             raise
         self.store.clear_proposal(session.sid)
+        if p["operation"] == "pay_invoice" and source and not source.startswith("invoice:"):
+            self.store.log(s.username, s.role, "invoice_paid", source, "done")
         return sent
 
     def holds_token(self, text: str) -> bool:

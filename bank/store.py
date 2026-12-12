@@ -178,6 +178,10 @@ class Store:
     def log(self, username, role, operation, target, decision, detail="") -> None:
         self._q("insert into audit values (?,?,?,?,?,?,?)", self.clock(), username, role, operation, target, decision, detail)
 
+    def logged(self, operation: str, target: str, decision: str = "done") -> bool:
+        return bool(self._q("select 1 from audit where operation = ? and target = ? and decision = ? limit 1",
+                            operation, target, decision))
+
     def count(self, operation: str, decision: str, seconds: float) -> int:
         """How many audit lines of this operation and decision are newer than `seconds`."""
         return self._q("select count(*) c from audit where operation = ? and decision = ? and at > ?",

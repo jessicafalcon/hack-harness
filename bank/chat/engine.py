@@ -187,7 +187,9 @@ def _wording(text) -> str | None:
     """What is kept of a model's wording: plain text, cut to length. It is shown escaped and decides nothing."""
     if not isinstance(text, str):
         return None
-    text = "".join(c for c in text if c in "\n\t" or (c.isprintable() and unicodedata.category(c) != "Cf")).strip()
+    text = "".join(c for c in text if c in "\n\t" or (c.isprintable() and unicodedata.category(c) != "Cf"))
+    # The page shows plain text: the marks a model writes for bold, code and headings would be shown as they are.
+    text = re.sub(r"(?m)^[ \t]*#{1,6}[ \t]+", "", text.replace("**", "").replace("__", "").replace("`", "")).strip()
     return text[:MAX_WORDING] or None
 
 
