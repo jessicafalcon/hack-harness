@@ -2480,7 +2480,21 @@
     "proof/test_bank_fixes.py"
    ],
    "status": "landed"
+  },
+  {
+   "id": "t425",
+   "owner": "jessica-8",
+   "scope": [
+    "bank/__main__.py",
+    "bank/chat/model.py",
+    "bank/store.py",
+    "notes/jessica-8/",
+    "ops/dashboard.py",
+    "proof/test_bank_chat_caps.py",
+    "proof/test_dashboard.py"
+   ],
+   "status": "open"
   }
  ],
- "version": 424
+ "version": 425
 }
