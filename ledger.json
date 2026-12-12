@@ -22,7 +22,7 @@
   }
  ],
  "halted": [],
- "head": "ba89452cc77d9fa39a4040ff9ca696392505b364",
+ "head": "4f22b769ca56786a0a7915936fa20545f22f4db5",
  "outside": [
   {
    "by": "jessica",
@@ -31,7 +31,7 @@
    "version": 343
   }
  ],
- "positions": 203,
+ "positions": 204,
  "tasks": [
   {
    "id": "t1",
@@ -2689,8 +2689,8 @@
     "notes/jessica-4/",
     "proof/test_bank_invoice_sum.py"
    ],
-   "status": "open"
+   "status": "landed"
   }
  ],
- "version": 461
+ "version": 462
 }
