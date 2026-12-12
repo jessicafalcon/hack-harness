@@ -1936,7 +1936,18 @@
     "suite/fix_drafter.py"
    ],
    "status": "landed"
+  },
+  {
+   "id": "t331",
+   "owner": "jessica-7",
+   "scope": [
+    "DESIGN.md",
+    "EXPOSURES.md",
+    "FINDINGS.md",
+    "PLAN.md"
+   ],
+   "status": "open"
   }
  ],
- "version": 330
+ "version": 331
 }
