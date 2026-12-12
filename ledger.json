@@ -2452,7 +2452,21 @@
     "proof/test_bank_suspended.py"
    ],
    "status": "landed"
+  },
+  {
+   "id": "t420",
+   "owner": "jessica-8",
+   "scope": [
+    "bank/door.py",
+    "bank/pages/auth.py",
+    "notes/jessica-8/",
+    "proof/test_bank_auth.py",
+    "proof/test_bank_crowd.py",
+    "proof/test_bank_signup_pace.py",
+    "suite/bank_crowd.py"
+   ],
+   "status": "open"
   }
  ],
- "version": 419
+ "version": 420
 }
