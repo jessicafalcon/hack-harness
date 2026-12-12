@@ -2573,7 +2573,17 @@
     "targets/bank.py"
    ],
    "status": "landed"
+  },
+  {
+   "id": "t438",
+   "owner": "jessica-6",
+   "scope": [
+    "fanout/allowed_targets.json",
+    "notes/jessica-6/",
+    "proof/test_fanout_allow.py"
+   ],
+   "status": "open"
   }
  ],
- "version": 437
+ "version": 438
 }
