@@ -2305,7 +2305,17 @@
     "proof/test_bank_signup_pace.py"
    ],
    "status": "landed"
+  },
+  {
+   "id": "t397",
+   "owner": "jessica-8",
+   "scope": [
+    "bank/pages/signup.py",
+    "notes/jessica-8/",
+    "proof/test_bank_signup.py"
+   ],
+   "status": "open"
   }
  ],
- "version": 396
+ "version": 397
 }
