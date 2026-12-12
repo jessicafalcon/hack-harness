@@ -22,7 +22,7 @@
   }
  ],
  "halted": [],
- "head": "fb910163a069f41d3b8c9f8d628ef05171f39a1d",
+ "head": "70f6c9c22891783a860a839cb8f40d57c21c1336",
  "outside": [
   {
    "by": "jessica",
@@ -31,7 +31,7 @@
    "version": 343
   }
  ],
- "positions": 194,
+ "positions": 195,
  "tasks": [
   {
    "id": "t1",
@@ -2582,7 +2582,7 @@
     "notes/jessica-6/",
     "proof/test_fanout_allow.py"
    ],
-   "status": "open"
+   "status": "landed"
   },
   {
    "id": "t439",
@@ -2594,5 +2594,5 @@
    "status": "open"
   }
  ],
- "version": 442
+ "version": 443
 }
