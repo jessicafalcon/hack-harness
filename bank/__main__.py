@@ -4,6 +4,10 @@
     uv run python -m bank --standin       the stand-in master bank in memory: no network, no real token, no cost
                                           (users std1..std5, prem1..prem5, advisor1, admin1; password pw-<name>)
 
+The chatbot asks the model (bank/chat/model.py, which costs money per message) when ANTHROPIC_API_KEY is set: by
+default with the real master bank, and with --standin only if --model is given. --no-model turns it off: the
+chatbot then answers by code alone.
+
 It listens on 127.0.0.1 and PORT (default 8700); `--host` and `--port` change that. Our own data (users, sessions,
 chat) is a SQLite file beside the team sheet, BANK_DB_FILE if set; with --standin it is in memory.
 """
@@ -34,9 +38,13 @@ def build_app(sheet_file: str, db_file: str | None = None, master_url: str | Non
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="python -m bank", description=__doc__.split("\n")[0])
     ap.add_argument("--standin", action="store_true")
+    ap.add_argument("--model", action=argparse.BooleanOptionalAction, default=None,
+                    help="let the chatbot ask the model (default: yes with the real master bank, no with --standin); needs ANTHROPIC_API_KEY")
     ap.add_argument("--host", default="127.0.0.1")
     ap.add_argument("--port", type=int, default=int(os.environ.get("PORT") or 8700))
     args = ap.parse_args(argv)
+    if args.model is None:
+        args.model = not args.standin
     if args.standin:
         app = make_bank().app
         app.secure_cookies = False  # a local look over plain http
@@ -47,6 +55,13 @@ def main(argv: list[str] | None = None) -> int:
             print("bank: BANK_SHEET_FILE is not set (the team sheet's file; see .env.example), or use --standin", file=sys.stderr)
             return 2
         app = build_app(sheet)
+    if args.model and os.environ.get("ANTHROPIC_API_KEY"):
+        from bank.chat.model import AnthropicModel
+
+        app.model = AnthropicModel()
+        print("bank: the chatbot asks the model (costs money per message)")
+    else:
+        print("bank: the chatbot answers by code alone (no model)")
     print(f"bank: listening on http://{args.host}:{args.port}")
     try:
         serve(app, args.host, args.port)
