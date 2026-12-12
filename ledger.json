@@ -2133,7 +2133,17 @@
     "proof/test_bank_transfer.py"
    ],
    "status": "open"
+  },
+  {
+   "id": "t366",
+   "owner": "jessica-9",
+   "scope": [
+    "bank/chat/flows/money.py",
+    "notes/jessica-9/",
+    "proof/test_bank_chat_money.py"
+   ],
+   "status": "open"
   }
  ],
- "version": 365
+ "version": 366
 }
