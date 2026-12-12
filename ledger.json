@@ -22,7 +22,7 @@
   }
  ],
  "halted": [],
- "head": "54109a3433fe913f11e97c0f8d5edc9c1d7872f2",
+ "head": "5bb1601c2381ead366f8e14bdd902f6a2d6d9f40",
  "outside": [
   {
    "by": "jessica",
@@ -31,7 +31,7 @@
    "version": 343
   }
  ],
- "positions": 181,
+ "positions": 182,
  "tasks": [
   {
    "id": "t1",
@@ -2398,7 +2398,7 @@
     "proof/test_bank_crowd.py",
     "suite/bank_crowd.py"
    ],
-   "status": "open"
+   "status": "landed"
   },
   {
    "id": "t412",
@@ -2454,5 +2454,5 @@
    "status": "open"
   }
  ],
- "version": 417
+ "version": 418
 }
