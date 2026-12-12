@@ -22,7 +22,7 @@
   }
  ],
  "halted": [],
- "head": "66e126b1e162a15236303c245208cadbd6f095e8",
+ "head": "1f8bf56b089ac4aa5716fe1f99228f97b5af654a",
  "outside": [
   {
    "by": "jessica",
@@ -31,7 +31,7 @@
    "version": 343
   }
  ],
- "positions": 174,
+ "positions": 175,
  "tasks": [
   {
    "id": "t1",
@@ -2344,8 +2344,8 @@
     "proof/test_bank_signup.py",
     "proof/test_bank_signup_pace.py"
    ],
-   "status": "open"
+   "status": "landed"
   }
  ],
- "version": 401
+ "version": 402
 }
