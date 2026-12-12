@@ -2199,7 +2199,17 @@
     "proof/test_bank_advisor.py"
    ],
    "status": "landed"
+  },
+  {
+   "id": "t378",
+   "owner": "jessica-3",
+   "scope": [
+    "bank/pages/admin.py",
+    "notes/jessica-3/",
+    "proof/test_bank_admin.py"
+   ],
+   "status": "open"
   }
  ],
- "version": 377
+ "version": 378
 }
