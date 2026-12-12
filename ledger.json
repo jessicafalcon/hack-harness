@@ -1918,7 +1918,15 @@
     "notes/jessica-7/"
    ],
    "status": "landed"
+  },
+  {
+   "id": "t327",
+   "owner": "jessica-7",
+   "scope": [
+    "PLAN.md"
+   ],
+   "status": "open"
   }
  ],
- "version": 326
+ "version": 327
 }
