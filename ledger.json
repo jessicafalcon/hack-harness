@@ -2399,7 +2399,17 @@
     "suite/bank_crowd.py"
    ],
    "status": "open"
+  },
+  {
+   "id": "t412",
+   "owner": "jessica-1",
+   "scope": [
+    "bank/chat/flows/invoice.py",
+    "notes/jessica-1/",
+    "proof/test_bank_chat_invoice.py"
+   ],
+   "status": "open"
   }
  ],
- "version": 411
+ "version": 412
 }
