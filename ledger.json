@@ -2048,7 +2048,20 @@
     "PLAN.md"
    ],
    "status": "landed"
+  },
+  {
+   "id": "t352",
+   "owner": "jessica-8",
+   "scope": [
+    ".env.example",
+    "bank/",
+    "notes/jessica-8/",
+    "ops/env.py",
+    "proof/conftest.py",
+    "proof/test_bank_app_core.py"
+   ],
+   "status": "open"
   }
  ],
- "version": 351
+ "version": 352
 }
