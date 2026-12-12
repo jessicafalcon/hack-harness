@@ -28,6 +28,7 @@ TIMEOUT = 12.0              # seconds for one question; the chatbot must answer 
 FALLBACK_BETA = "server-side-fallback-2026-07-01"
 TEXT_CHARS = 20_000         # the most of a message or document handed to the model (rule 12)
 NONE = "none_of_these"
+UNKNOWN_CALL_USD = 0.10     # charged for a request whose usage is not known: more than the longest one can cost
 
 INTENT_SYSTEM = (
     "You sort one message from a visitor or customer of an online bank into exactly one of the listed intents. "
@@ -66,6 +67,28 @@ class AnthropicModel:
         self.model, self.effort = model, effort
         self._fallbacks = True  # ask for the provider's fallback on a refusal, until a request shows it is not taken
         self.asked = self.unanswered = 0  # counts only, for a look at how often code carried on alone
+        self.on_cost = None  # told the dollars of each request the provider took (Capped sets it, for the spend guard)
+
+    def _charge(self, resp) -> None:
+        """What one request cost, from its usage and the harness's one price table; the fixed estimate if unknown."""
+        if self.on_cost is None:
+            return
+        dollars = UNKNOWN_CALL_USD
+        try:
+            from targets.claude_llm import cost_of  # here: the table's module loads the benchmark, which a bank without a guard never needs
+
+            usage = getattr(resp, "usage", None)
+            if usage is not None:
+                try:
+                    dollars = cost_of(getattr(resp, "model", None), usage)  # the provider's fallback may be another model
+                except (KeyError, TypeError):
+                    dollars = cost_of(self.model, usage)
+        except Exception:  # noqa: BLE001  no usage, no price, no table: the estimate stands
+            dollars = UNKNOWN_CALL_USD
+        try:
+            self.on_cost(dollars)
+        except Exception:  # noqa: BLE001  a count that cannot be written never costs an answer
+            pass
 
     # --- one request ------------------------------------------------------------------
     def _ask(self, system: str, user: str, *, schema: dict | None = None, max_tokens: int = 2000) -> str | None:
@@ -89,10 +112,13 @@ class AnthropicModel:
                     continue
                 print(f"bank: the model did not answer ({type(e).__name__})", file=sys.stderr)
                 self.unanswered += 1
+                if "Timeout" in type(e).__name__:
+                    self._charge(None)  # we stopped waiting; the provider may have done the work: the estimate
                 return None
         else:
             self.unanswered += 1
             return None
+        self._charge(resp)  # a refusal or a cut-off answer is paid for too
         if getattr(resp, "stop_reason", None) in ("refusal", "max_tokens"):
             self.unanswered += 1
             return None
@@ -157,9 +183,13 @@ class Capped:
     a model that did not answer gives: code carries on with its fixed replies, so the chatbot still answers.
 
     The server says who is asking before it handles a request (`enter`); the counts are kept here, in memory, by
-    the time each question was asked. Only questions that reach the model are counted."""
+    the time each question was asked. Only questions that reach the model are counted.
 
-    def __init__(self, model, clock=None, sink=None) -> None:
+    With a spend guard (ops/spend.py) the guard is asked first: when it does not admit (the cap is reached or
+    tripped, or its count cannot be trusted) the question is not asked either, and the sink is told "cap spend".
+    What each request cost is recorded in the guard afterwards. With no guard nothing of this happens."""
+
+    def __init__(self, model, clock=None, sink=None, guard=None) -> None:
         import threading
         import time
 
@@ -169,8 +199,29 @@ class Capped:
         self._asker: dict[str, list[float]] = {}
         self._visitors: list[float] = []
         self._total: list[float] = []
-        self.refused = {"asker": 0, "visitors": 0, "total": 0, "late": 0}
+        self.refused = {"asker": 0, "visitors": 0, "total": 0, "late": 0, "spend": 0}
         self._sink = sink  # told each count by name (asked, no answer, cap ..., late), for the dashboard; never a text
+        self._guard = guard
+        if guard is not None and hasattr(model, "on_cost"):
+            model.on_cost = self._record
+
+    def _record(self, dollars: float) -> None:
+        try:
+            self._guard.record(dollars)
+        except Exception:  # noqa: BLE001  the guard notes its own failure and refuses from then on if a cap is set
+            pass
+
+    def _within_spend(self) -> bool:
+        if self._guard is None:
+            return True
+        try:
+            ok = bool(self._guard.admit().allowed)
+        except Exception:  # noqa: BLE001  a guard that cannot say yes has not said yes
+            ok = False
+        if not ok:
+            self.refused["spend"] += 1
+            self._note("cap spend")
+        return ok
 
     def _note(self, name: str) -> None:
         if self._sink is not None:
@@ -180,7 +231,7 @@ class Capped:
                 pass
 
     def _ask(self, call, *args):
-        if not self._allow():
+        if not self._within_spend() or not self._allow():
             return None
         self._note("asked")
         got = call(*args)
