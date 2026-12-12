@@ -33,6 +33,7 @@ class World:
         self.now, self.deploy, self.mode = 1000.0, {"readable": True, "live": None, "running": None, "answers": None}, {"readable": True, "level": "normal"}
         self.spend = {"readable": True, "total_usd": 0.0, "since_lift_usd": 0.0, "cap_usd": None, "refusing": False, "window_minutes": 10.0, "alarm_usd": None}
         self.pushed, self.push_works, self.rebuilds = [], True, 0
+        self.bank = {"present": False, "readable": None}  # no bank on this laptop (t430; the bank's own proof is proof/test_sentinel_bank.py)
         self.settings = Settings(dir=tmp_path / "sentinel")
         self.log_file = log_file
 
@@ -46,7 +47,7 @@ class World:
 
     def sentinel(self) -> Sentinel:  # a new object every time: nothing is remembered except through the state file
         return Sentinel(self.settings, self, clock=lambda: self.now, log_file=self.log_file, deploy_status=lambda: self.deploy,
-                        spend_status=lambda: self.spend, mode_status=lambda: self.mode, rebuild=self.rebuild)
+                        spend_status=lambda: self.spend, mode_status=lambda: self.mode, rebuild=self.rebuild, bank_status=lambda: self.bank)
 
     def look(self, after: float = 0.0) -> dict:
         self.now += after

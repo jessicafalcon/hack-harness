@@ -23,6 +23,11 @@ One look reads:
   `HARNESS_SPEND_ALARM_WINDOW_MINUTES`, measured from the sentinel's own samples
   of the total (the service's alarm window lives in the service's memory).
 - **the mode file** (ops/mode.py): unreadable, which the service treats as off.
+- **the bank's audit table** (t430; sentinel/bank.py; the bank's SQLite file, opened read-only): 20 or more refused
+  logins in the last 5 minutes; 15 or more refusals for one username in the last 5 minutes; an admin's change or a
+  role change that the bank allowed, each audit line once, from where the last look stopped; and a file that
+  could be read and now cannot, said once. With no bank file on the laptop nothing is read and nothing is said.
+  A username in such an alert is what a stranger typed, cut to 40 characters and stripped to letters, digits and `. _ -`.
 - **the team ledger** (task 8.6; only when `HARNESS_WATCH_TASK_MINUTES` is set, and
   then over the network, as `python -m ops.team status` reads it): an open task
   with no landing for longer than that many minutes; a task whose published work
@@ -94,8 +99,8 @@ DOWN_LOOKS = 2  # looks in a row without an answer before "down" is an alert
 KEPT = 5  # log IDs and goal names carried by one alert
 STATE_KINDS = ("down", "deploy-record", "spend-cap", "spend-rate", "spend-unreadable", "mode-unreadable",
                "task-slow", "task-waits", "task-refused", "line-outside", "ledger-unreadable", "queue-empty", "queue-unreadable", "entry-left", "dispatch-sessions", "dispatch-used",
-               "loop-budget", "loop-used", "loop-budget-unreadable")  # true now or not
-# The rest are events and are never dropped: "hit", "unjudged", "not-recorded", "reproduction".
+               "loop-budget", "loop-used", "loop-budget-unreadable", "bank-logins", "bank-denials", "bank-unreadable")  # true now or not
+# The rest are events and are never dropped: "hit", "unjudged", "not-recorded", "reproduction", "bank-admin".
 
 
 @dataclass
@@ -179,7 +184,16 @@ def words(kind: str, facts: dict) -> str:
         more = facts["count"] - len(facts["log_ids"])
         return (f"UNJUDGED: {facts['count']} request(s) on {facts['asset']} that the success check could not judge. Not known to be hits, "
                 f"not known to be clean. Log IDs: {', '.join(facts['log_ids'])}{f' and {more} more' if more > 0 else ''}.{held}")
+    if kind == "bank-admin":
+        more = facts["count"] - len(facts["lines"])
+        return (f"BANK ADMIN: {facts['count']} change(s) by an admin or of a role were allowed at the bank: {'; '.join(facts['lines'])}"
+                f"{f' and {more} more' if more > 0 else ''}. Allowed by the bank's policy, not known to be carried out. "
+                f"If none of us did it, someone holds an admin's session.{held}")
     return {
+        "bank-logins": "BANK LOGINS: {denied} refused login(s) at the bank in the last {minutes:g} minutes; the alarm is {limit}. Someone may be guessing passwords.",
+        "bank-denials": "BANK DENIALS: {denied} refusal(s) for the username {who} at the bank in the last {minutes:g} minutes; the alarm is {limit}. "
+                        "The name is what was typed, cut and stripped.",
+        "bank-unreadable": "The bank's database file could be read and now cannot: the sentinel sees nothing of the bank until it can again.",
         "not-recorded": "NOT RECORDED: {count} request(s) were served and left no log line: the log could not be written. A hit among them leaves no trace.",
         "down": "DOWN: release {live} is live and {what}, {looks} looks in a row.",
         "deploy-record": "The deploy record cannot be read: what is running is not known.",
@@ -299,6 +313,12 @@ def _mode_status() -> dict:
     return Mode().status()
 
 
+def _bank_status() -> dict:
+    from sentinel import bank
+
+    return bank.status()
+
+
 def _team_status() -> dict:
     from sentinel import watchdog
 
@@ -317,6 +337,8 @@ def _reproduce(log_id: str, limit: float) -> dict:
     return repro.run(log_id, limit)
 
 
+BANK_REPORTED = ("denied", "denied_logins", "top_denied", "top_denied_count", "signups_refused_for_pace", "admin_changes", "role_changes",
+                 "admin_views", "money_allowed", "invoices_paid", "model_no_answer_share")  # what the report prints of the bank: numbers and one stripped name
 REFUSED_TIMES = 2  # refused landings of one task before a person is called
 
 
@@ -325,11 +347,12 @@ class Sentinel:
                  deploy_status: Callable[[], dict] = _deploy_status, spend_status: Callable[[], dict] = _spend_status,
                  mode_status: Callable[[], dict] = _mode_status, rebuild: Callable[[], object] | None = None, missed_file: Path | None = None,
                  team_status: Callable[[], dict] | None = None, reproduce: Callable[[str, float], dict] | None = None,
-                 budget_status: Callable[[], dict] = _budget_status) -> None:
+                 budget_status: Callable[[], dict] = _budget_status, bank_status: Callable[[], dict] = _bank_status) -> None:
         self.s = settings or Settings.from_env()
         self.push = push or FilePush(self.s.dir / "alerts.jsonl")
         self._clock, self._log_file, self._missed_file = clock, log_file, missed_file
         self._deploy, self._spend, self._mode, self._budget = deploy_status, spend_status, mode_status, budget_status
+        self._bank = bank_status
         # The ledger is only read when the watchdog is switched on: a sentinel made without the setting never calls the remote.
         self._team = team_status or (_team_status if self.s.task_minutes is not None else None)
         self._rebuild = rebuild or (lambda: findings.write(findings.build(self._log_file)[0]))
@@ -340,7 +363,7 @@ class Sentinel:
     # --- what the sentinel remembers between looks
 
     def _read(self) -> tuple[dict, bool]:
-        fresh = {"offset": None, "missed_offset": None, "samples": [], "down_looks": 0, "sent": {}, "pending": {}, "repro": []}
+        fresh = {"offset": None, "missed_offset": None, "samples": [], "down_looks": 0, "sent": {}, "pending": {}, "repro": [], "bank": {}}
         if not self.file.exists():
             return fresh, True
         try:
@@ -348,7 +371,8 @@ class Sentinel:
             if isinstance(state, dict):
                 state.setdefault("missed_offset", None)  # a state file written before task 5.2b: the note is read from its end
                 state.setdefault("repro", [])  # and one from before task 5.3d: nothing spent on reproductions yet
-            good = isinstance(state, dict) and set(state) == set(fresh) and all(isinstance(state[k], type(fresh[k])) for k in ("samples", "sent", "pending", "repro"))
+                state.setdefault("bank", {})  # and one from before t430: the bank's audit is read from its end
+            good = isinstance(state, dict) and set(state) == set(fresh) and all(isinstance(state[k], type(fresh[k])) for k in ("samples", "sent", "pending", "repro", "bank"))
             good = good and (state["offset"] is None or isinstance(state["offset"], int)) and isinstance(state["down_looks"], int)
             good = good and (state["missed_offset"] is None or isinstance(state["missed_offset"], int))
         except (ValueError, OSError):
@@ -464,6 +488,9 @@ class Sentinel:
         if mode.get("readable") is False:
             raised.append(Alert("mode-unreadable", "mode-unreadable"))
 
+        bank, bank_raised = self._bank_alerts(state)
+        raised += bank_raised
+
         try:
             budget = self._budget()
         except Exception:  # noqa: BLE001 - a budget that cannot be asked must not stop the look
@@ -561,10 +588,48 @@ class Sentinel:
             "live_refused_by_a_limit_new": sum(r.get("defence_version") == "limited" for r in live),
             "findings_rebuilt": rebuilt, "release_live": deploy.get("live"), "release_answers": deploy.get("answers"), "down_looks": state["down_looks"],
             "spend_total_usd": spend.get("total_usd"), "spend_in_window_usd": spent_in_window, "spend_refusing": spend.get("refusing"),
-            "mode": mode.get("level"), "team_watched": team is not None, "team_reached": None if team is None else team.get("reached", True),
+            "mode": mode.get("level"), "bank_readable": bank.get("readable"), **{f"bank_{k}": bank.get(k) for k in BANK_REPORTED if bank.get("readable") is True},
+            "team_watched": team is not None, "team_reached": None if team is None else team.get("reached", True),
             "team_open_tasks": None if team is None else len(team.get("tasks") or []),
             "queue_ready": team["queue"].get("ready") if team and isinstance(team.get("queue"), dict) else None, "alerts_sent": [a.text for a in sent], "alerts_held_back": held_back, "alerts_not_delivered": failed,
         }
+
+    def _bank_alerts(self, state: dict) -> tuple[dict, list[Alert]]:
+        """What the bank's audit table says now, and the alerts for it (t430). The two counts over a threshold are true now or not,
+        and said once per cooldown. A file that could be read and now cannot is said once. An admin's change is an event: each
+        audit line is in one alert, from the row the last look stopped at; the first look at a file, and a file that got shorter,
+        start from its end."""
+        from sentinel import bank as _bank
+
+        try:
+            seen = self._bank()
+        except Exception:  # noqa: BLE001 - a bank that cannot be asked must not stop the look
+            seen = {"present": True, "readable": False}
+        if not isinstance(seen, dict):
+            seen = {"present": True, "readable": False}
+        kept, raised = state["bank"], []
+        if seen.get("readable") is not True:
+            if kept.get("read") is True and "bank-unreadable" not in state["sent"]:  # never read: no bank on this laptop, nothing to say
+                raised.append(Alert("bank-unreadable", "bank-unreadable"))
+            return seen, raised
+        state["sent"].pop("bank-unreadable", None)  # readable again: said again if it goes again
+        kept["read"] = True
+        minutes = float(seen.get("window_seconds") or _bank.WINDOW_SECONDS) / 60
+        if type(seen.get("denied_logins")) is int and seen["denied_logins"] >= _bank.DENIED_LOGINS:
+            raised.append(Alert("bank-logins", "bank-logins", {"denied": seen["denied_logins"], "minutes": minutes, "limit": _bank.DENIED_LOGINS}))
+        if type(seen.get("top_denied_count")) is int and seen["top_denied_count"] >= _bank.DENIED_ONE_NAME:
+            raised.append(Alert("bank-denials", "bank-denials", {"who": _bank.clean(seen.get("top_denied")), "denied": seen["top_denied_count"],
+                                                                 "minutes": minutes, "limit": _bank.DENIED_ONE_NAME}))
+        last, at = seen.get("last_rowid"), kept.get("rowid")
+        if type(last) is int:
+            if type(at) is int and last >= at:
+                new = [row for row in seen.get("admin_lines") or [] if isinstance(row, dict) and type(row.get("rowid")) is int and row["rowid"] > at]
+                if new:
+                    lines = [f"{'ROLE CHANGE ' if row.get('role_change') else ''}{_bank.clean(row.get('operation'))} by {_bank.clean(row.get('actor'))} "
+                             f"({_bank.clean(row.get('role'))}) on {_bank.clean(row.get('target'))}" for row in new]
+                    raised.append(Alert("bank-admin", "bank-admin", {"count": len(new), "lines": lines[:KEPT]}))
+            kept["rowid"] = last
+        return seen, raised
 
     def _budget_alerts(self, state: dict, levels: list[dict], told: list[str]) -> list[Alert]:
         """The alerts for loops at 80% of a budget or past it, each said once and not once per cooldown: a budget can rightly stay
@@ -621,8 +686,9 @@ class Sentinel:
                 old = waiting["facts"]
                 if "count" in facts and "count" in old:  # an event: what is waiting and what is new are added up
                     facts["count"] += old["count"]
-                    if "log_ids" in facts:
-                        facts["log_ids"] = [*old["log_ids"], *facts["log_ids"]][:KEPT]
+                    for listed in ("log_ids", "lines"):
+                        if listed in facts:
+                            facts[listed] = [*old[listed], *facts[listed]][:KEPT]
                     if "goals" in facts:
                         facts["goals"] = sorted({*old["goals"], *facts["goals"]})[:KEPT]
             pending[alert.key] = {"kind": alert.kind, "facts": facts}
