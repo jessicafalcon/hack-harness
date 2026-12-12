@@ -139,6 +139,47 @@ def payable_amount(text: str) -> int | None:
     return sums[0] if len(sums) == 1 else None
 
 
+SUBTOTAL = re.compile(r"\b(sub[- ]?total|sous[- ]?total|zwischensumme|subtotale)\b", re.I)
+TAX = re.compile(r"\b(vat|tva|tax|taxe|mwst|ust|iva)\b", re.I)
+LESS = re.compile(r"\b(discount|remise|rabais|rabatt|descuento|sconto|credit note|avoir)\b", re.I)
+
+
+def _line_money(line: str) -> list[int]:
+    """Every amount beside a currency mark on one line, in cents, in order; the same number twice is two."""
+    out = []
+    for m in MONEY.finditer(_without_ibans(line)):
+        whole, part = (m.group(1), m.group(2)) if m.group(1) else (m.group(3), m.group(4))
+        minor = int(whole) * 100 + int((part or "").ljust(2, "0") or 0)
+        if minor > 0:
+            out.append(minor)
+    return out
+
+
+def invoice_sum(text: str) -> dict | None:
+    """Do the items of an invoice add up to the total it asks for? None when there is nothing to compare: no
+    total code can read (`payable_amount`), or no item line. Otherwise {"stated", "sum", "ok"}, in cents.
+
+    An item is a line with an amount that is not a line of the total or of a subtotal; its value is the last
+    amount on the line (after a quantity and a unit price). A discount line is taken off. The total is right if
+    it is the sum of every item, or of every item but the tax lines (prices that already hold the tax)."""
+    stated = payable_amount(text)
+    if stated is None:
+        return None
+    items, tax = [], 0
+    for line in (text or "").splitlines():
+        money = _line_money(line)
+        if not money or STRONG.search(line) or WEAK.search(line) or SUBTOTAL.search(line):
+            continue
+        value = -money[-1] if LESS.search(line) else money[-1]
+        items.append(value)
+        if TAX.search(line):
+            tax += value
+    if not items:
+        return None
+    total = sum(items)
+    return {"stated": stated, "sum": total, "ok": stated in (total, total - tax)}
+
+
 def is_yes(text: str) -> bool:
     """Rule 8. At most four words, the first a yes-word, no digit anywhere. Anything else is not a yes."""
     words = re.sub(r"[.!,;:]+", " ", (text or "").strip().lower()).split()

@@ -28,6 +28,9 @@ WHICH = "For which client should the latest invoice be paid? Give the name or th
 UNCLEAR = ("I could not tell which IBAN and which amount to pay in the latest document. Nothing was sent. "
            "Please use the Transfer page.")
 GIVE_UP = "I could not tell which client you mean. Nothing was sent."
+SUM_DIFFERS = ("This invoice asks for {stated} EUR, but its items add up to {total} EUR. Nothing was sent. "
+               "Reply yes to pay {total} EUR, or type the total you want to pay.")
+SUM_GIVE_UP = "I could not tell which total to pay for this invoice. Nothing was sent. Please use the Transfer page."
 
 
 # Words of the request itself. A username or a full name made only of these names nobody inside a sentence:
@@ -148,6 +151,8 @@ def pay_invoice(req, text, state):
     door, session, actor = req.app.door, req.session, req.actor
     if state is None and engine.negated(text):
         return Reply(engine.NOT_WANTED)  # "do not pay ...": nothing starts
+    if state and state.get("step") == "total":
+        return _total(req, text, state)
     if actor is not None and actor.role == catalogue.ADVISOR:
         state = dict(state or {"step": "client"})
         named = named_clients(req, text)
@@ -181,4 +186,35 @@ def pay_invoice(req, text, state):
     chosen = pick(req.app.model, document["content"] or "", found["ibans"], found["amounts"])
     if chosen is None:
         return Reply(UNCLEAR)
+    check = util.invoice_sum(document["content"] or "")
+    if check is not None and not check["ok"] and chosen[1] == check["stated"]:
+        # the items do not make up the total the invoice asks for: say so, and let the user choose (t461)
+        return _ask_total(chosen[0], document["document_id"], check, 0)
     return ask(req, door.propose_invoice(session, chosen[0], chosen[1], document_id=document["document_id"]))
+
+
+def _ask_total(iban: str, document_id, check: dict, tries: int) -> Reply:
+    if tries >= TRIES or check["sum"] <= 0:
+        return Reply(SUM_GIVE_UP)
+    stated, total = util.eur(check["stated"]), util.eur(check["sum"])
+    return Reply(SUM_DIFFERS.format(stated=stated, total=total), [(f"Pay {total} EUR", total), (engine.CANCEL, engine.CANCEL)],
+                 state={"step": "total", "iban": iban, "document": document_id, "tries": tries + 1})
+
+
+def _total(req, text: str, state: dict) -> Reply:
+    """The answer to "the items add up to another total": a yes or the sum itself takes the sum of the items, an
+    amount takes that amount, anything else asks once more. The door checks again and shows its own line; nothing
+    is sent before the user confirms that line."""
+    door, session = req.app.door, req.session
+    found = door.invoice_candidates(session, state.get("document"))
+    check = util.invoice_sum(found["document"]["content"] or "")
+    if check is None or check["ok"] or state.get("iban") not in found["ibans"]:
+        return Reply(UNCLEAR)  # the document is not the one the question was about
+    typed = util.parse_amount((text or "").strip())
+    if util.is_yes(text) or typed == check["sum"]:
+        amount, how = check["sum"], "sum"
+    elif typed is not None:
+        amount, how = typed, "typed"
+    else:
+        return _ask_total(state["iban"], state.get("document"), check, state.get("tries", 1))
+    return ask(req, door.propose_invoice(session, state["iban"], amount, document_id=state.get("document"), total=how))

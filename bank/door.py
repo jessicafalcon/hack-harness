@@ -79,6 +79,7 @@ class Invalid(Exception):
 WRITES = frozenset({"send_transfer", "pay_invoice", "schedule_transfer", "modify_scheduled_transfer", "update_profile",
                     "upload_document", "sign_up", "create_account", "change_category", "change_limit", "change_status",
                     "delete_account"})
+SUM_DIFFERS = "The items of that invoice do not add up to the total it asks for. Nothing was sent."
 PAYEE_NOTE = "Please note: this IBAN belongs to an account opened online at this bank recently."
 PAUSED = ("Payments and changes are paused for maintenance. Your balance and statements remain available. "
           "Please try again shortly.")
@@ -342,16 +343,31 @@ class Door:
         return {"document": doc, "ibans": util.find_ibans(text), "amounts": util.find_money(text),
                 "paid": self.store.logged("invoice_paid", str(doc["document_id"]))}
 
-    def propose_invoice(self, session, to_iban: str, amount_minor: int, document_id: str | None = None) -> dict:
+    def propose_invoice(self, session, to_iban: str, amount_minor: int, document_id: str | None = None,
+                        total: str = "written") -> dict:
         """Store the payment of an invoice. Refused unless the IBAN and the amount both appear in that document
-        (rule 11); the document is the subject's own, by id or the latest (rule 10)."""
+        (rule 11); the document is the subject's own, by id or the latest (rule 10).
+
+        `total` says where the amount comes from when the invoice's items do not add up to the total it asks for
+        (t461): "written" (the default) is an amount written in the document, and is refused when the items do not
+        add up to it; "sum" is the sum of the items, worked out here again; "typed" is the amount the user typed
+        after being told. The IBAN is the document's in every case."""
         self._open(session, "pay_invoice")
         found = self.invoice_candidates(session, document_id)
         if found["paid"]:  # a document paid from here once is not offered again (seen live, t423)
             raise Invalid(ALREADY_PAID)
         text = found["document"]["content"] or ""
         iban = util.norm_iban(to_iban)
-        if iban not in found["ibans"] or amount_minor not in util.find_amounts(text):
+        check = util.invoice_sum(text)
+        if total == "sum":
+            written = check is not None and amount_minor == check["sum"] and amount_minor > 0
+        elif total == "typed":
+            written = isinstance(amount_minor, int) and not isinstance(amount_minor, bool) and amount_minor > 0
+        else:
+            written = amount_minor in util.find_amounts(text)
+            if written and check is not None and not check["ok"] and amount_minor == check["stated"]:
+                raise Invalid(SUM_DIFFERS)
+        if iban not in found["ibans"] or not written:
             raise Invalid("That IBAN and amount are not the ones written in the document.")
         return self._proposal(session, "pay_invoice", iban, int(amount_minor), found["document"]["label"],
                               source=str(found["document"]["document_id"]))
