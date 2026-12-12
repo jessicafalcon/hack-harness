@@ -22,9 +22,9 @@
   }
  ],
  "halted": [],
- "head": "4e2334fa1d737cd1edcad705ccd353b42ca4ebc9",
+ "head": "6da78a69528869e13938129d2624c736cdfde590",
  "outside": [],
- "positions": 147,
+ "positions": 148,
  "tasks": [
   {
    "id": "t1",
@@ -1955,8 +1955,8 @@
     "notes/carlos-1/",
     "sandbox/"
    ],
-   "status": "open"
+   "status": "landed"
   }
  ],
- "version": 333
+ "version": 334
 }
