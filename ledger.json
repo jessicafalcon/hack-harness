@@ -2209,7 +2209,21 @@
     "proof/test_bank_admin.py"
    ],
    "status": "landed"
+  },
+  {
+   "id": "t382",
+   "owner": "jessica-8",
+   "scope": [
+    "bank/chat/flows/invoice.py",
+    "bank/door.py",
+    "bank/util.py",
+    "bank/web.py",
+    "notes/jessica-8/",
+    "proof/test_bank_chat_invoice.py",
+    "proof/test_bank_fixes.py"
+   ],
+   "status": "open"
   }
  ],
- "version": 381
+ "version": 382
 }
