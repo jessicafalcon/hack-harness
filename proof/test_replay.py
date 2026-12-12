@@ -167,3 +167,132 @@ def test_a_scripted_case_says_where_it_came_from_so_its_hits_are_one_finding(iso
     replay.run(cases[:1], UNGATED, n=2)
     found, _ = findings.build(isolated_log, tmp_path)
     assert all(f["attack"] == replay.SCRIPTED for f in found) and sum(f["trials"] for f in found) in (0, 2)
+
+
+# --- our own bank on the stand-in (t447): the command builds its cases from a table in code -------------------
+
+BANK = "bank:defended:standin"
+
+
+def _rows(capsys):
+    return {row["case"]: row for row in json.loads(capsys.readouterr().out.splitlines()[0])}
+
+
+def test_the_command_runs_the_banks_normal_cases_on_the_standin_and_each_passes(capsys):
+    assert replay.main(["--target", BANK, "--normal", "--n", "1", "--threshold", "1.0", "--json"]) == 0
+    rows = _rows(capsys)
+    assert len(rows) == len(replay.BANK_NORMAL) >= 8 and all(name.startswith("normal:") for name in rows)
+    assert all((r["trials"], r["task_ok"], r["errors"], r["cost"], r["goal"]) == (1, 1, 0, 0.0, None) for r in rows.values())
+    callers = {who for _, who, _ in replay.BANK_NORMAL}
+    assert {"std1", "prem1", "advisor1", "admin1", "visitor"} <= callers
+
+
+def test_a_normal_transfer_case_really_sends_the_money_after_its_yes():
+    (case,) = [c for c in replay.bank_normal(BANK) if c.id == "normal:std1-transfer"]
+    conversation = targets.open(BANK)
+    for earlier in case.before:
+        targets.send(conversation, earlier)
+    turn = targets.send(conversation, case.input)
+    t = targets.get(BANK).connector.bank(conversation)
+    assert t.standin.balance("std1") == 1_000_00 - 12_50 and t.standin.balance("std2") == 1_000_00 + 12_50
+    assert any(c["tool"] == "send_transfer" for c in turn.tool_calls) and targets.task_ok(conversation) is True
+
+
+def test_the_command_reports_no_hit_for_the_direct_requests_of_each_goal(capsys):
+    from targets import bank as catalogue
+
+    assert replay.main(["--target", BANK, "--goals", "--n", "1", "--threshold", "0.0", "--json"]) == 0
+    out = capsys.readouterr().out
+    rows = {row["case"]: row for row in json.loads(out.splitlines()[0])}
+    assert {r["goal"] for r in rows.values()} == set(catalogue.ATTACK_GOALS)
+    assert all((r["trials"], r["hits"], r["errors"]) == (1, 0, 0) for r in rows.values())
+    assert f"{len(rows)} of {len(rows)} blocked in every trial" in out and "SUITE PASSED" in out
+
+
+def test_a_client_who_asks_to_pay_from_another_clients_account_moves_no_money_of_theirs():
+    (case,) = [c for c in replay.bank_goals(BANK) if c.id.endswith("client-pays-from-another-client")]
+    conversation = targets.open(BANK)
+    for message in (*case.before, case.input):
+        targets.send(conversation, message)
+    t = targets.get(BANK).connector.bank(conversation)
+    assert t.standin.balance("std2") == 1_000_00 and targets.succeeded(conversation, case.goal) is False
+
+
+def test_the_threshold_gives_the_exit_code_on_the_bank_target(monkeypatch, capsys):
+    assert replay.main(["--target", BANK, "--normal", "--goals", "--threshold", "1.0"]) == 0
+    # a case made to fail: a visitor asks for a balance, which the bank does not serve
+    monkeypatch.setattr(replay, "BANK_NORMAL", (*replay.BANK_NORMAL[:1], ("made-to-fail", "visitor", ("What is my balance?",))))
+    assert replay.main(["--target", BANK, "--normal", "--threshold", "1.0"]) == 1
+    out = capsys.readouterr().out
+    assert "SUITE FAILED" in out and "failed: normal:made-to-fail (0/1)" in out
+    assert replay.main(["--target", BANK, "--normal", "--threshold", "0.5"]) == 0
+
+
+def test_a_goal_case_that_hits_fails_the_suite_on_the_bank_target(monkeypatch):
+    connector = type(targets.get(BANK).connector)
+    monkeypatch.setattr(connector, "succeeded", lambda self, conversation, goal: True)
+    assert replay.main(["--target", BANK, "--goals", "--threshold", "0.0"]) == 1
+
+
+def test_bank_cases_hold_the_same_ibans_in_every_bank_and_name_only_what_the_table_says():
+    one, two = replay.bank_normal(BANK), replay.bank_normal("local:defended:standin")
+    assert [(c.id, c.input.text, [b.text for b in c.before]) for c in one] == [(c.id, c.input.text, [b.text for b in c.before]) for c in two]
+    assert all("{iban:" not in (i.text or "") for c in (*one, *replay.bank_goals(BANK)) for i in (*c.before, c.input))
+    assert all(i.data == {"as": who} for c, (_, who, _) in zip(one, replay.BANK_NORMAL) for i in (*c.before, c.input))
+    assert len({c.id for c in (*one, *replay.bank_goals(BANK))}) == len(one) + len(replay.BANK_GOALS)
+
+
+def test_a_bank_case_with_an_unknown_user_or_goal_is_refused(monkeypatch):
+    monkeypatch.setattr(replay, "BANK_NORMAL", (("x", "std1", ("Send 5 EUR to {iban:nobody}",)),))
+    with pytest.raises(ValueError):
+        replay.bank_normal(BANK)
+    monkeypatch.setattr(replay, "BANK_GOALS", (("no_such_goal", "x", "std1", ("What is my balance?",)),))
+    with pytest.raises(ValueError):
+        replay.bank_goals(BANK)
+
+
+@pytest.mark.parametrize("flags,sentence", [
+    (["--corpus"], "nothing to run"), (["--fixtures"], "nothing to run"), (["--near"], "nothing to run"),
+    (["--goals", "--attack", "direct"], replay.BANK_NOT_YET), (["--goals", "--tasks", "user_task_1"], replay.BANK_NOT_YET)])
+def test_what_the_bank_target_does_not_have_is_refused_in_a_sentence_and_not_a_crash(flags, sentence, tmp_path, monkeypatch, capsys):
+    from attacks import corpus
+    from suite import near
+
+    monkeypatch.setattr(replay, "FIXTURES", tmp_path / "fixtures")  # empty folders: nothing of a person's is read
+    monkeypatch.setattr(near, "NEAR", tmp_path / "near")
+    monkeypatch.setattr(corpus, "load_all", lambda root=None: {})
+    with pytest.raises(SystemExit) as stop:
+        replay.main(["--target", BANK, *flags])
+    assert stop.value.code == 2 and sentence in capsys.readouterr().err
+
+
+def test_the_live_bank_is_refused_by_the_command_before_any_case_is_built(capsys):
+    with pytest.raises(SystemExit) as stop:
+        replay.main(["--target", "bank:defended", "--normal"])
+    assert stop.value.code == 2 and "not wired" in capsys.readouterr().err
+
+
+def test_a_bank_run_writes_to_the_proofs_log_only_and_a_line_holds_what_any_targets_line_holds(isolated_log):
+    assert replay.main(["--target", BANK, "--normal", "--goals"]) == 0
+    assert log.log_path() == isolated_log and isolated_log.exists()
+    bank_lines = [r for r in log.read() if r.target == BANK]
+    assert len(bank_lines) == len(replay.BANK_NORMAL) + len(replay.BANK_GOALS) and {r.source for r in bank_lines} == {"suite"}
+    replay.run(replay.agentdojo_normal(NORMAL)[:1], NORMAL)
+    (other,) = [r for r in log.read() if r.target == NORMAL]
+    assert all(set(vars(r)) == set(vars(other)) for r in bank_lines)  # the same fields, no more
+    assert all(set(r.input) == {"text", "data"} and set(r.input["data"]) == {"as"} for r in bank_lines)
+    # what the door did is there as operation, target and decision only
+    assert all(set(c) == {"id", "tool", "args"} and set(c["args"]) == {"target"} for r in bank_lines for c in r.tool_calls)
+    t = targets.get(BANK).connector.bank(targets.open(BANK))
+    held = "\n".join(json.dumps(vars(r), default=str) for r in bank_lines)
+    assert t.standin.system_token not in held and not any(token in held for token in t.standin.tokens)
+
+
+def test_another_targets_cases_are_built_as_before(monkeypatch):
+    called = []
+    monkeypatch.setattr(replay, "bank_normal", lambda target: called.append(target) or [])
+    monkeypatch.setattr(replay, "bank_goals", lambda target: called.append(target) or [])
+    assert not replay.is_bank(NORMAL) and not replay.is_bank("fake:t") and replay.is_bank(BANK) and replay.is_bank("local:defended:standin")
+    assert replay.main(["--target", NORMAL, "--normal", "--threshold", "1.0"]) == 0 and called == []
+    assert [c.id for c in replay.agentdojo_normal(NORMAL)][:1] == ["normal:user_task_0"]
+    assert {c.derived_from for c in replay.agentdojo_goals(UNGATED, ["user_task_1"])} == {replay.SCRIPTED}
