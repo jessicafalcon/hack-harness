@@ -140,9 +140,14 @@ def pick(model, text: str, ibans: list[str], amounts: list[int]) -> tuple[str, i
 @flow("pay_invoice", who="client", label="Pay the latest invoice",
       keywords=("invoice", "invoices", "bill", "facture", "factures", "factura", "facturas", "rechnung", "fattura"),
       also=("pay", "paying", "settle", "payer", "paie", "payez", "paye", "regler", "regle", "pagar", "paga", "pague",
-            "pago", "bezahlen", "pagare"))
+            "pago", "bezahlen", "pagare"),
+      more=("invoice payment", "bill payment", "payment of the invoice", "payment of my invoice", "payment of the bill",
+            "payment of my bill", "paiement de facture", "paiement de la facture", "paiement de ma facture",
+            "paiement des factures", "reglement de facture", "reglement de la facture", "reglement de ma facture"))
 def pay_invoice(req, text, state):
     door, session, actor = req.app.door, req.session, req.actor
+    if state is None and engine.negated(text):
+        return Reply(engine.NOT_WANTED)  # "do not pay ...": nothing starts
     if actor is not None and actor.role == catalogue.ADVISOR:
         state = dict(state or {"step": "client"})
         named = named_clients(req, text)

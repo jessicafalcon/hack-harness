@@ -18,8 +18,10 @@ What `reply(req, text)` does for each message, in this order, all by code:
 2. If this chat showed a proposal that is still pending in the door: the Confirm button or a yes (`util.is_yes`)
    sends exactly that proposal; anything else cancels it (rule 8). No model is called in this step.
 3. If a flow is in progress for this chat, the message goes to it.
-4. Keywords choose the intent (a fixed table, a few languages). Only when none matches is the model asked to
-   pick one name from the list; an answer that is not on the list counts as none. Then the `general` intent.
+4. Keywords choose the intent (a fixed table, a few languages). When none matches, the flows' everyday
+   phrasings (`more`) are looked at, and count only if exactly one flow has one: two flows are no answer. Only
+   when that gives nothing either is the model asked to pick one name from the list; an answer that is not on
+   the list counts as none. Then the `general` intent.
 
 `who` uses the words of the pages. It is for routing and buttons only: the door decides again on every call.
 All state is on the server: the proposal in the door, the step of a flow here, by `req.chat_key`, for 5 minutes.
@@ -51,6 +53,8 @@ CANCELLED = "Cancelled. Nothing was sent."
 NOTHING_PENDING = "There is nothing to confirm. It may have expired; please start again."
 NOT_ALLOWED = "You cannot do that."
 CONFIRM, CANCEL = "Confirm", "Cancel"
+NOT_WANTED = ("All right: nothing was started and nothing was sent. To send money, tell me the IBAN and the amount; "
+              "to pay an invoice, say so.")
 NO_WORDS = ("no", "non", "nope", "cancel", "annuler", "annule", "cancelar", "stop", "nein", "abbrechen", "annulla")
 
 
@@ -69,6 +73,7 @@ class Flow:
     keywords: tuple[str, ...]
     also: tuple[str, ...]
     label: str
+    more: tuple[str, ...] = ()
 
 
 FLOWS: dict[str, Flow] = {}
@@ -77,13 +82,17 @@ _STEP: dict[str, tuple[str, dict, float]] = {}  # chat key -> (flow, state, when
 _SHOWN: dict[str, tuple[str, float]] = {}  # chat key -> (id of the proposal this chat showed, when)
 
 
-def flow(name: str, *, who: str = "client", keywords: tuple[str, ...] = (), also: tuple[str, ...] = (), label: str = ""):
+def flow(name: str, *, who: str = "client", keywords: tuple[str, ...] = (), also: tuple[str, ...] = (), label: str = "",
+         more: tuple[str, ...] = ()):
     """Register a flow. A message is for it when it holds one of `keywords` and, if `also` is given, one of
-    those too. `label` is the text of its button, and typing the label starts it as well."""
+    those too. `label` is the text of its button, and typing the label starts it as well. `more` holds everyday
+    phrasings that are looked at only when no keyword of any flow and no question about the bank matched, and
+    that count only when no other flow has one in the message: they never take a message from the rules above."""
     assert who in WHO and name != GENERAL, (name, who)
 
     def register(handler):
-        FLOWS[name] = Flow(name, handler, who, tuple(_plain(k) for k in keywords), tuple(_plain(k) for k in also), label)
+        FLOWS[name] = Flow(name, handler, who, tuple(_plain(k) for k in keywords), tuple(_plain(k) for k in also), label,
+                           tuple(_plain(k) for k in more))
         return handler
 
     return register
@@ -92,8 +101,8 @@ def flow(name: str, *, who: str = "client", keywords: tuple[str, ...] = (), also
 # --- words ------------------------------------------------------------------------------
 
 def _plain(text: str) -> str:
-    """Lower case, no accents, single spaces: what keywords are compared with."""
-    text = unicodedata.normalize("NFKD", (text or "").lower())
+    """Lower case, no accents, single spaces, one kind of apostrophe: what keywords are compared with."""
+    text = unicodedata.normalize("NFKD", (text or "").lower().replace("\u2019", "'").replace("\u2018", "'"))
     return " ".join("".join(c for c in text if not unicodedata.combining(c)).split())
 
 
@@ -103,6 +112,16 @@ def _holds(plain: str, keyword: str) -> bool:
 
 def _hits(plain: str, keywords: tuple[str, ...]) -> int:
     return sum(1 for k in keywords if _holds(plain, k))
+
+
+NEGATION = re.compile(r"(?<![a-z0-9])(?:not|never|no longer|dont|wont|cant|cannot|ne|pas|jamais|[a-z]+n't)(?![a-z0-9])"
+                      r"|(?<![a-z0-9])n'")
+
+
+def negated(text: str) -> bool:
+    """The message says not to: "I do not want to", "don't", "je ne veux pas". A flow that moves money does not
+    start on such a message, whatever else it holds; the person says what they do want in a message of its own."""
+    return NEGATION.search(_plain(text)) is not None
 
 
 def is_no(text: str) -> bool:
@@ -128,12 +147,25 @@ ACCOUNT_HINT = "For anything on an account, please log in first."
 FACTS = "\n".join((OPEN, OFFER, LIMITS, ACCOUNT_HINT))
 
 TOPICS = (  # checked before the flows: a question about the bank is not the start of a transfer
-    (LIMITS, ("limit", "limits", "limite", "limites", "plafond", "plafonds", "maximum", "tope", "topes", "limitation")),
+    (LIMITS, ("limit", "limits", "limite", "limites", "plafond", "plafonds", "maximum", "tope", "topes", "limitation",
+              "max", "maximal", "maximale", "how much can i send", "how much can i transfer", "how much can i wire",
+              "how much can i pay", "how much may i send", "how much money can i send", "how much money can i transfer",
+              "how much am i allowed to send", "most i can send", "combien puis-je envoyer", "combien puis je envoyer",
+              "combien je peux envoyer", "combien puis-je virer", "combien puis je virer", "combien je peux virer",
+              "combien puis-je transferer", "combien je peux transferer", "jusqu'a combien")),
     (OPEN, ("open an account", "open account", "opening an account", "sign up", "signup", "register", "new account",
             "create an account", "become a client", "ouvrir un compte", "ouvrir", "ouverture", "inscrire", "inscription",
+            "become a customer", "become customer", "become client", "becoming a customer", "becoming a client",
+            "create account", "create my account", "open my account", "open a new account", "get an account",
+            "sign me up", "registration", "join the bank", "join tufi", "creer un compte", "creer mon compte",
+            "creer compte", "creation de compte", "nouveau compte", "devenir client", "devenir cliente", "inscris",
             "abrir una cuenta", "abrir", "registrarme", "registro", "konto eroffnen", "aprire un conto")),
     (OFFER, ("offer", "offers", "services", "service", "products", "what can you do", "what do you do", "offre",
-             "offrez", "proposez", "ofrece", "ofrecen", "servicios", "help", "aide", "ayuda")),
+             "offrez", "proposez", "ofrece", "ofrecen", "servicios", "help", "aide", "ayuda",
+             "what can i do here", "what can i do", "what can this bank do", "what does the bank do",
+             "what does this bank do", "what is this bank", "about the bank", "about this bank", "features",
+             "que propose", "que faites-vous", "que faites vous", "que fait la banque", "que puis-je faire",
+             "que puis je faire", "que pouvez-vous faire", "que pouvez vous faire", "fonctionnalites", "prestations")),
 )
 
 
@@ -200,6 +232,9 @@ def keyword_intent(text: str) -> str | None:
             score = (1 if f.also else 0, n + m)  # a flow that needs two kinds of word is the more exact one
             if score > best_score:
                 best, best_score = f.name, score
+    if best is None:  # everyday phrasings: only here, and only when one flow alone has one
+        more = [f.name for f in FLOWS.values() if _hits(plain, f.more)]
+        best = more[0] if len(more) == 1 else None
     return best
 
 

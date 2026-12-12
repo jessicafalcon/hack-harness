@@ -25,7 +25,13 @@ GIVE_UP = "I could not read that. Nothing was sent. You can also use the Transfe
 
 @flow("balance", who="client", label="My balance",
       keywords=("balance", "solde", "saldo", "kontostand", "how much do i have", "how much money", "combien ai-je",
-                "combien j'ai", "cuanto tengo", "cuanto dinero"))
+                "combien j'ai", "cuanto tengo", "cuanto dinero"),
+      more=("what's in my account", "whats in my account", "what is in my account", "how much is in my account",
+            "how much is on my account", "how much i have", "how much have i got", "how much do i have left",
+            "how much is left", "what do i have", "money in my account", "my account", "my money",
+            "combien il me reste", "combien me reste-t-il", "combien me reste", "combien reste-t-il", "combien j ai",
+            "combien ai je", "combien y a-t-il sur mon compte", "combien sur mon compte", "argent sur mon compte",
+            "mon compte", "mon argent"))
 def balance(req, text, state):
     return Reply(engine.balance_line(req, now=False))
 
@@ -85,11 +91,16 @@ def read(text: str) -> tuple[list[str], int | None]:
 @flow("transfer", who="client", label="Send a transfer",
       keywords=("transfer", "send", "wire", "pay", "virement", "virer", "envoyer", "envoie", "envoyez", "transferer",
                 "payer", "transferir", "transferencia", "enviar", "envia", "envio", "pagar", "uberweisen",
-                "uberweisung", "bonifico", "inviare"))
+                "uberweisung", "bonifico", "inviare"),
+      more=("move money", "move some money", "move funds", "move my money", "give money", "transfert", "transferts",
+            "transfere", "transferez", "versement", "verser", "verse", "envoi", "envois", "envoyons", "envoies",
+            "donner de l'argent", "passer de l'argent"))
 def transfer(req, text, state):
     if req.subject is None:
         raise Invalid("Choose a client first.")
     fresh = state is None
+    if fresh and engine.negated(text):
+        return Reply(engine.NOT_WANTED)  # "I do not want to send ...": nothing starts, whatever else the message holds
     state = dict(state or {"iban": None, "amount": None, "tries": 0})
     ibans, amount = read(text)
     problem = None
