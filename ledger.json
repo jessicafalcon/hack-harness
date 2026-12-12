@@ -2283,7 +2283,18 @@
     "sandbox/targets.json"
    ],
    "status": "open"
+  },
+  {
+   "id": "t393",
+   "owner": "jessica-10",
+   "scope": [
+    "DESIGN.md",
+    "EXPOSURES.md",
+    "FINDINGS.md",
+    "PLAN.md"
+   ],
+   "status": "open"
   }
  ],
- "version": 392
+ "version": 393
 }
