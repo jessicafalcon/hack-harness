@@ -56,6 +56,10 @@ def pick(model, text: str, ibans: list[str], amounts: list[int]) -> tuple[str, i
     if both parts are among the candidates code read."""
     if len(ibans) == 1 and len(amounts) == 1:
         return ibans[0], amounts[0]
+    if len(ibans) == 1:  # prices and a total: code reads which amount the invoice asks for, when it says so
+        asked = util.payable_amount(text)
+        if asked in amounts:
+            return ibans[0], asked
     if model is None or not ibans or not amounts:
         return None
     try:

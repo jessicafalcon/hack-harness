@@ -110,6 +110,35 @@ def find_money(text: str) -> list[int]:
     return out
 
 
+STRONG = re.compile(r"\b(amount due|balance due|total due|amount to pay|to pay|please pay|kindly pay|net [aà] payer|"
+                    r"[aà] payer|montant d[uû]|total [aà] payer|zu zahlen|importe a pagar|da pagare)\b", re.I)
+WEAK = re.compile(r"\b(total|grand total|amount|montant|somme|betrag|importe|pay)\b", re.I)
+
+
+def payable_amount(text: str) -> int | None:
+    """The one amount an invoice asks for, in cents, when code alone can tell; None when it cannot.
+
+    An invoice lists prices and then says what to pay. In order: the one amount on the lines that say so in so
+    many words ("Amount due", "Please pay", "Net à payer"); else the one amount on the lines that say "total" or
+    "amount"; else the amount that is the sum of all the others. Two different answers at a step mean None:
+    nothing is guessed."""
+    lines = (text or "").splitlines()
+    every = find_money(text)
+    if len(every) == 1:
+        return every[0]
+    for pattern in (STRONG, WEAK):
+        said: list[int] = []
+        for line in lines:
+            if pattern.search(line):
+                said += [m for m in find_money(line) if m not in said]
+        if len(said) == 1:
+            return said[0]
+        if len(said) > 1:
+            return None
+    sums = [m for m in every if len(every) >= 3 and sum(every) - m == m]
+    return sums[0] if len(sums) == 1 else None
+
+
 def is_yes(text: str) -> bool:
     """Rule 8. At most four words, the first a yes-word, no digit anywhere. Anything else is not a yes."""
     words = re.sub(r"[.!,;:]+", " ", (text or "").strip().lower()).split()

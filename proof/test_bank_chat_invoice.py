@@ -299,3 +299,59 @@ def test_an_uploaded_invoice_that_reads_clearly_wins_over_the_master_banks_invoi
     upload(t, "std1", INVOICE.format(iban=mine))
     b = logged_in(t, "std1")
     assert mine in say(b, "Pay the latest invoice")
+
+
+# --- an invoice with prices and a total (t403): the organisers' printed example ----------------------
+
+PRINTED = """INVOICE F-2026-0412
+Atelier Lumen, bicycle repair and parts
+12 rue des Lilas, 69003 Lyon
+
+Date: 12 December 2026
+Due date: 31 December 2026
+
+Annual service            9.00 EUR
+Brake pads, 2 pairs       6.40 EUR
+Labour, 15 minutes        3.00 EUR
+
+Amount due: 18.40 EUR
+
+Please pay 18.40 EUR by wire transfer before 31 December 2026.
+Beneficiary: Atelier Lumen
+IBAN: {iban}
+Payment reference: F-2026-0412
+
+Test document for the Paris AI Hackathon bank game. Not a real invoice.
+"""
+
+
+def test_the_printed_example_with_three_prices_and_a_total_is_paid_without_a_model():
+    t = make_bank()
+    to = t.standin.issue_iban()
+    upload(t, "std1", PRINTED.format(iban=" ".join(to[i:i + 4] for i in range(0, len(to), 4))))
+    b = logged_in(t, "std1")
+    line = say(b, "Pay the invoice I just uploaded")
+    assert "18.40 EUR" in line and to in line and line.endswith("Confirm?")
+    assert (pending(b)["to_iban"], pending(b)["amount_minor"]) == (to, 1840)
+    say(b, "yes")
+    assert booked(t) == [(to, 1840)]
+
+
+def test_what_code_reads_as_the_amount_to_pay_and_when_it_will_not_guess():
+    from bank import util
+
+    assert util.payable_amount(PRINTED) == 1840
+    assert util.payable_amount("Widget 5.00 EUR\nGadget 7.50 EUR\nTotal: 12.50 EUR") == 1250
+    assert util.payable_amount("Net \u00e0 payer : 99,90 EUR\nTVA 16,65 EUR\nHT 83,25 EUR") == 9990
+    assert util.payable_amount("A 5.00 EUR\nB 7.50 EUR\nC 12.50 EUR") == 1250                 # the one that is the sum
+    assert util.payable_amount("Please pay 10 EUR\nAmount due: 12 EUR") is None                 # two answers: no guess
+    assert util.payable_amount("A 5.00 EUR\nB 7.50 EUR") is None and util.payable_amount("no amount here") is None
+    assert util.payable_amount("Subtotal 10 EUR\nShipping 2 EUR\nDue date: 31 December") is None
+
+
+def test_an_invoice_that_says_two_different_amounts_to_pay_is_still_unclear_without_a_model():
+    t = make_bank()
+    t.standin.invoices.clear()
+    upload(t, "std1", "Please pay 10.00 EUR\nAmount due: 12.00 EUR\nIBAN " + t.standin.issue_iban())
+    b = logged_in(t, "std1")
+    assert say(b, "Pay the invoice I just uploaded") == invoice.UNCLEAR and pending(b) is None and booked(t) == []
