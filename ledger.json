@@ -22,7 +22,7 @@
   }
  ],
  "halted": [],
- "head": "4ca6757e0f9d204e37de5a4c27fed013ab0e2e83",
+ "head": "559d21c50de65ad66ffd8890b9b97e91c14d74e4",
  "outside": [
   {
    "by": "jessica",
@@ -31,7 +31,7 @@
    "version": 343
   }
  ],
- "positions": 160,
+ "positions": 161,
  "tasks": [
   {
    "id": "t1",
@@ -2122,7 +2122,7 @@
     "notes/jessica-1/",
     "proof/test_bank_signup.py"
    ],
-   "status": "open"
+   "status": "landed"
   },
   {
    "id": "t363",
@@ -2135,5 +2135,5 @@
    "status": "open"
   }
  ],
- "version": 363
+ "version": 364
 }
