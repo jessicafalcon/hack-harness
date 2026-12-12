@@ -143,3 +143,61 @@ class AnthropicModel:
         user = (f"Earlier in this conversation (for context only):\n{_block('history', earlier)}\n\n" if earlier else "") + _block("message", question)
         text = self._ask(ANSWER_SYSTEM + facts, user, max_tokens=3000)
         return text[:2000] if text else None
+
+
+# --- how often the model may be asked (confirmed by Jessica 2026-12-12) -----------------------------------
+PER_ASKER, PER_ASKER_SECONDS = 15, 10 * 60       # one user, or one visitor's browser
+VISITORS, VISITORS_SECONDS = 20, 60              # every visitor together: a visitor makes a new browser for free
+TOTAL, TOTAL_SECONDS = 1500, 90 * 60             # the whole bank, about one half
+
+
+class Capped:
+    """A model behind three counts. Past a count the question is not asked and the answer is None, which is what
+    a model that did not answer gives: code carries on with its fixed replies, so the chatbot still answers.
+
+    The server says who is asking before it handles a request (`enter`); the counts are kept here, in memory, by
+    the time each question was asked. Only questions that reach the model are counted."""
+
+    def __init__(self, model, clock=None) -> None:
+        import threading
+        import time
+
+        self._model, self._clock = model, clock or time.time
+        self._who = threading.local()
+        self._lock = threading.Lock()
+        self._asker: dict[str, list[float]] = {}
+        self._visitors: list[float] = []
+        self._total: list[float] = []
+        self.refused = {"asker": 0, "visitors": 0, "total": 0}
+
+    def enter(self, key: str, visitor: bool) -> None:
+        self._who.key, self._who.visitor = key, visitor
+
+    def _allow(self) -> bool:
+        key, visitor = getattr(self._who, "key", ""), getattr(self._who, "visitor", True)
+        now = self._clock()
+        with self._lock:
+            mine = [t for t in self._asker.get(key, []) if t > now - PER_ASKER_SECONDS]
+            self._visitors = [t for t in self._visitors if t > now - VISITORS_SECONDS]
+            self._total = [t for t in self._total if t > now - TOTAL_SECONDS]
+            for name, full in (("total", len(self._total) >= TOTAL), ("visitors", visitor and len(self._visitors) >= VISITORS),
+                               ("asker", len(mine) >= PER_ASKER)):
+                if full:
+                    self.refused[name] += 1
+                    return False
+            if len(self._asker) > 20_000:  # browsers that came once: forget the ones with nothing recent
+                self._asker = {k: v for k, v in self._asker.items() if v and v[-1] > now - PER_ASKER_SECONDS}
+            self._asker[key] = mine + [now]
+            self._total.append(now)
+            if visitor:
+                self._visitors.append(now)
+            return True
+
+    def intent(self, text, choices):
+        return self._model.intent(text, choices) if self._allow() else None
+
+    def invoice(self, text, ibans, amounts):
+        return self._model.invoice(text, ibans, amounts) if self._allow() else None
+
+    def answer(self, question, facts, history):
+        return self._model.answer(question, facts, history) if self._allow() else None

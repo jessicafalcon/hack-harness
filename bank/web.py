@@ -213,6 +213,8 @@ class App:
         new_visitor = visitor is None
         visitor = visitor or secrets.token_urlsafe(18)
         req = Request(self, method, url.path, dict(urllib.parse.parse_qsl(url.query)), {}, {}, session, visitor)
+        if hasattr(self.model, "enter"):  # the model's counts are per user, or per browser for a visitor
+            self.model.enter(session.username if session else "visitor:" + visitor, session is None)
         try:
             resp = self._answer(req, headers, body)
         except Denied:
