@@ -2029,7 +2029,15 @@
     "notes/jessica-8/"
    ],
    "status": "landed"
+  },
+  {
+   "id": "t348",
+   "owner": "jessica-8",
+   "scope": [
+    "notes/jessica-8/"
+   ],
+   "status": "open"
   }
  ],
- "version": 347
+ "version": 348
 }
