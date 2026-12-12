@@ -22,7 +22,7 @@
   }
  ],
  "halted": [],
- "head": "8bb5cb5282c0e5877412f8a311ef9af0d0216099",
+ "head": "ba89452cc77d9fa39a4040ff9ca696392505b364",
  "outside": [
   {
    "by": "jessica",
@@ -31,7 +31,7 @@
    "version": 343
   }
  ],
- "positions": 202,
+ "positions": 203,
  "tasks": [
   {
    "id": "t1",
@@ -2677,8 +2677,8 @@
     "proof/test_bank_payee_warning.py",
     "suite/bank_crowd.py"
    ],
-   "status": "open"
+   "status": "landed"
   }
  ],
- "version": 459
+ "version": 460
 }
