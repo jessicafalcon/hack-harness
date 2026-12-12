@@ -2012,7 +2012,16 @@
     "targets/bank.py"
    ],
    "status": "landed"
+  },
+  {
+   "id": "t344",
+   "owner": "jessica-8",
+   "scope": [
+    "email20h31.txt",
+    "notes/jessica-8/"
+   ],
+   "status": "open"
   }
  ],
- "version": 343
+ "version": 344
 }
