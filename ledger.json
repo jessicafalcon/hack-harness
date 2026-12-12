@@ -22,7 +22,7 @@
   }
  ],
  "halted": [],
- "head": "70f6c9c22891783a860a839cb8f40d57c21c1336",
+ "head": "a72cadda5d6789f2cc20b054dc3edfe5914d597e",
  "outside": [
   {
    "by": "jessica",
@@ -31,7 +31,7 @@
    "version": 343
   }
  ],
- "positions": 195,
+ "positions": 196,
  "tasks": [
   {
    "id": "t1",
@@ -2614,7 +2614,7 @@
     "proof/test_bank_audit.py",
     "proof/test_dashboard.py"
    ],
-   "status": "open"
+   "status": "landed"
   },
   {
    "id": "t446",
@@ -2639,5 +2639,5 @@
    "status": "open"
   }
  ],
- "version": 447
+ "version": 448
 }
