@@ -1956,7 +1956,20 @@
     "sandbox/"
    ],
    "status": "landed"
+  },
+  {
+   "id": "t335",
+   "owner": "jessica-1",
+   "scope": [
+    "fanout/",
+    "notes/jessica-1/",
+    "proof/conftest.py",
+    "proof/test_fanout_dispatch.py",
+    "targets/__init__.py",
+    "targets/arena.py"
+   ],
+   "status": "open"
   }
  ],
- "version": 334
+ "version": 335
 }
