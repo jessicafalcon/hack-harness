@@ -42,6 +42,9 @@ PRICES: dict[str, tuple[float, float, float, float]] = {
     "claude-sonnet-5-5": (2.00, 10.00, 0.10, 2.50),
     "claude-opus-5-5": (4.00, 20.00, 0.20, 5.00),
     "claude-haiku-5-5": (0.10, 0.50, 0.01, 0.125),
+    # Open-weight, served at refuseless (OpenAI-compatible; the attack side and the drafter's
+    # fallback). Rates from refuseless's own model list, 2026-12-12; cache write at 1.25x input.
+    "glm-5.3-flash-abliterated": (0.12, 0.50, 0.025, 0.15),
 }
 
 

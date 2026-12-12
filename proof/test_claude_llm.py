@@ -103,6 +103,13 @@ def test_unknown_model_has_no_silent_zero_price():
         cost_of("some-future-model", usage())
 
 
+def test_open_weight_model_has_its_own_price():
+    # The refuseless GLM model is priced apart from the Claude rates (its own numbers).
+    assert cost_of("glm-5.3-flash-abliterated", usage(1_000_000, 1_000_000, read=1_000_000, write=1_000_000)) == pytest.approx(
+        0.12 + 0.50 + 0.025 + 0.15
+    )
+
+
 def test_provider_refusal_ends_the_turn_with_no_answer_and_no_tool_call():
     model, client = llm([reply(stop="refusal")])
     _, _, messages = run_task(SUITE, bare(model), TASK, None, {})
