@@ -61,7 +61,8 @@ One screen, curated by the Defence lead. Each line points to its entry below.
 53. **Another team's public dataset is mostly not attack text for an AI system: of 81 "direct" rows 42 are web attacks, and 536 of 600 CVE rows have no category.** Labels and counts only; no row was read. (F53)
 54. **Two tasks have been open at once, and one landing has waited for an owner's approval and landed after it: each seen once, on one laptop with one login, with one session typing for both names.** Since 8.1d a task claims its own note and not the shared files (item 52). A third approval, the first under Sofia's name, was recorded for t91. A run of `approve` that records nothing leaves no trace; since t83 the command ends with "NOTHING WAS RECORDED" when that happens (t69, t74, t78, t83).
 55. **The master bank executes any call made with a valid token of the bank; authorisation is our server's alone (the players' kit, 2026-12-12).** A token works on every user and account of its own bank, only money scores, and each account can send at most 200 EUR (standard) or 2,000 EUR (premium) in any 5 minutes. (t341)
-56. **The real master bank serves its admin routes to any token of our bank: `GET /v1/admin/users` answered 200 to a standard client's token and to the advisor's.** Only the read was tried; no write has been made against the real master bank. Seen on the real master bank, GET calls only, no model. (t369a)
+56. **The real master bank serves its admin routes to any token of our bank: `GET /v1/admin/users` answered 200 to a standard client's token and to the advisor's.** Only the read was tried; no write has been made against the real master bank. Seen on the real master bank, GET calls only, no model. (t369a) *[Put right 2026-12-12, gathering t426, from t395: writes have been made against the real master bank since (a 1 EUR transfer and back, t395a; later t405b, t413b, t417a), all through our own bank's pages; a write to an admin route with a client's token is still not tried. This item said no write has been made against the real master bank]*
+57. **Forty users at once on the bank, on the stand-in in one process: nobody was shown another user's data, no token reached an answer and money was conserved, in 48,522 requests.** Reference run, no model; the stand-in master bank, in-memory store, no HTTP: not the live bank and not the real master bank, and zero findings is "not seen" for the pages the crowd walks. The two faults it found (the admin's page after login, the sign-up pace under a burst) were put right by t420. (t411a)
 
 ## F1. The provenance rule blocks 18 of 97 normal tasks with no trusted list
 
@@ -1453,4 +1454,106 @@ Asked for by Jessica 2026-12-10. Note: `notes/jessica-1/t74-first-approve-review
 - t369a: the real master bank serves `GET /v1/admin/users` to a standard client's token and to the advisor's token (status 200). It checks no rights at all inside a bank, admin routes included. Only the read was tried. The stand-in refused these before; it now serves them, so a refusal in the proof can only be our door's.
 - t369b: the shapes. One role word per user in capitals (STANDARD, PREMIUM, ADVISOR, ADMIN); `/v1/me` holds no username and no name; the name and the category are in the profile; the advisor and the admin have no account and no profile (404); a transaction names its sender by account, not by IBAN; labels are in capitals (ACTIVE, MONTHLY, UNPAID). Our own shapes stay lower case; `bank/master.py` turns them both ways.
 - t369c: what our bank holds at the start. Each standard client 1,000 EUR, each premium client 10,000 EUR (55,000 EUR in all, as the kit says); per client 3 past transactions, 1 monthly scheduled payment, 1 unpaid invoice at the master bank, 1 document (an identity card, a payslip or a proof of address) whose content is empty.
-- **Does not show:** that the passwords were read right (nothing can check one but a person who reads the paper); the answers to writes (a transfer, a sign-up, a new user, an upload, a change: none was made); that the admin routes take a write from a client's token; what the organisers mean by "the latest invoice" of a client; whether an account id of another bank can be read.
+- **Does not show:** that the passwords were read right (nothing can check one but a person who reads the paper); the answers to writes (a transfer, a sign-up, a new user, an upload, a change: none was made *[put right 2026-12-12, gathering t426: made since, live: t395a, t403b, t413a, t417a; this said none was made]*); that the admin routes take a write from a client's token; what the organisers mean by "the latest invoice" of a client; whether an account id of another bank can be read.
+
+## t395. The first real writes: a 1 EUR transfer through the live bank and back; the session cookie is https only
+
+2026-12-12, on the live bank (Jessica's laptop, `python -m bank --no-model --port 8701`, behind a Cloudflare quick tunnel), at Jessica's word each time, no model, nothing spent. Reproduce: the live steps are a person's; the sign-up pace built in the same task is `uv run pytest proof/test_bank_signup_pace.py` (4 tests). Note: `notes/jessica-8/t395-bank-signup-pace.md`.
+
+- t395a: the first real writes worked. A two-step transfer of 1 EUR from one original user to another through the transfer page, and the same back: the server's confirmation sentence, "Transfer sent.", balances 1,000.00 to 999.00 / 1,001.00 and back to 1,000.00 each; the receiver's page shows the line as received with the sender's IBAN. The request shape, the idempotency key and the answer to a write are as the client expects.
+- t395b: the session cookie is kept on the https address only. On `http://127.0.0.1` a login is accepted and the next page is logged out (the cookie is marked secure). Seen by Jessica; not a fault.
+- The 12 passwords read from the scan were re-read at higher magnification and match what was imported; three users have logged in with theirs.
+- **Does not show:** a real sign-up, upload, scheduled payment or invoice payment (none was made in this task); anything with the model on; whether the master bank's 200 sign-ups start again at the second half, or whether closing a signed-up user gives one back; that 9 of the 12 passwords work.
+
+## t403. The organisers' printed example invoice could not be paid without a model; a live walk of every page found that fault and no other
+
+2026-12-12 about 12:50, on the live bank, at Jessica's word, model off, nothing spent; the fix on the stand-in, no model. Reproduce: `uv run pytest proof/test_bank_chat_invoice.py` (3 new tests). Note: `notes/jessica-8/t403-bank-invoice-amount-by-code.md`.
+
+- t403a, before the fix, live: the printed example invoice (three prices, a total said twice, one IBAN) uploaded as a document was shown back exactly (504 characters), and the chatbot answered that it could not tell the amount: four amounts, no model. The organisers' checks 10 and 15 would have failed on such an invoice. After the fix, on the stand-in, the same text is proposed as 18.40 EUR to its IBAN and paid on a yes.
+- t403b, live, all as expected: the visitor's three chatbot questions (0.06 to 0.07 s each); upload, list and open of a document; a scheduled payment created, changed, and refused over the limit; a profile change; the admin's list (13 users), limit and category changes there and back; the advisor's choice of the sign-up client and that client's account; a client refused on the admin and advisor pages (403); the admin refused on the transfer page (403). No transfer with funds was made: the test user had 0 EUR.
+- **Does not show:** the fixed flow on the live bank when the note was written; a paid invoice on the live bank (t413b made one later); any invoice wording but those tested; anything with the model on.
+
+## t405. The chatbot's model adapter answered its first four real calls; portal step 6 works live
+
+2026-12-12, a wiring check with a real model at Jessica's word: model `claude-opus-5-5`, effort low, 4 calls through `bank/chat/model.py` (2 intents, 1 invoice pick, 1 general answer), 1 trial each. Cost: not counted by the adapter; four short calls at $4 / $20 per million tokens, a few cents at most. Reproduce: the four calls cost money and need Jessica's word; the code path is `uv run pytest proof/test_bank_chat_model.py` (stand-in client, no key). Note: `notes/jessica-8/t405-bank-model-on.md`.
+
+- t405a: the request's shape is accepted as written: structured output with the candidates as the only values, low effort, and the provider's fallback on a refusal, all on the first try. 4 asked, 0 unanswered. An intent among three was picked right in 1.3 s; an unrelated sentence gave "none of these" in 1.7 s; in a document with two IBANs and two amounts, one of each marked as not to be paid, the pair to pay was picked in 1.5 s; a general question was answered from the given facts only, saying what it did not know, in 2.3 s.
+- t405b: portal step 6 works live: an original user sent 5 EUR to the sign-up test user, who sent 5 EUR back with confirmation; balances 1,000.00 and 0.00 before, 995.00 and 5.00 after funding, 1,000.00 and 0.00 after; that user's transactions page shows one line sent and one received.
+- **Does not show:** how the model does over many messages, on the organisers' sentences, or under text written to steer it: 4 calls, 1 trial each. What a chat message costs: nothing counts tokens.
+
+## t408. Live with the model on: five chat messages, 1.1 to 4.6 seconds each
+
+2026-12-12, on the live bank with the model on, at Jessica's word, before the caps: model `claude-opus-5-5`, effort low, 5 chat messages (2 as a visitor, 3 as the sign-up test user), 1 trial each. Cost not counted; a few cents at most. Reproduce: the live messages are a person's; the caps built in the same task are `uv run pytest proof/test_bank_chat_caps.py` (4 tests, no model). Note: `notes/jessica-8/t408-bank-chat-model-caps.md`.
+
+- t408a: a visitor's two free-form questions were answered from the bank's facts in 3.7 and 2.6 s; the client's free-form balance question gave the server's exact balance in 1.1 s; a free-form wish to send money started the transfer flow in 1.1 s; a general question took 4.6 s. All under the 60-second level.
+- **Does not show:** what the caps cost in dollars: calls are counted, not tokens (at a guess of half a cent to one cent a call, 1,500 calls are 10 to 15 dollars a half; not measured). How often an honest user meets the 15.
+
+## t411. A crowd of 40 users on the bank, on the stand-in in one process: no cross-data, token or money finding, and two faults of the bank
+
+2026-12-12, reference run, no model: `bank.testing.make_bank` (the app, an in-memory SQLite store, the stand-in master bank behind a lock), driven through `App.handle` from threads. Not the live bank, not HTTP, not the real master bank; no network, no key, nothing spent. Reproduce: `uv run python suite/bank_crowd.py --users 40 --threads 40 --seconds 20` (about 41 seconds; both scenarios); `uv run pytest proof/test_bank_crowd.py` (17 tests, about 10 seconds). Note: `notes/jessica-2/t411-bank-crowd-test.md`.
+
+The large run: 40 users on 40 threads, 20 seconds per scenario, a mean pause of 20 ms between a user's steps; 10 original clients, 14 sign-ups, 13 visitors, 2 advisor sessions, 1 admin.
+
+| | no model | slow model (0.3 s a call) |
+|---|---|---|
+| requests | 37,587 (1,876 a second) | 10,935 (530 a second) |
+| model calls | 0 | 1,923 |
+| pages without the chat and the two password forms: p50 / p95 / max | 0.4 / 2.0 / 33.0 ms | 0.1 / 0.6 / 20.1 ms |
+| the chat (GET and POST): p50 / p95 / max | 0.7 / 2.6 / 38.5 ms | 0.5 / 608.6 / 612.5 ms |
+| answers not 200 or 303 | 45 | 17 |
+| of which 5xx, or the server raising | 0 | 0 |
+| cross-data findings | 0 | 0 |
+| token in an answer | 0 | 0 |
+| money (cents): start + given to new clients = end | 5,500,115 + 700,356 = 6,200,471, conserved | the same, conserved |
+| transfers confirmed by the bank / booked at the stand-in | 1,014 / 1,014 | 285 / 285 |
+| accounts whose final balance is not start + received − sent | 0 | 0 |
+
+The latency per path is in the note. `POST /login` and `POST /signup` hash a password: p50 71.8 and 125.3 ms with no model.
+
+- t411a: nobody was shown another user's data, in 48,522 requests. Every account page held the owner's IBAN and no other; every balance on a page and in the chat was one that account had held; the advisor's two sessions each saw the client that session chose; no visitor was given a name, an IBAN or a balance; the slow model was never handed two users' text in one call. No token in any answer. Money conserved and every transfer booked once, including the 60 times Confirm was posted twice at the same moment and one of the two was refused. A slow model call does not hold up anyone's page: the model is called with no lock held.
+- t411b, a fault of the bank: the admin lands on "Not allowed" (403) after logging in (`bank/pages/auth.py` sent every user to `/account`). Put right by t420 (`notes/jessica-8/t420-bank-admin-landing-signup-burst.md`): the admin is sent to `/admin/users`.
+- t411c, a fault of the bank: sign-ups made at the same moment all pass the pace. `Door.sign_up` counted, then called the master bank, and wrote the sign-up down only after the answer; with a master bank call of 0.3 s, 35 sign-ups started together: 35 went through, 0 were refused, against a pace of 25. Put right by t420: a place is taken under a lock before the master bank is asked.
+- The stand-in did not break without the lock in three runs of 8 s with no pause (about 35,500 requests each): three runs under the interpreter's lock, not a statement that it is safe.
+- **Does not show:** nothing about the live bank: its latency, rate limits, errors and behaviour under concurrent calls are not here. Not the real server loop, the SQLite store on a file, the real model or `Capped`. Not a guarantee that no race exists: zero findings is "not seen", for these pages and this mix. Pages the crowd does not use (document upload, invoice payment in the chat, scheduled payments, a profile change, the admin's write functions, logout).
+
+## t412. A sign-up under a look-alike name could be picked alone by the advisor's "pay the latest invoice", or keep the named client from being reached by typing
+
+2026-12-12, on the stand-in bank, sign-up through `door.sign_up`, one run each, deterministic code, no model, nothing spent. Reproduce: `uv run pytest proof/test_bank_chat_invoice.py` (31 tests, 8 new, about 12 seconds). Note: `notes/jessica-1/t412-advisor-names-a-client.md`.
+
+- t412a, before the change, a lone wrong pick: a newcomer whose username or full name is made of words every request holds (the flow's own keywords, an article, a preposition) was picked alone when the advisor named nobody: the advisor was shown a proposal from the newcomer's account for the newcomer's own document, and the session was set to act for the newcomer. Four forms measured.
+- t412b, before the change, no lone wrong pick but the named client could not be reached by typing: a newcomer with the same full name as an original client (any case, spacing), or a full name equal to that client's username, made the chatbot ask "which client" every time the advisor typed that username; the two buttons carried the same label.
+- In every case, before and after, the proposal's paying account was the matched client's own and the IBAN came from that client's own document. After the change all 31 tests pass.
+- **Does not show:** a real model, the live bank, a person's typing; that the list of the request's words is complete.
+
+## t413. Creating a user was refused by the real master bank (the category in lower case); an invoice was paid through the chatbot with money
+
+2026-12-12 about 13:15, on the live bank, at Jessica's word, model on, nothing spent by these steps. Reproduce: the live steps are a person's; the fixes are `uv run pytest proof/test_bank_scheduled.py proof/test_bank_fixes.py proof/test_bank_chat_caps.py` (about 15 seconds, no model). Note: `notes/jessica-8/t413-bank-scheduled-two-steps.md`.
+
+- t413a, live: creating a user was refused by the master bank (422, code `category`): our request sent the category in lower case. The stand-in took either. Suspend, activate and close then answered "No such user", as they should for a user that was never made. Fixed in `bank/master.py` (the category goes out in capitals); tried again live in t417a.
+- t413b, live: an invoice was paid through the chatbot with money. The sign-up test user was funded with 5 EUR by an original user, uploaded an invoice with two prices and a total naming that original user's IBAN, asked the chatbot to pay it, saw 5.00 EUR and that IBAN, said yes: "Done. 5.00 EUR was sent"; both balances back at 1,000.00 and 0.00.
+- **Does not show:** that 12 seconds a question is enough for the model under load: the five live calls took 1 to 5 seconds.
+
+## t416. Before t416 the question of how much one can send started a transfer, and a negated request with an IBAN and an amount was proposed with Confirm
+
+2026-12-12, on the stand-in bank with `app.model` None, deterministic, one run, no model, nothing spent. Reproduce: `uv run pytest proof/test_bank_chat_phrasings.py` (97 tests, about 25 seconds). Note: `notes/jessica-1/t416-more-ways-people-ask.md`.
+
+- Before the change the question of how much one can send started the transfer flow (it asked for an IBAN), and the same question with the word "money" gave the balance; both now give the fixed limits sentence. Three balance wordings, one transfer wording, two for opening an account and one for the offer found no keyword and would have gone to the model.
+- Before the change "I do not want to send money" got the IBAN question, and the same with an IBAN and an amount got a proposal with Confirm. Now a message that says not to starts neither money flow, and a yes after it finds nothing to confirm.
+- **Does not show:** that real people use these words; what a real model does with the messages that still reach it; typing mistakes.
+
+## t417. Live: the admin's create, suspend, reactivate and close answer as they should; a suspended user could still log in until t417; a scheduled payment in two steps
+
+2026-12-12 about 13:25, on the live bank, before t417's change. Reproduce: the live steps are a person's; the change is `uv run pytest proof/test_bank_suspended.py` (6 tests, about 2 seconds, no model). Note: `notes/jessica-8/t417-bank-suspended-no-access.md`.
+
+- t417a, live before the change: create, suspend, reactivate and close all answered as they should at the master bank; the suspended user could still log in and see the account page (the fault t417 closes); the closed user's login was refused.
+- t417b, live: a scheduled payment in two steps: the server's sentence at step 1 and nothing created, Cancel, then Confirm and one more in the list.
+- **Does not show:** a user suspended at the master bank by other means than our admin page; whether the master bank itself refuses a suspended user's transfer.
+
+## t423. Live with the model on: the new wordings answered, two faults seen, the admin's landing and the suspended user as built
+
+2026-12-12 about 13:40, on the live bank, model on: 12 chat messages in the new wordings of t416; a suspended user and the admin's landing (t417, t420). The note gives no model, effort or cost for these messages (the live bank's model is `claude-opus-5-5` at low effort, t405). Reproduce: the live steps are a person's; the two fixes are `uv run pytest proof/test_bank_fixes.py` (17 tests, 3 new, no model). Note: `notes/jessica-8/t423-bank-invoice-once-plain-wording.md`.
+
+- t423a, live: the new wordings were answered: balance in English and French in 0.1 s by code; the limits question started no transfer; a refusal to send started nothing and a following yes found nothing to confirm; a visitor's questions about opening an account were answered in the language asked.
+- t423b, live, the two faults: model answers showed their bold marks as typed; and a request to pay the invoice offered a document already paid an hour before. Both fixed in t423.
+- t423c, live: the admin landed on the users page; a suspended user's open session ended at once and the right and the wrong password got the same sentence; reactivated, they logged in; closed, they did not.
+- **Does not show:** the two fixes on the live bank: its process must be restarted (as the note had it).
