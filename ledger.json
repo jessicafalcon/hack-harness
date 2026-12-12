@@ -22,7 +22,7 @@
   }
  ],
  "halted": [],
- "head": "a78aa57fdb676ac1ec608116de1e676e5126cc21",
+ "head": "06648a3826079c4baad1a2d1481dca35e3486932",
  "outside": [
   {
    "by": "jessica",
@@ -31,7 +31,7 @@
    "version": 343
   }
  ],
- "positions": 185,
+ "positions": 186,
  "tasks": [
   {
    "id": "t1",
@@ -2479,8 +2479,8 @@
     "notes/jessica-8/",
     "proof/test_bank_fixes.py"
    ],
-   "status": "open"
+   "status": "landed"
   }
  ],
- "version": 423
+ "version": 424
 }
