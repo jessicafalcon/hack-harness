@@ -178,3 +178,85 @@ def test_every_detail_the_door_writes_is_a_sentence_of_the_code():
             assert isinstance(node.args[3], ast.Constant), ast.unparse(node)
         if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "_may":
             assert not node.keywords, ast.unparse(node)
+
+
+# --- money moves confirmed and admin changes carried out (t445): the "done" lines of the door (t444) ----------
+
+@pytest.fixture
+def done_file(tmp_path):
+    """A bank restarted with t444: a "done" line after each write the master bank accepted."""
+    path = tmp_path / "done.sqlite3"
+    clock = [NOW - 3600]
+    store = Store(str(path), clock=lambda: clock[0])
+    for _ in range(2):  # the policy's yes at the proposal and at the confirmation, then the one line that says done
+        store.log("alice", "client_standard", "send_transfer", "alice", "allowed", "acting on the caller's own account")
+    store.log("alice", "client_standard", "send_transfer", "alice", "done")
+    store.log("carol", "advisor", "schedule_transfer", "alice", "done")
+    store.log("root", "admin", "change_limit", "bob", "allowed", "administration on any account")
+    store.log("root", "admin", "change_limit", "bob", "done")
+    clock[0] = NOW - 60
+    for _ in range(2):
+        store.log("alice", "client_standard", "pay_invoice", "alice", "allowed", "acting on the caller's own account")
+    store.log("alice", "client_standard", "pay_invoice", "alice", "done")  # an uploaded invoice paid: its money line
+    store.log("alice", "client_standard", "invoice_paid", "doc-1", "done")  # and the line that was there before
+    store.log("root", "admin", "change_limit", "bob", "done")
+    store.log("root", "admin", "delete_account", HOSTILE, "done")
+    store.log("mallory", "client_standard", "send_transfer", "bob", "denied", "a client may act on their own account only")
+    store.log("mallory", "client_standard", "get_balance", "mallory", "done")  # not a money operation: never counted
+    return path
+
+
+def test_the_door_and_the_reader_agree_on_the_names_of_the_money_operations():
+    from bank import door
+
+    assert {"send_transfer", "pay_invoice", "schedule_transfer", "modify_scheduled_transfer"} <= set(audit.MONEY)
+    assert set(audit.MONEY) - {"cancel_scheduled_transfer"} <= door.WRITES
+    assert "invoice_paid" not in audit.MONEY and not set(audit.ADMIN_CHANGES) & set(audit.MONEY)
+
+
+def test_a_done_money_line_is_counted_once_and_an_allowed_one_is_not(done_file):
+    got = audit.read(done_file, minutes=15, now=NOW)
+    recent, whole = got["recent"], got["all"]
+    assert got["done_lines"] is True
+    assert (recent["money_done"], whole["money_done"]) == (1, 3)
+    assert whole["money_done_by"] == {"pay_invoice": 1, "schedule_transfer": 1, "send_transfer": 1}
+    assert recent["money_done_by"] == {"pay_invoice": 1}
+    assert whole["money_allowed"] == {"pay_invoice": 2, "send_transfer": 2}  # the policy's yes, as before
+    assert whole["money_done_actors"] == [("alice", "client_standard", 2), ("carol", "advisor", 1)]
+
+
+def test_an_uploaded_invoice_paid_is_not_counted_twice(done_file):
+    whole = audit.read(done_file, now=NOW)["all"]
+    assert whole["invoices_paid"] == 1 and whole["money_done"] == 3  # 3, not 4: invoice_paid is shown apart
+    assert "invoice_paid" not in whole["money_done_by"]
+
+
+def test_admin_changes_carried_out_are_the_done_lines_and_allowed_stays_apart(done_file):
+    got = audit.read(done_file, minutes=15, now=NOW)
+    assert got["all"]["admin_changes"] == [("root", "delete_account", HOSTILE[:40], 1), ("root", "change_limit", "bob", 2)]
+    assert got["recent"]["admin_changes"] == [("root", "delete_account", HOSTILE[:40], 1), ("root", "change_limit", "bob", 1)]
+    assert got["all"]["admin_done"] == [("root", "change_limit", "bob", 1)]  # "allowed": the policy's yes, unchanged
+    out = audit.text(got)
+    assert "money moves confirmed (the master bank accepted; one line each): 3  pay_invoice 1" in out
+    assert "top actors by confirmed money moves: alice [client_standard] 2, carol [advisor] 1" in out
+    assert "admin changes carried out: root delete_account on " in out and "root change_limit on bob x2" in out
+    assert audit.NO_DONE not in out and HOSTILE not in out
+
+
+def test_a_bank_that_writes_no_done_line_gets_the_sentence_and_not_a_zero(file):
+    got = audit.read(file, minutes=15, now=NOW)  # the fixture of t429: only invoice_paid and signed_up are "done"
+    assert got["done_lines"] is False and got["all"]["money_done"] == 0 and got["all"]["admin_changes"] == []
+    out = audit.text(got)
+    assert out.count("money moves confirmed (the master bank accepted; one line each): " + audit.NO_DONE) == 2
+    assert out.count("admin changes carried out: " + audit.NO_DONE) == 2
+    assert "one line each): 0" not in out
+    assert "uploaded invoices paid (apart, not added to the money moves): 1" in out
+
+
+def test_one_done_line_of_any_kind_ends_the_sentence_for_both(tmp_path):
+    path = tmp_path / "one.sqlite3"
+    Store(str(path), clock=lambda: NOW - 3600).log("root", "admin", "change_status", "bob", "done")
+    got = audit.read(path, minutes=15, now=NOW)
+    out = audit.text(got)
+    assert got["done_lines"] is True and audit.NO_DONE not in out
+    assert "one line each): 0" in out and "top actors by confirmed money moves: nobody" in out

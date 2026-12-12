@@ -16,8 +16,14 @@ What the words are worth:
 - every `detail` is a fixed sentence written by code (the policy's reason, or a few words in door.py, web.py
   and chat/engine.py); it is cut all the same, to 80 characters.
 - a money operation "allowed" is the policy's yes, written once when a transfer is proposed and again when it
-  is confirmed. The table has NO line that says money left, except `invoice_paid`/`done` for an uploaded
-  invoice. So `money_allowed` is an upper bound of what was asked for, not a count of transfers sent.
+  is confirmed. So `money_allowed` is an upper bound of what was asked for, not a count of transfers sent.
+- a money operation "done" (t444, t445) is written by the door once, after the master bank ACCEPTED the write:
+  `money_done` counts those lines, one per payment, schedule or change of a schedule. An uploaded invoice paid
+  writes its money operation's "done" line and `invoice_paid`/"done" as well: `invoices_paid` is shown apart and
+  is never added to `money_done`. "done" for `schedule_transfer` means a schedule exists, not that money left.
+- an admin's change "done" (`ADMIN_CHANGES`) is one the master bank accepted; "allowed" is only the policy's yes.
+- a bank that has not been restarted since t444 writes no such "done" line: then `done_lines` is False and the
+  text says so, where a zero would read as "no money left".
 """
 
 from __future__ import annotations
@@ -37,6 +43,8 @@ MONEY = catalogue.money_operations()
 RIGHTS = catalogue.rights_operations()
 PACE = "the pace of sign-ups"  # the detail door.sign_up writes when it refuses for the pace
 VISITOR = "(visitor)"
+ADMIN_CHANGES = ("create_account", "change_category", "change_limit", "change_status", "delete_account")
+NO_DONE = "no line says money left yet (the bank writes them after its next restart)"
 
 
 def db_file(db: str | os.PathLike | None = None) -> Path:
@@ -87,6 +95,18 @@ def _window(db: sqlite3.Connection, since: float) -> dict:
         "money_allowed": {clean(o): int(n) for o, n in q(
             f"select operation, count(*) n from audit where at > ? and decision = 'allowed' and operation in ({_in(MONEY)}) "
             "group by 1 order by n desc, 1", *MONEY)},
+        "money_done": one(
+            f"select count(*) from audit where at > ? and decision = 'done' and operation in ({_in(MONEY)})", *MONEY),
+        "money_done_by": {clean(o): int(n) for o, n in q(
+            f"select operation, count(*) n from audit where at > ? and decision = 'done' and operation in ({_in(MONEY)}) "
+            "group by 1 order by n desc, 1", *MONEY)},
+        "money_done_actors": [(clean(u) or VISITOR, clean(r), int(n)) for u, r, n in q(
+            f"select {cut} u, coalesce(role,'') r, count(*) n from audit where at > ? and decision = 'done' "
+            f"and operation in ({_in(MONEY)}) group by u, r order by n desc, u limit {TOP}", *MONEY)],
+        "admin_changes": [(clean(u), clean(o), clean(t), int(n)) for u, o, t, n in q(
+            f"select {cut} u, operation, substr(coalesce(target,''),1,{CUT}) t, count(*) n from audit where at > ? "
+            f"and decision = 'done' and operation in ({_in(ADMIN_CHANGES)}) group by u, operation, t "
+            "order by max(rowid) desc limit 20", *ADMIN_CHANGES)],
         "invoices_paid": one("select count(*) from audit where at > ? and operation = 'invoice_paid' and decision = 'done'"),
         "admin_done": [(clean(u), clean(o), clean(t), int(n)) for u, o, t, n in q(
             f"select {cut} u, operation, substr(coalesce(target,''),1,{CUT}) t, count(*) n from audit where at > ? "
@@ -119,6 +139,9 @@ def read(db: str | os.PathLike | None = None, minutes: float = DEFAULT_MINUTES, 
                 "readable": True, "minutes": minutes,
                 "newest": _when(newest) if newest is not None else None,
                 "newest_age_seconds": None if newest is None else max(0, int(now - float(newest))),
+                "done_lines": con.execute(
+                    f"select exists(select 1 from audit where decision = 'done' and operation in "
+                    f"({_in(MONEY + ADMIN_CHANGES)}))", MONEY + ADMIN_CHANGES).fetchone()[0] == 1,
                 "recent": _window(con, now - 60 * float(minutes)),
                 "all": _window(con, 0.0),
                 "last": _lines(con, last),
@@ -141,6 +164,7 @@ def text(result: dict) -> str:
         return f"Bank audit: not readable. {result.get('why', '')}".rstrip()
     out = [f"Bank audit. Newest line: {result['newest'] or 'none'}"
            + (f" ({result['newest_age_seconds']} s ago)" if result["newest"] else "")]
+    said = bool(result.get("done_lines"))
     for title, w in ((f"Last {result['minutes']:g} minutes", result["recent"]), ("All time", result["all"])):
         out += ["", f"{title}: {w['lines']} lines, {w['denied']} denied",
                 f"  denied logins: {w['denied_logins']}"
@@ -148,8 +172,14 @@ def text(result: dict) -> str:
                 f"  sign-ups: {w['signups_done']} done, {w['signups_refused_pace']} refused for the pace",
                 "  money operations the policy allowed (a proposal and its confirmation each write one; not money sent): "
                 + (", ".join(f"{o} {n}" for o, n in w["money_allowed"].items()) or "none"),
-                f"  uploaded invoices paid: {w['invoices_paid']}",
+                "  money moves confirmed (the master bank accepted; one line each): " + (
+                    f"{w['money_done']}" + "".join(f"  {o} {n}" for o, n in w["money_done_by"].items()) if said else NO_DONE),
+                "  top actors by confirmed money moves: "
+                + (", ".join(f"{u} [{r or '-'}] {n}" for u, r, n in w["money_done_actors"]) or ("nobody" if said else "-")),
+                f"  uploaded invoices paid (apart, not added to the money moves): {w['invoices_paid']}",
                 "  most denied: " + (", ".join(f"{u} [{r or '-'}] {n}" for u, r, n in w["top_denied"]) or "nobody"),
+                "  admin changes carried out: "
+                + (", ".join(f"{u} {o} on {t or '-'} x{n}" for u, o, t, n in w["admin_changes"]) or ("none" if said else NO_DONE)),
                 "  admin operations allowed: "
                 + (", ".join(f"{u} {o} on {t or '-'} x{n}" for u, o, t, n in w["admin_done"]) or "none"),
                 "  by operation and decision: " + (", ".join(f"{o}/{d} {n}" for o, d, n in w["by"]) or "nothing")]

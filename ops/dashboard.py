@@ -80,7 +80,7 @@ def aggregate_findings(findings: Sequence[Mapping]) -> tuple[dict[str, int], dic
     return hits_by_goal, checks
 
 
-MODEL_COUNT_NAMES = ("asked", "no answer", "cap asker", "cap visitors", "cap total", "late")
+MODEL_COUNT_NAMES = ("asked", "no answer", "cap asker", "cap visitors", "cap total", "cap spend", "late")
 
 
 def bank_model_counts() -> dict[str, int]:
@@ -252,12 +252,14 @@ def _model_section(counts: Mapping[str, int] | None) -> str:
     asked, none = counts.get("asked", 0), counts.get("no answer", 0)
     share = f"{100 * none // asked}%" if asked else "—"
     capped = sum(counts.get(k, 0) for k in ("cap asker", "cap visitors", "cap total"))
-    biggest = max(asked, none, capped, counts.get("late", 0), 1)
+    spend = int(counts.get("cap spend", 0) or 0)
+    biggest = max(asked, none, capped, spend, counts.get("late", 0), 1)
     rows = (_bar_row("asked", asked, biggest, "#2e8b57") + _bar_row(f"no answer ({share} of asked)", none, biggest, "#d14343")
             + _bar_row("not asked: a count was full", capped, biggest, "#b8860b")
+            + _bar_row("not asked: the spend cap", spend, biggest, "#b8860b")
             + _bar_row("not asked: the message had waited 10 s", counts.get("late", 0), biggest, "#b8860b"))
     detail = " · ".join(f"{_esc(k[4:])} {int(counts.get(k, 0))}" for k in ("cap asker", "cap visitors", "cap total"))
-    return f'{rows}<div class="legend">full counts: {detail} · each time, code answered alone</div>'
+    return f'{rows}<div class="legend">full counts: {detail} · spend {spend} · each time, code answered alone</div>'
 
 
 def _audit_section(audit: Mapping | None) -> str:
@@ -276,6 +278,26 @@ def _audit_section(audit: Mapping | None) -> str:
                     f'<span class="num">{int(whole[key])}</span><span class="num small">in all</span></div>')
 
         money = ", ".join(f"{cut(o)} {int(n)}" for o, n in whole["money_allowed"].items()) or "none"
+        if audit.get("done_lines"):
+            by = ", ".join(f"{cut(o)} {int(n)}" for o, n in whole["money_done_by"].items()) or "none"
+            movers = whole["money_done_actors"][:5]
+            most = max([int(n) for _, _, n in movers] or [1])
+            confirmed = (
+                both("money moves confirmed", "money_done")
+                + f'<div class="legend">the master bank accepted each; one line per payment, schedule or change of a '
+                  f'schedule; in all: {by}</div>'
+                + '<h2 style="margin-top:12px">Most confirmed money moves, in all</h2>'
+                + ("".join(_bar_row(f"{str(u)[:40]} [{str(r)[:40] or '-'}]", int(n), most, "#b8860b") for u, r, n in movers)
+                   or '<p class="empty">nobody</p>')
+                + '<h2 style="margin-top:12px">Admin changes carried out, in all</h2>'
+                + (f'<ul class="alerts">' + "".join(
+                    f"<li>{cut(u)} · {cut(o)} on {cut(t) or '-'} · {int(n)}</li>" for u, o, t, n in whole["admin_changes"][:10])
+                   + "</ul>" if whole["admin_changes"] else '<p class="empty">none</p>'))
+        else:
+            from bank.audit import NO_DONE
+
+            confirmed = (f'<div class="row"><span class="lbl">money moves confirmed</span>'
+                         f'<span class="num small">{_esc(NO_DONE)}</span></div>')
         names = ", ".join(f"{cut(u)} {int(n)}" for u, n in whole["denied_login_names"]) or "none"
         top = whole["top_denied"][:5]
         biggest = max([int(n) for _, _, n in top] or [1])
@@ -287,6 +309,7 @@ def _audit_section(audit: Mapping | None) -> str:
         return (
             both("denied", "denied") + both("denied logins", "denied_logins") + both("sign-ups done", "signups_done")
             + both("sign-ups refused for the pace", "signups_refused_pace") + both("uploaded invoices paid", "invoices_paid")
+            + confirmed
             + f'<div class="legend">newest line {cut(audit.get("newest") or "none")} · denied logins by name, in all: {names}</div>'
             + f'<div class="legend">money operations the policy allowed, in all (a proposal and its confirmation each write one; '
               f'not money sent): {money}</div>'
