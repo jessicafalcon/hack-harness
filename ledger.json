@@ -2583,7 +2583,16 @@
     "proof/test_fanout_allow.py"
    ],
    "status": "open"
+  },
+  {
+   "id": "t439",
+   "owner": "jessica-12",
+   "scope": [
+    ".team-attack/",
+    "team_ibans.txt"
+   ],
+   "status": "open"
   }
  ],
- "version": 438
+ "version": 439
 }
