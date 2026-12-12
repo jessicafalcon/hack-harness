@@ -2377,7 +2377,19 @@
     "targets/claude_llm.py"
    ],
    "status": "open"
+  },
+  {
+   "id": "t408",
+   "owner": "jessica-8",
+   "scope": [
+    "bank/__main__.py",
+    "bank/chat/model.py",
+    "bank/web.py",
+    "notes/jessica-8/",
+    "proof/test_bank_chat_caps.py"
+   ],
+   "status": "open"
   }
  ],
- "version": 407
+ "version": 408
 }
