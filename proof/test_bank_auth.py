@@ -57,7 +57,8 @@ def test_every_kind_of_user_can_log_in():
     t = make_bank()
     for name in ("prem1", "advisor1", "admin1"):
         b = t.browser()
-        assert _log_in(t, b, name).header("Location") == "/account"
+        # the admin has no account page: it lands on the page it may see (t420)
+        assert _log_in(t, b, name).header("Location") == ("/admin/users" if name == "admin1" else "/account")
         assert t.store.session(b.cookies["sid"]).username == name
         assert _display_name(t, name) in b.get("/").text
 

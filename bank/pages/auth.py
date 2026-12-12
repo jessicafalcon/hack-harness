@@ -11,10 +11,12 @@ request. The password is never put back into a page.
 
 from __future__ import annotations
 
+from targets import bank as catalogue
 from bank.web import Request, Response, esc, form, page, redirect, render
 
 WRONG = "Wrong username or password."
 AFTER_LOGIN = "/account"
+ADMIN_HOME = "/admin/users"
 
 
 def _form(req: Request, username: str = "", *, notice: str = "", status: int = 200) -> Response:
@@ -34,22 +36,28 @@ def _link_only(req: Request) -> Response:
     return redirect("/login")
 
 
+def _home(req: Request, session=None) -> str:
+    """Where a login lands: a page this user may see. The admin has no account page (found by the crowd, t411)."""
+    who = req.app.door.actor(session) if session is not None else req.actor
+    return ADMIN_HOME if who is not None and who.role == catalogue.ADMIN else AFTER_LOGIN
+
+
 @page("GET", "/login")
 def show(req: Request) -> Response:
     if req.actor is not None:
-        return redirect(AFTER_LOGIN)
+        return redirect(_home(req))
     return _form(req)
 
 
 @page("POST", "/login")
 def log_in(req: Request) -> Response:
     if req.actor is not None:  # already logged in: the server has checked this session's form token
-        return redirect(AFTER_LOGIN)
+        return redirect(_home(req))
     username = req.form.get("username", "")
     session = req.app.door.login(username, req.form.get("password", ""))
     if session is None:
         return _form(req, username.strip()[:64], notice=WRONG, status=401)
-    resp = redirect(AFTER_LOGIN)
+    resp = redirect(_home(req, session))
     resp.headers.append(("Set-Cookie", req.app.cookie("sid", session.sid)))
     return resp
 

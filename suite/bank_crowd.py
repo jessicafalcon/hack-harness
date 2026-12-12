@@ -452,7 +452,7 @@ class Crowd:
             if r is not None and r.status == 303:
                 # The login page sends everyone to /account, which the server refuses to the admin (403): a fault of
                 # bank/pages/auth.py that proof/test_bank_crowd.py holds as an expected failure. Counted, not hidden.
-                r = self.once(u, stats, "GET", r.header("Location"), expect=(403,) if u.kind == "admin" else ())
+                r = self.once(u, stats, "GET", r.header("Location"), expect=())
             if "sid" not in u.cookies:
                 stats.found("a login gave no session", u, "POST /login")
                 return

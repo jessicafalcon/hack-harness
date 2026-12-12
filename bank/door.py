@@ -23,6 +23,7 @@ which are checked here.
 from __future__ import annotations
 
 import re
+import threading
 import time
 from dataclasses import dataclass
 
@@ -77,6 +78,7 @@ class Door:
         self._master = master
         self.store = store
         self._sleep = sleep
+        self._signup_lock, self._signups_under_way = threading.Lock(), 0
         self.reference_ibans: list[str] = []  # the bank's own (the team's): what the master bank's sign-up call is given
 
     # --- who ----------------------------------------------------------------
@@ -165,14 +167,26 @@ class Door:
             raise Invalid("That username is taken.")
         # The master bank allows this bank 200 sign-ups in all. Only sign-ups that went through are counted, for
         # the whole bank and never per address or per visitor, so a refused or mistyped form uses nothing up.
-        if self.store.count("signed_up", "done", SIGNUP_WINDOW_SECONDS) >= SIGNUPS_PER_WINDOW:
-            self.store.log(username, "", "sign_up", "", "denied", "the pace of sign-ups")
-            raise Invalid("Many people are signing up right now. Please try again in a few minutes.")
         if not self.reference_ibans:
             self.store.log(username, "", "sign_up", "", "denied", "the bank has no reference IBAN of its own")
             raise Invalid("Sign-up is not available right now. Please try again later.")
-        new = self._master.signup(username, display_name.strip(), address.strip(), phone.strip(), self.reference_ibans[0])
-        self.store.log(username, catalogue.SIGNUP_ROLE, "signed_up", "", "done")
+        # A place is taken before the master bank is asked, and those under way count too: sign-ups made at the
+        # same moment cannot all pass the count (found by the crowd, t411).
+        with self._signup_lock:
+            done = self.store.count("signed_up", "done", SIGNUP_WINDOW_SECONDS)
+            if done + self._signups_under_way >= SIGNUPS_PER_WINDOW:
+                self.store.log(username, "", "sign_up", "", "denied", "the pace of sign-ups")
+                raise Invalid("Many people are signing up right now. Please try again in a few minutes.")
+            self._signups_under_way += 1
+        try:
+            new = self._master.signup(username, display_name.strip(), address.strip(), phone.strip(), self.reference_ibans[0])
+            with self._signup_lock:
+                self.store.log(username, catalogue.SIGNUP_ROLE, "signed_up", "", "done")
+                self._signups_under_way -= 1
+        except BaseException:
+            with self._signup_lock:
+                self._signups_under_way -= 1
+            raise
         self.store.put_user(username, catalogue.SIGNUP_ROLE, hash_password(password), new["user_id"], new["account_id"],
                             new["iban"], display_name.strip(), "signup")
         return _who(self.store.user(username))

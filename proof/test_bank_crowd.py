@@ -1,9 +1,7 @@
 """Proof for the crowd on the bank (suite/bank_crowd.py): many users at once, in one process, on the stand-in master
 bank. No model, no network, no key. Small and short here; the script runs the same checks at any size.
 
-Two faults of the bank that the crowd found are held at the end as expected failures (`xfail(strict=True)`): each
-test says what should be true, fails today, and turns the proof red the day the fault is put right and the mark is
-still there.
+The two faults of the bank that the crowd found (t411) were put right in t420: the tests at the end now hold them.
 """
 
 import threading
@@ -162,10 +160,8 @@ def test_money_that_appears_or_a_transfer_booked_twice_fails_the_run():
     assert r.money_conserved and not r.booked_once and not r.ok
 
 
-# --- two faults of the bank that the crowd found: expected failures until they are put right ------------------
+# --- two faults of the bank that the crowd found (t411), put right in t420 ------------------------------------
 
-@pytest.mark.xfail(strict=True, reason="bank/pages/auth.py, log_in: the admin is sent to /account after a login, which the "
-                                       "server refuses to the admin (403 'Not allowed'); found by the crowd, t411")
 def test_the_admin_lands_on_a_page_it_may_see_after_logging_in():
     t = make_bank()
     b = t.browser()
@@ -173,9 +169,6 @@ def test_the_admin_lands_on_a_page_it_may_see_after_logging_in():
     assert r.status == 200
 
 
-@pytest.mark.xfail(strict=True, reason="bank/door.py, Door.sign_up: the pace of sign-ups is counted before the master bank is "
-                                       "called and written down after it, so sign-ups made at the same moment all pass the "
-                                       "count; found while reading for the crowd, t411")
 def test_sign_ups_made_at_the_same_moment_stay_within_the_pace():
     t = make_bank()
     inner, lock = t.standin.request, threading.Lock()
