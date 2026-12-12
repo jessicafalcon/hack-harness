@@ -2315,7 +2315,19 @@
     "proof/test_bank_signup.py"
    ],
    "status": "released"
+  },
+  {
+   "id": "t399",
+   "owner": "jessica-8",
+   "scope": [
+    "bank/__main__.py",
+    "bank/door.py",
+    "bank/pages/signup.py",
+    "notes/jessica-8/",
+    "proof/test_bank_signup.py"
+   ],
+   "status": "open"
   }
  ],
- "version": 398
+ "version": 399
 }
