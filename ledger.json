@@ -22,7 +22,7 @@
   }
  ],
  "halted": [],
- "head": "5bb1601c2381ead366f8e14bdd902f6a2d6d9f40",
+ "head": "398034db2e372b7bbb4cf470033169c7e94d35bf",
  "outside": [
   {
    "by": "jessica",
@@ -31,7 +31,7 @@
    "version": 343
   }
  ],
- "positions": 182,
+ "positions": 183,
  "tasks": [
   {
    "id": "t1",
@@ -2451,8 +2451,8 @@
     "notes/jessica-8/",
     "proof/test_bank_suspended.py"
    ],
-   "status": "open"
+   "status": "landed"
   }
  ],
- "version": 418
+ "version": 419
 }
