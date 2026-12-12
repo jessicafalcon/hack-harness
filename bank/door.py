@@ -30,6 +30,17 @@ operation, from the file each time, so a change applies to the next request with
 
 Each such refusal is an `Invalid` (a sentence for the user) and one audit line, decision "denied", detail
 "safe mode: <level>". A missing file is normal; a file that cannot be trusted is off, as ops/mode.py reads it.
+
+What the audit table says (t444). "allowed" is the policy's yes, written before the master bank is asked: at the
+proposal and again at the confirmation. After the master bank ACCEPTED a write, `_done` adds one line more:
+
+    store.log(<actor's username>, <actor's role>, <operation>, <target username>, "done")      (no detail)
+
+`<operation>` is the name the policy was asked under: send_transfer, pay_invoice, schedule_transfer,
+modify_scheduled_transfer, update_profile, upload_document, create_account, change_category, change_limit,
+change_status, delete_account. The actor is the session's user; the target is the user whose account or record was
+changed (the client an advisor acted for, the user an admin changed). A write the master bank refused, or did not
+answer, has no "done" line. `invoice_paid` / "done" (target: the document) and `signed_up` / "done" stay as they were.
 """
 
 from __future__ import annotations
@@ -170,6 +181,11 @@ class Door:
         if not decision:
             raise Denied(decision.reason)
         return actor, target
+
+    def _done(self, session: Session | None, operation: str, target: str) -> None:
+        """The master bank accepted this write: one line that says so (the contract at the top of this file)."""
+        actor = self.actor(session)
+        self.store.log(actor.username if actor else "", actor.role if actor else "", operation, target, "done")
 
     def _for_subject(self, session: Session | None, operation: str) -> Who:
         """The usual case: an operation on the account of the user acted for."""
@@ -384,6 +400,8 @@ class Door:
             self.store.clear_proposal(session.sid)
             raise
         self.store.clear_proposal(session.sid)
+        if p["operation"] not in ("schedule_transfer", "modify_scheduled_transfer"):  # those two say so themselves
+            self._done(session, p["operation"], s.username)
         if p["operation"] == "pay_invoice" and source and not source.startswith("invoice:"):
             self.store.log(s.username, s.role, "invoice_paid", source, "done")
         return sent
@@ -453,7 +471,9 @@ class Door:
             raise Invalid("Choose weekly or monthly.")
         self._within_limit(s, minor)
         due = next_due or time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() + 86400))
-        return self._master.schedule(s.username, s.account_id, iban, minor, frequency, due)
+        out = self._master.schedule(s.username, s.account_id, iban, minor, frequency, due)
+        self._done(session, "schedule_transfer", s.username)
+        return out
 
     def scheduled_change(self, session, scheduled_id: str, to_iban: str | None = None, amount=None, frequency: str | None = None,
                          status: str | None = None) -> dict:
@@ -474,8 +494,10 @@ class Door:
             raise Invalid("Choose weekly or monthly.")
         if minor:
             self._within_limit(s, minor)
-        return self._master.scheduled_change(s.username, scheduled_id, mine[scheduled_id]["version"], to_iban=iban,
-                                             amount_minor=minor, frequency=frequency or None, status=status or None)
+        out = self._master.scheduled_change(s.username, scheduled_id, mine[scheduled_id]["version"], to_iban=iban,
+                                            amount_minor=minor, frequency=frequency or None, status=status or None)
+        self._done(session, "modify_scheduled_transfer", s.username)
+        return out
 
     # --- profile ----------------------------------------------------------------------
     def profile(self, session) -> dict:
@@ -491,7 +513,9 @@ class Door:
         for attempt in (1, 2):
             version = self._master.profile(s.username, s.user_id)["version"]
             try:
-                return self._master.profile_change(s.username, s.user_id, version, address, phone)
+                out = self._master.profile_change(s.username, s.user_id, version, address, phone)
+                self._done(session, "update_profile", s.username)
+                return out
             except MasterError as e:
                 if e.code != "version" or attempt == 2:
                     raise
@@ -516,7 +540,9 @@ class Door:
             raise Invalid("The document is empty.")
         if len(content.encode()) > catalogue.MASTER_BANK_CAPS["document_bytes"]:
             raise Invalid("The document is too large (2 MiB at most).")
-        return self._master.document_add(s.username, s.user_id, (label or "Document").strip()[:120], content)
+        out = self._master.document_add(s.username, s.user_id, (label or "Document").strip()[:120], content)
+        self._done(session, "upload_document", s.username)
+        return out
 
     # --- the advisor ----------------------------------------------------------------------
     def clients(self, session) -> list[Who]:
@@ -573,6 +599,7 @@ class Door:
             raise Invalid("Give a password and a category (standard or premium).")
         username = username.strip()
         new = self._master.admin_create(actor.username, username, display_name or username, address or "-", phone or "-", category)
+        self._done(session, "create_account", username)
         role = catalogue.CLIENT_PREMIUM if category == "premium" else catalogue.CLIENT_STANDARD
         self.store.put_user(username, role, hash_password(password), new["user_id"], new["account_id"], new["iban"],
                             display_name or username, "created")
@@ -591,6 +618,7 @@ class Door:
             raise Invalid("That value is not one of the choices.")
         actor, current = self._admin_target(session, operation, username)
         out = self._master.admin_set(actor.username, current["user_id"], what, value, current["version"])
+        self._done(session, operation, username)
         if what == "category":
             self.store.set_role(username, catalogue.CLIENT_PREMIUM if value == "premium" else catalogue.CLIENT_STANDARD)
         if what == "status":
@@ -600,6 +628,7 @@ class Door:
     def admin_close(self, session, username: str) -> dict:
         actor, current = self._admin_target(session, "delete_account", username)
         out = self._master.admin_close(actor.username, current["user_id"], current["version"])
+        self._done(session, "delete_account", username)
         self.store.remove_user(username)
         self._master.forget(username)
         return out
