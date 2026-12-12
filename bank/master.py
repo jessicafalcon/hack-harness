@@ -333,7 +333,8 @@ class Master:
         return _me(self._call(admin, "GET", f"/v1/admin/users/{user_id}"))
 
     def admin_create(self, admin: str, username: str, display_name: str, address: str, phone: str, category: str) -> dict:
-        body = {"username": username, "display_name": display_name, "address": address, "phone": phone, "category": category}
+        body = {"username": username, "display_name": display_name, "address": address, "phone": phone,
+                "category": category.upper()}  # in capitals, or the master bank refuses (seen live, t413)
         return self._new_user(username, self._call(admin, "POST", "/v1/admin/users", body))
 
     def admin_set(self, admin: str, user_id: str, what: str, value, version: int) -> dict:

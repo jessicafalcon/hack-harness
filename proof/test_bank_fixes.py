@@ -86,3 +86,18 @@ def test_a_refused_confirm_uses_the_proposal_up():
     with pytest.raises(MasterError):
         t.door.confirm(me)  # over the limit of the window
     assert t.door.pending(me) is None
+
+
+def test_a_new_users_category_goes_to_the_master_bank_in_capitals():
+    """Seen live (t413): the master bank refuses a user created with the category in lower case."""
+    t = make_bank()
+    seen, real = [], t.standin.request
+
+    def watch(token, method, path, body=None, idem=None):
+        if method == "POST" and path == "/v1/admin/users":
+            seen.append(body["category"])
+        return real(token, method, path, body, idem)
+
+    t.standin.request = watch
+    t.door.admin_create(t.session("admin1"), "made.one", "a stand-in password", "Made One", "1 rue X", "0102", "premium")
+    assert seen == ["PREMIUM"]

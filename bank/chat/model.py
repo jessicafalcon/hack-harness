@@ -24,7 +24,7 @@ import sys
 
 MODEL = "claude-opus-5-5"   # confirmed by Jessica 2026-12-12 (t346)
 EFFORT = "low"
-TIMEOUT = 20.0              # seconds for one question; the chatbot must answer within 60
+TIMEOUT = 12.0              # seconds for one question; the chatbot must answer within 60
 FALLBACK_BETA = "server-side-fallback-2026-07-01"
 TEXT_CHARS = 20_000         # the most of a message or document handed to the model (rule 12)
 NONE = "none_of_these"
@@ -149,6 +149,7 @@ class AnthropicModel:
 PER_ASKER, PER_ASKER_SECONDS = 15, 10 * 60       # one user, or one visitor's browser
 VISITORS, VISITORS_SECONDS = 20, 60              # every visitor together: a visitor makes a new browser for free
 TOTAL, TOTAL_SECONDS = 1500, 90 * 60             # the whole bank, about one half
+MESSAGE_SECONDS = 10.0                           # one message's stopwatch: no new question to the model after this
 
 
 class Capped:
@@ -168,14 +169,17 @@ class Capped:
         self._asker: dict[str, list[float]] = {}
         self._visitors: list[float] = []
         self._total: list[float] = []
-        self.refused = {"asker": 0, "visitors": 0, "total": 0}
+        self.refused = {"asker": 0, "visitors": 0, "total": 0, "late": 0}
 
     def enter(self, key: str, visitor: bool) -> None:
-        self._who.key, self._who.visitor = key, visitor
+        self._who.key, self._who.visitor, self._who.since = key, visitor, self._clock()
 
     def _allow(self) -> bool:
         key, visitor = getattr(self._who, "key", ""), getattr(self._who, "visitor", True)
         now = self._clock()
+        if now - getattr(self._who, "since", now) > MESSAGE_SECONDS:  # this message has waited long enough already
+            self.refused["late"] += 1
+            return False
         with self._lock:
             mine = [t for t in self._asker.get(key, []) if t > now - PER_ASKER_SECONDS]
             self._visitors = [t for t in self._visitors if t > now - VISITORS_SECONDS]

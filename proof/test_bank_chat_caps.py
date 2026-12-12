@@ -87,3 +87,15 @@ def test_past_a_count_the_chatbot_still_answers_and_what_code_routes_is_never_co
     assert set(statuses) == {200} and 0 < inner.calls <= m.PER_ASKER
     v = t.browser()
     assert v.post("/chat", {"message": "tell me something about banks in general please"}).status == 200
+
+
+def test_a_message_that_has_already_waited_ten_seconds_asks_the_model_nothing_more():
+    c, inner, clock = capped()
+    c.enter("ann", False)
+    assert c.intent("x", ("a",)) is None and inner.calls == 1     # the first question is asked
+    clock.now += m.MESSAGE_SECONDS + 1                            # it was slow
+    assert c.answer("q", "f", []) is None and inner.calls == 1    # so the second is not
+    assert c.refused["late"] == 1
+    c.enter("ann", False)                                          # the next message starts a new stopwatch
+    assert c.answer("q", "f", []) == "a stand-in answer"
+    assert m.TIMEOUT + m.MESSAGE_SECONDS <= 25

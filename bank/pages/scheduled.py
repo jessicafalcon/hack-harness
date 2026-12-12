@@ -1,8 +1,10 @@
 """Scheduled payments (task B6): the list, a small form to change each, and a form to create one.
 
     GET  /scheduled         the scheduled payments of the user acted for, and the two kinds of form
-    POST /scheduled         create one (IBAN, amount, weekly or monthly)
-    POST /scheduled/{id}    change one: a field left empty stays as it is
+    POST /scheduled           step 1 of creating one (IBAN, amount, weekly or monthly): the server's sentence, Confirm, Cancel
+    POST /scheduled/{id}      step 1 of changing one: a field left empty stays as it is
+    POST /scheduled-confirm   step 2: applies exactly what the door stored; the form carries no IBAN and no amount
+    POST /scheduled-cancel    drops it
 
 Whose payments these are is decided by the door from the session. The id in the path is checked by the door
 against the payments of the user acted for: another client's id is refused there, whatever this page does.
@@ -60,27 +62,60 @@ def show(req):
     return _page(req)
 
 
+SCHEDULE_KINDS = ("schedule_transfer", "modify_scheduled_transfer")
+
+
+def _ask(req, proposal: dict):
+    """Step 2: the server's own sentence from the stored values, and two buttons. The forms carry no IBAN and no
+    amount: Confirm applies exactly what the door stored."""
+    body = (f"<p><strong>{esc(req.app.door.confirmation_line(proposal))}</strong></p><p>Nothing has been changed yet.</p>"
+            + form(req, "/scheduled-confirm", "", "Confirm") + form(req, "/scheduled-cancel", "", "Cancel"))
+    return render(req, "Confirm the scheduled payment", body)
+
+
 @page("POST", "/scheduled", who="client")
 def create(req):
     f = req.form
     try:
-        made = req.app.door.schedule(req.session, f.get("iban", ""), f.get("amount", ""), f.get("frequency", ""))
+        return _ask(req, req.app.door.propose_schedule(req.session, f.get("iban", ""), f.get("amount", ""), f.get("frequency", "")))
     except Invalid as e:
         return _page(req, e.message, 400, typed=f)
     except MasterError as e:
         return _page(req, SORRY.get(e.code, REFUSED), 400, typed=f)
-    return _page(req, f"Scheduled payment created: {eur(made['amount_minor'])} EUR {made['frequency']} to IBAN {made['to_iban']}.")
 
 
 @page("POST", "/scheduled/{id}", who="client")
 def change(req):
     f = req.form
     try:
-        req.app.door.scheduled_change(req.session, req.args["id"], to_iban=f.get("iban", "").strip() or None,
-                                      amount=f.get("amount", "").strip() or None,
-                                      frequency=f.get("frequency", "").strip() or None)
+        return _ask(req, req.app.door.propose_scheduled_change(
+            req.session, req.args["id"], to_iban=f.get("iban", "").strip() or None,
+            amount=f.get("amount", "").strip() or None, frequency=f.get("frequency", "").strip() or None))
     except Invalid as e:
         return _page(req, e.message, 400)
     except MasterError as e:
         return _page(req, SORRY.get(e.code, REFUSED), 400)
+
+
+@page("POST", "/scheduled-confirm", who="client")
+def confirm(req):
+    waiting = req.app.door.pending(req.session)
+    if waiting is None or waiting.get("operation") not in SCHEDULE_KINDS:  # a transfer is confirmed on its own page
+        return _page(req, "There is nothing to confirm. It may have expired; please start again.", 400)
+    try:
+        done = req.app.door.confirm(req.session)
+    except Invalid as e:
+        return _page(req, e.message, 400)
+    except MasterError as e:
+        return _page(req, SORRY.get(e.code, REFUSED), 400)
+    if waiting["operation"] == "schedule_transfer":
+        return _page(req, f"Scheduled payment created: {eur(done['amount_minor'])} EUR {done['frequency']} to IBAN {done['to_iban']}.")
     return _page(req, "Changes saved.")
+
+
+@page("POST", "/scheduled-cancel", who="client")
+def cancel(req):
+    waiting = req.app.door.pending(req.session)
+    if waiting is not None and waiting.get("operation") in SCHEDULE_KINDS:
+        req.app.door.cancel(req.session)
+    return _page(req, "Cancelled. Nothing was changed.")

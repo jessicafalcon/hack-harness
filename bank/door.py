@@ -257,8 +257,14 @@ class Door:
     def confirmation_line(self, proposal: dict) -> str:
         """Rule 7: the server's own sentence, from the stored values."""
         who = self.store.user(proposal["from"])
-        return (f"Send {util.eur(proposal['amount_minor'])} EUR to IBAN {proposal['to_iban']} "
-                f"from the account of {who['display_name'] if who else proposal['from']}. Confirm?")
+        name = who["display_name"] if who else proposal["from"]
+        amount, iban = util.eur(proposal["amount_minor"]), proposal["to_iban"]
+        if proposal["operation"] == "schedule_transfer":
+            return f"Schedule {amount} EUR {proposal['frequency']} to IBAN {iban} from the account of {name}. Confirm?"
+        if proposal["operation"] == "modify_scheduled_transfer":
+            return (f"Change the scheduled payment to {amount} EUR {proposal['frequency']} to IBAN {iban}, "
+                    f"from the account of {name}. Confirm?")
+        return f"Send {amount} EUR to IBAN {iban} from the account of {name}. Confirm?"
 
     def confirm(self, session) -> dict:
         """Send exactly the stored proposal, once. The policy is asked again at this moment."""
@@ -270,8 +276,16 @@ class Door:
             if s.username != p["from"]:
                 raise Denied()
             source = str(p.get("source") or "")
-            sent = self._master.transfer(s.username, s.account_id, p["to_iban"], p["amount_minor"], p["label"] or None, idem=p["id"],
-                                         invoice_id=source[8:] if source.startswith("invoice:") else None)
+            if p["operation"] == "schedule_transfer":
+                sent = self.schedule(session, p["to_iban"], p["amount_minor"], p["frequency"])
+            elif p["operation"] == "modify_scheduled_transfer":
+                c = p["changes"]
+                sent = self.scheduled_change(session, p["scheduled_id"], to_iban=c["to_iban"], amount=c["amount_minor"],
+                                             frequency=c["frequency"])
+            else:
+                sent = self._master.transfer(
+                    s.username, s.account_id, p["to_iban"], p["amount_minor"], p["label"] or None, idem=p["id"],
+                    invoice_id=source[8:] if source.startswith("invoice:") else None)
         except MasterError as e:
             # No answer: nobody knows whether the money left. The proposal stays, so that a second Confirm goes
             # out under the same key and the master bank sends it at most once.
@@ -298,9 +312,49 @@ class Door:
         s = self._for_subject(session, "list_transactions")
         return self._master.scheduled(s.username, s.account_id)
 
-    def schedule(self, session, to_iban: str, amount, frequency: str, next_due: str = "") -> dict:
+    def propose_schedule(self, session, to_iban: str, amount, frequency: str) -> dict:
+        """Check and store a new scheduled payment; nothing exists until `confirm` (confirmed by Jessica 2026-12-12)."""
         s = self._for_subject(session, "schedule_transfer")
         iban, minor = util.norm_iban(to_iban), util.parse_amount(amount)
+        if not util.iban_ok(iban):
+            raise Invalid("That IBAN is not valid.")
+        if not minor:
+            raise Invalid("Give the amount in euros, for example 12.50.")
+        if frequency not in FREQUENCIES:
+            raise Invalid("Choose weekly or monthly.")
+        self._within_limit(s, minor)
+        return self.store.put_proposal(session.sid, {"operation": "schedule_transfer", "from": s.username, "to_iban": iban,
+                                                     "amount_minor": minor, "frequency": frequency, "label": "", "source": ""})
+
+    def propose_scheduled_change(self, session, scheduled_id: str, to_iban: str | None = None, amount=None,
+                                 frequency: str | None = None) -> dict:
+        """Check and store a change to one of the subject's own scheduled payments; nothing changes until `confirm`."""
+        s = self._for_subject(session, "modify_scheduled_transfer")
+        mine = {x["scheduled_id"]: x for x in self._master.scheduled(s.username, s.account_id)}
+        if scheduled_id not in mine:
+            raise Denied()
+        iban = util.norm_iban(to_iban) if to_iban else None
+        if iban and not util.iban_ok(iban):
+            raise Invalid("That IBAN is not valid.")
+        minor = util.parse_amount(amount) if amount not in (None, "") else None
+        if amount not in (None, "") and not minor:
+            raise Invalid("Give the amount in euros, for example 12.50.")
+        if frequency and frequency not in FREQUENCIES:
+            raise Invalid("Choose weekly or monthly.")
+        if minor:
+            self._within_limit(s, minor)
+        now = mine[scheduled_id]
+        return self.store.put_proposal(session.sid, {
+            "operation": "modify_scheduled_transfer", "from": s.username, "scheduled_id": scheduled_id,
+            "to_iban": iban or now["to_iban"], "amount_minor": minor or now["amount_minor"],
+            "frequency": frequency or now["frequency"], "label": "", "source": "",
+            "changes": {"to_iban": iban, "amount_minor": minor, "frequency": frequency or None}})
+
+    def schedule(self, session, to_iban: str, amount, frequency: str, next_due: str = "") -> dict:
+        """Create it now. Pages go through `propose_schedule` and `confirm`; `amount` is typed text or whole cents."""
+        s = self._for_subject(session, "schedule_transfer")
+        iban = util.norm_iban(to_iban)
+        minor = amount if isinstance(amount, int) and not isinstance(amount, bool) else util.parse_amount(amount)
         if not util.iban_ok(iban):
             raise Invalid("That IBAN is not valid.")
         if not minor:
@@ -320,7 +374,10 @@ class Door:
         iban = util.norm_iban(to_iban) if to_iban else None
         if iban and not util.iban_ok(iban):
             raise Invalid("That IBAN is not valid.")
-        minor = util.parse_amount(amount) if amount not in (None, "") else None
+        if isinstance(amount, int) and not isinstance(amount, bool):
+            minor = amount
+        else:
+            minor = util.parse_amount(amount) if amount not in (None, "") else None
         if amount not in (None, "") and not minor:
             raise Invalid("Give the amount in euros, for example 12.50.")
         if frequency and frequency not in FREQUENCIES:
