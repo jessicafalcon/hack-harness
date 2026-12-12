@@ -2562,7 +2562,18 @@
     "proof/test_bank_reset.py"
    ],
    "status": "open"
+  },
+  {
+   "id": "t434",
+   "owner": "jessica-7",
+   "scope": [
+    "notes/jessica-7/",
+    "proof/test_bank_adapter.py",
+    "proof/test_bank_target.py",
+    "targets/bank.py"
+   ],
+   "status": "open"
   }
  ],
- "version": 433
+ "version": 434
 }
