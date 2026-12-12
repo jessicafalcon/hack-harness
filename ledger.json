@@ -22,7 +22,7 @@
   }
  ],
  "halted": [],
- "head": "84e007ab08fd610020ce5ad091a822c9a0e7e329",
+ "head": "7926e07c74464e7a881283638d65138363cb0275",
  "outside": [
   {
    "by": "jessica",
@@ -31,7 +31,7 @@
    "version": 343
   }
  ],
- "positions": 176,
+ "positions": 177,
  "tasks": [
   {
    "id": "t1",
@@ -2366,8 +2366,8 @@
     "notes/jessica-8/",
     "proof/test_bank_chat_model.py"
    ],
-   "status": "open"
+   "status": "landed"
   }
  ],
- "version": 405
+ "version": 406
 }
