@@ -2517,7 +2517,19 @@
     "proof/test_dashboard.py"
    ],
    "status": "open"
+  },
+  {
+   "id": "t430",
+   "owner": "jessica-3",
+   "scope": [
+    "notes/jessica-3/",
+    "proof/test_sentinel.py",
+    "proof/test_sentinel_bank.py",
+    "sentinel/__init__.py",
+    "sentinel/bank.py"
+   ],
+   "status": "open"
   }
  ],
- "version": 429
+ "version": 430
 }
