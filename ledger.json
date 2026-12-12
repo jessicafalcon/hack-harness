@@ -22,7 +22,7 @@
   }
  ],
  "halted": [],
- "head": "bca999efce737f3d46cadfdae94182d5eedab578",
+ "head": "022a696c05fd372ff169c33e5c5bd267a83c2e6b",
  "outside": [
   {
    "by": "jessica",
@@ -31,7 +31,7 @@
    "version": 343
   }
  ],
- "positions": 152,
+ "positions": 153,
  "tasks": [
   {
    "id": "t1",
@@ -2020,8 +2020,8 @@
     "email20h31.txt",
     "notes/jessica-8/"
    ],
-   "status": "open"
+   "status": "landed"
   }
  ],
- "version": 344
+ "version": 345
 }
