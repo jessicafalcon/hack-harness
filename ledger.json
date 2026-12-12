@@ -2113,7 +2113,17 @@
     "proof/test_bank_chat_engine.py"
    ],
    "status": "open"
+  },
+  {
+   "id": "t361",
+   "owner": "jessica-1",
+   "scope": [
+    "bank/pages/signup.py",
+    "notes/jessica-1/",
+    "proof/test_bank_signup.py"
+   ],
+   "status": "open"
   }
  ],
- "version": 360
+ "version": 361
 }
