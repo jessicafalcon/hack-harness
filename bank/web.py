@@ -19,6 +19,8 @@ What the server does for every request, so that a page does not have to:
   form token (`form(...)` puts it in);
 - `Denied` becomes a plain "not allowed" page, `Invalid` and a refusal of the master bank a page with one sentence;
   any other error a plain error page, with nothing of the error in it;
+- with safe mode at `off` (ops/mode.py, asked of the door) every page but /health is one plain sentence: the bank is
+  closed for maintenance; no page runs and no model is asked;
 - every answer is scanned for a token (rule 15) and replaced by a plain error if one is found;
 - no answer is cached, framed or given a script from elsewhere.
 
@@ -216,7 +218,9 @@ class App:
         if hasattr(self.model, "enter"):  # the model's counts are per user, or per browser for a visitor
             self.model.enter(session.username if session else "visitor:" + visitor, session is None)
         try:
-            resp = self._answer(req, headers, body)
+            closed = self.door.closed_sentence() if url.path != "/health" else None  # safe mode off (bank/door.py)
+            # Closed: no page runs and the chatbot's model is not asked. Not a 5xx: the site is up and says so.
+            resp = self._plain(200, closed) if closed else self._answer(req, headers, body)
         except Denied:
             resp = render(req, "Not allowed", "<p>You cannot do that.</p>", status=403)
         except Invalid as e:

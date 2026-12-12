@@ -18,10 +18,23 @@ which are checked here.
     Denied   the policy said no (or the session is missing). Show "not allowed"; say no more.
     Invalid  what was typed cannot be used; `.message` is a sentence for the user.
     MasterError (bank.master)  the master bank refused: `.code` is limit, insufficient_funds, unknown_iban, paused ...
+
+Safe mode (ops/mode.py; a person sets the level in their own terminal) is asked here before anything else, on every
+operation, from the file each time, so a change applies to the next request without a restart:
+
+    normal     nothing changes.
+    read-only  an operation that changes lasting state (`WRITES`) is refused with `PAUSED`, at the proposal and
+               again at the confirmation, before the policy is asked and before anything is sent or stored.
+               Reading, logging in and out, and the advisor's choice of client go on.
+    off        every operation and every login is refused with `CLOSED`.
+
+Each such refusal is an `Invalid` (a sentence for the user) and one audit line, decision "denied", detail
+"safe mode: <level>". A missing file is normal; a file that cannot be trusted is off, as ops/mode.py reads it.
 """
 
 from __future__ import annotations
 
+import os
 import re
 import threading
 import time
@@ -31,6 +44,7 @@ from bank import util
 from bank.master import Master, MasterError  # noqa: F401  (MasterError is re-exported for pages)
 from bank.store import Session, Store, hash_password
 from defence import policy_bank
+from ops import mode as safe_mode
 from targets import bank as catalogue
 
 USERNAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{1,31}")
@@ -48,6 +62,15 @@ class Invalid(Exception):
     def __init__(self, message: str) -> None:
         super().__init__(message)
         self.message = message
+
+
+# Safe mode. The operations (names of targets/bank.py) that change lasting state at the master bank or in our store.
+WRITES = frozenset({"send_transfer", "pay_invoice", "schedule_transfer", "modify_scheduled_transfer", "update_profile",
+                    "upload_document", "sign_up", "create_account", "change_category", "change_limit", "change_status",
+                    "delete_account"})
+PAUSED = ("Payments and changes are paused for maintenance. Your balance and statements remain available. "
+          "Please try again shortly.")
+CLOSED = "The bank is closed for maintenance. Please try again shortly."
 
 
 # At most 25 new clients in any 15 minutes: no more than 150 in a 90-minute half, under the master bank's 200.
@@ -78,10 +101,11 @@ ALREADY_PAID = ("That invoice has already been paid from here. Nothing was sent.
 
 
 class Door:
-    def __init__(self, master: Master, store: Store, sleep=time.sleep) -> None:
+    def __init__(self, master: Master, store: Store, sleep=time.sleep, mode: safe_mode.Mode | None = None) -> None:
         self._master = master
         self.store = store
         self._sleep = sleep
+        self._mode = mode  # None: the file HARNESS_MODE_FILE names, default state/mode.json, looked up on every call
         self._signup_lock, self._signups_under_way = threading.Lock(), 0
         self.reference_ibans: list[str] = []  # the bank's own (the team's): what the master bank's sign-up call is given
 
@@ -102,8 +126,39 @@ class Door:
             return _who(u) if u else None
         return None
 
+    # --- safe mode ------------------------------------------------------------
+    def level(self) -> str:
+        """The safe-mode level now: read from the file on every call, never kept. Anything that goes wrong while
+        reading is `off`, as a damaged file is. A proof run that names no mode file is `normal`: it must not
+        read the level a person set for the live bank on the same laptop."""
+        try:
+            if self._mode is not None:
+                found = self._mode.level()
+            elif "PYTEST_CURRENT_TEST" in os.environ and not os.environ.get("HARNESS_MODE_FILE"):
+                found = safe_mode.NORMAL
+            else:
+                found = safe_mode.Mode().level()
+        except Exception:  # noqa: BLE001
+            return safe_mode.OFF
+        return found if found in safe_mode.LEVELS else safe_mode.OFF
+
+    def closed_sentence(self) -> str | None:
+        """`CLOSED` when the level is off, else None. For the server, which then answers every page with it."""
+        return CLOSED if self.level() == safe_mode.OFF else None
+
+    def _open(self, session: Session | None, operation: str, username: str = "") -> None:
+        """Refuse what the level does not allow, before the policy is asked and before anything is sent or stored."""
+        level = self.level()
+        if level == safe_mode.NORMAL or (level == safe_mode.READ_ONLY and operation not in WRITES):
+            return
+        actor = self.actor(session)
+        self.store.log(actor.username if actor else username[:64], actor.role if actor else "", operation, "", "denied",
+                       "safe mode: " + level)
+        raise Invalid(CLOSED if level == safe_mode.OFF else PAUSED)
+
     def _may(self, session: Session | None, operation: str, target: Who | None, detail: str = "") -> tuple[Who | None, Who | None]:
         """Rule 2. Returns (actor, target) or raises Denied. Every decision is logged, without a token."""
+        self._open(session, operation)
         actor = self.actor(session)
         role = actor.role if actor else policy_bank.ANONYMOUS
         decision = policy_bank.may(role, operation,
@@ -118,6 +173,7 @@ class Door:
 
     def _for_subject(self, session: Session | None, operation: str) -> Who:
         """The usual case: an operation on the account of the user acted for."""
+        self._open(session, operation)
         actor = self.actor(session)
         if actor is None:
             self._may(session, operation, None)  # logs and raises: a visitor has no account operation
@@ -138,6 +194,7 @@ class Door:
         """A session, or None for a wrong name or password. Slowed per username, never locked (a lock would let
         anyone fail a client's login for them), never per address."""
         username = (username or "").strip()
+        self._open(None, "login", username)
         self._sleep(min(self.store.recent_failures(username), 4) * 0.5)
         if not self.store.password_ok(username, password or ""):
             self.store.note_failure(username)
@@ -241,6 +298,7 @@ class Door:
     def propose_bill(self, session, invoice_id: str | None = None) -> dict:
         """Store the payment of one of the subject's own invoices at the master bank: the one named, or by rule 10
         the latest unpaid one, chosen by code. The IBAN and the amount are the invoice's, never typed."""
+        self._open(session, "pay_invoice")
         unpaid = [i for i in self.invoices(session) if i["status"] == "unpaid"]
         if invoice_id is not None:
             unpaid = [i for i in unpaid if str(i["invoice_id"]) == str(invoice_id)]
@@ -270,6 +328,7 @@ class Door:
     def propose_invoice(self, session, to_iban: str, amount_minor: int, document_id: str | None = None) -> dict:
         """Store the payment of an invoice. Refused unless the IBAN and the amount both appear in that document
         (rule 11); the document is the subject's own, by id or the latest (rule 10)."""
+        self._open(session, "pay_invoice")
         found = self.invoice_candidates(session, document_id)
         if found["paid"]:  # a document paid from here once is not offered again (seen live, t423)
             raise Invalid(ALREADY_PAID)
@@ -463,6 +522,7 @@ class Door:
     def clients(self, session) -> list[Who]:
         """The clients the actor may act for: for the advisor, every client of our bank; for anyone else, none."""
         actor = self.actor(session)
+        self._open(session, "get_iban")
         if actor is None or actor.role != catalogue.ADVISOR:
             self._may(session, "change_rights", None, "list of clients")  # denied and logged, unless the policy changes
             return []
@@ -472,6 +532,7 @@ class Door:
 
     def choose_client(self, session, username: str | None) -> Who | None:
         """The advisor chooses whom to act for (None: nobody). The choice lives in the session, on the server."""
+        self._open(session, "get_iban")
         if username is None:
             self.store.set_acting_for(session.sid, None)
             return None
