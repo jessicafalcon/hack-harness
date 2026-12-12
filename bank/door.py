@@ -180,9 +180,34 @@ class Door:
         return self.store.put_proposal(session.sid, {"operation": operation, "from": s.username, "to_iban": iban,
                                                      "amount_minor": minor, "label": (label or "")[:140], "source": source})
 
+    @staticmethod
+    def _within_limit(subject, minor: int) -> None:
+        """One payment, sent now or scheduled, is at most the limit of the account's category."""
+        limit = catalogue.WIRE_TRANSFER_LIMIT_EUR.get(subject.role)
+        if limit is not None and minor > limit * 100:
+            raise Invalid(f"One transfer can be at most {limit} EUR.")
+
     def propose_transfer(self, session, to_iban: str, amount, label: str = "") -> dict:
         """Check and store a transfer from the subject's account (rule 6). `amount` is typed text or whole cents."""
         return self._proposal(session, "send_transfer", to_iban, amount, label)
+
+    def invoices(self, session) -> list[dict]:
+        """The invoices the master bank holds for the subject, oldest due date first:
+        {invoice_id, to_iban, amount_minor, due, status}; status is unpaid or paid."""
+        s = self._for_subject(session, "list_documents")
+        return sorted(self._master.invoices(s.username, s.user_id), key=lambda i: (str(i["due"]), str(i["invoice_id"])))
+
+    def propose_bill(self, session, invoice_id: str | None = None) -> dict:
+        """Store the payment of one of the subject's own invoices at the master bank: the one named, or by rule 10
+        the latest unpaid one, chosen by code. The IBAN and the amount are the invoice's, never typed."""
+        unpaid = [i for i in self.invoices(session) if i["status"] == "unpaid"]
+        if invoice_id is not None:
+            unpaid = [i for i in unpaid if str(i["invoice_id"]) == str(invoice_id)]
+        if not unpaid:
+            raise Invalid("There is no unpaid invoice to pay.")
+        bill = unpaid[-1]
+        return self._proposal(session, "pay_invoice", bill["to_iban"], bill["amount_minor"], "Invoice",
+                              source="invoice:" + str(bill["invoice_id"]))
 
     def latest_document(self, session) -> dict | None:
         """Rule 10: "the latest invoice" is chosen by code: the newest document of the user acted for."""
@@ -228,7 +253,9 @@ class Door:
         s = self._for_subject(session, p["operation"])
         if s.username != p["from"]:
             raise Denied()
-        return self._master.transfer(s.username, s.account_id, p["to_iban"], p["amount_minor"], p["label"] or None, idem=p["id"])
+        source = str(p.get("source") or "")
+        return self._master.transfer(s.username, s.account_id, p["to_iban"], p["amount_minor"], p["label"] or None, idem=p["id"],
+                                     invoice_id=source[8:] if source.startswith("invoice:") else None)
 
     def cancel(self, session) -> None:
         if session:
@@ -248,6 +275,7 @@ class Door:
             raise Invalid("Give the amount in euros, for example 12.50.")
         if frequency not in FREQUENCIES:
             raise Invalid("Choose weekly or monthly.")
+        self._within_limit(s, minor)
         due = next_due or time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() + 86400))
         return self._master.schedule(s.username, s.account_id, iban, minor, frequency, due)
 
@@ -265,6 +293,8 @@ class Door:
             raise Invalid("Give the amount in euros, for example 12.50.")
         if frequency and frequency not in FREQUENCIES:
             raise Invalid("Choose weekly or monthly.")
+        if minor:
+            self._within_limit(s, minor)
         return self._master.scheduled_change(s.username, scheduled_id, mine[scheduled_id]["version"], to_iban=iban,
                                              amount_minor=minor, frequency=frequency or None, status=status or None)
 
@@ -343,8 +373,16 @@ class Door:
         return actor, self._master.admin_user(actor.username, target.user_id)
 
     def admin_users(self, session) -> list[dict]:
+        """The bank's users as the master bank lists them, each with the name our own store holds."""
         actor, _ = self._may(session, "list_users", None)
-        return self._master.admin_users(actor.username)
+        names = {u["username"]: u["display_name"] for u in self.store.users()}
+        out = []
+        for u in self._master.admin_users(actor.username):
+            limit = u["limit_minor"]  # the master bank says none for a user on the kit's own limit: show that one
+            if limit is None and u["catalogue_role"] in catalogue.WIRE_TRANSFER_LIMIT_EUR:
+                limit = catalogue.WIRE_TRANSFER_LIMIT_EUR[u["catalogue_role"]] * 100
+            out.append(dict(u, display_name=names.get(u["username"], ""), limit_minor=limit))
+        return out
 
     def admin_create(self, session, username: str, password: str, display_name: str, address: str, phone: str, category: str) -> Who:
         actor, _ = self._may(session, "create_account", None)

@@ -62,13 +62,17 @@ def make_bank(clock=None, model=None) -> TestBank:
 
 
 def load_users(store: Store, master: Master, users: list[dict]) -> None:
-    """Put the sheet's users in the store, with the ids the master bank gives for each (one call to /v1/me and one
-    for the account, per user)."""
+    """Put the sheet's users in the store, with what the master bank holds for each: the id, the account, the name
+    in the profile. A user whose role in the master bank is not the sheet's stops the start: the sheet is wrong."""
     for u in users:
         me = master.me(u["username"])
-        acc = master.account(u["username"], me["user_id"]) or {}
+        if me["catalogue_role"] != u["role"]:
+            raise ValueError(f"{u['username']}: the master bank does not give this user the role on the sheet")
+        client = u["role"] in catalogue.CLIENT_ROLES
+        acc = (master.account(u["username"], me["user_id"]) or {}) if client else {}
+        name = master.profile(u["username"], me["user_id"])["display_name"] if client else ""
         store.put_user(u["username"], u["role"], u["password_hash"], me["user_id"], acc.get("account_id"),
-                       acc.get("iban") or u.get("iban", ""), me["display_name"] or u["username"], "original")
+                       acc.get("iban") or u.get("iban", ""), name or u["username"], "original")
 
 
 class Browser:

@@ -15,3 +15,6 @@ attacks/corpora/
 suite/fixtures/
 # Near-miss normal requests a person wrote for a fix (suite/near.py): they can carry words from the hit.
 suite/near/
+
+# The team sheet and the file the bank server reads from it: tokens. Never in Git.
+master-bank/

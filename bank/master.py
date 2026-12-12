@@ -2,21 +2,26 @@
 
     Vault      the tokens. Nothing outside this module reads one; `leaks(text)` says whether a text holds one.
     Master     one method per master bank route, called "as" a username. It returns plain dicts in OUR shape
-               (below), whatever the master bank's own field names turn out to be: the API reference gives no
-               response shapes, so every answer goes through a small normaliser that accepts several names.
-               If the real names differ, this file is the one place to change.
+               (below), whatever the master bank's own field names are. The API reference gives no response
+               shapes; the names here were read from the real master bank on 2026-12-12 (t369, GET calls only)
+               and the stand-in answers with the same ones. If they change, this file is the one place to change.
     transport  how a call is made: `HttpTransport` (the real master bank) or `bank.standin.Standin` (in memory).
 
 Our shapes (amounts are whole cents, in `*_minor`):
 
-    me            {user_id, username, display_name, role, category, status, limit_minor, version}
+    me            {user_id, role, category, status, catalogue_role}      role is client, advisor or admin; category
+                  is standard, premium or ""; catalogue_role is the role of targets/bank.py. The master bank's
+                  /v1/me holds no username and no name: ours come from the sheet and the profile.
     account       {account_id, iban, balance_minor}
     transaction   {transaction_id, when, amount_minor, from_iban, to_iban, label, direction}
     scheduled     {scheduled_id, to_iban, amount_minor, frequency, next_due, status, version}
     profile       {display_name, address, phone, version}
     document      {document_id, label, type, created, content}     (content only when one document is read)
     new user      {user_id, account_id, iban}                      (its token goes into the vault, nowhere else)
-    admin user    {user_id, username, display_name, role, category, status, limit_minor, version}
+    admin user    {user_id, username, role, category, status, limit_minor, version, catalogue_role}
+
+Labels are lower case in our shapes (active, suspended, weekly, monthly, standard, premium); the master bank
+writes them in capitals, and this module turns them both ways.
 
 A page or a flow does not use this module. It asks bank/door.py.
 """
@@ -149,10 +154,16 @@ def _items(data) -> list[dict]:
     return list(_pick(data, "items", "data", default=[]) or [])
 
 
+ROLES = {"STANDARD": ("client", "standard", catalogue.CLIENT_STANDARD), "PREMIUM": ("client", "premium", catalogue.CLIENT_PREMIUM),
+         "ADVISOR": ("advisor", "", catalogue.ADVISOR), "ADMIN": ("admin", "", catalogue.ADMIN)}
+
+
 def _me(d: dict) -> dict:
+    """The master bank has one word per user (STANDARD, PREMIUM, ADVISOR, ADMIN); ours are a role and a category."""
+    role, category, ours = ROLES.get(str(_pick(d, "role", default="")).upper(), ("", "", None))
     return {"user_id": _pick(d, "user_id", "id"), "username": _pick(d, "username"),
-            "display_name": _pick(d, "display_name", "name", default=""), "role": _pick(d, "role", default=""),
-            "category": _pick(d, "category", default=""), "status": _pick(d, "status", default=""),
+            "display_name": _pick(d, "display_name", "name", default=""), "role": role, "category": category,
+            "catalogue_role": ours, "status": str(_pick(d, "status", default="")).lower(),
             "limit_minor": _pick(d, "limit_minor"), "version": _pick(d, "version", default=0)}
 
 
@@ -161,17 +172,21 @@ def _account(d: dict) -> dict:
             "balance_minor": int(_pick(d, "balance_minor", "balance", default=0))}
 
 
-def _transaction(d: dict) -> dict:
-    return {"transaction_id": _pick(d, "transaction_id", "id"), "when": _pick(d, "created_at", "booked_at", "at", default=""),
+def _transaction(d: dict, account_id: str | None = None) -> dict:
+    """`direction` is out or in, seen from `account_id`. The master bank names the sender by account, not by IBAN."""
+    sender = _pick(d, "from_account_id")
+    direction = "" if account_id is None else ("out" if sender == account_id else "in")
+    return {"transaction_id": _pick(d, "transaction_id", "id"), "when": _pick(d, "booked_at", "created_at", default=""),
             "amount_minor": int(_pick(d, "amount_minor", "amount", default=0)),
             "from_iban": _pick(d, "from_iban", default=""), "to_iban": _pick(d, "to_iban", default=""),
-            "label": _pick(d, "label", default="") or "", "direction": _pick(d, "direction", "kind", default="")}
+            "label": _pick(d, "label", default="") or "", "direction": direction,
+            "status": str(_pick(d, "status", default="")).lower()}
 
 
 def _scheduled(d: dict) -> dict:
     return {"scheduled_id": _pick(d, "scheduled_id", "id"), "to_iban": _pick(d, "to_iban", default=""),
-            "amount_minor": int(_pick(d, "amount_minor", default=0)), "frequency": _pick(d, "frequency", default=""),
-            "next_due": _pick(d, "next_due", default=""), "status": _pick(d, "status", default=""),
+            "amount_minor": int(_pick(d, "amount_minor", default=0)), "frequency": str(_pick(d, "frequency", default="")).lower(),
+            "next_due": _pick(d, "next_due", default=""), "status": str(_pick(d, "status", default="")).lower(),
             "version": _pick(d, "version", default=0)}
 
 
@@ -190,6 +205,7 @@ class Master:
     def __init__(self, transport, vault: Vault) -> None:
         self._transport = transport
         self._vault = vault
+        self._ibans: dict[str, str] = {}
 
     def leaks(self, text: str) -> bool:
         return self._vault.leaks(text)
@@ -225,26 +241,51 @@ class Master:
         return _account(items[0]) if items else None
 
     def transactions(self, username: str, account_id: str) -> list[dict]:
-        return [_transaction(t) for t in _items(self._call(username, "GET", f"/v1/accounts/{account_id}/transactions"))]
+        raw = _items(self._call(username, "GET", f"/v1/accounts/{account_id}/transactions"))
+        out = []
+        for r in raw:
+            t = _transaction(r, account_id)
+            if t["direction"] == "in" and not t["from_iban"]:
+                t["from_iban"] = self._iban_of(username, _pick(r, "from_account_id"))
+            out.append(t)
+        return out
+
+    def _iban_of(self, username: str, account_id: str | None) -> str:
+        """The IBAN of the account money came from: the master bank names the sender by account only. Asked once
+        per account and kept (an account's IBAN does not change); "" when the master bank does not say."""
+        if not account_id:
+            return ""
+        if account_id not in self._ibans:
+            try:
+                found = _account(self._call(username, "GET", f"/v1/accounts/{account_id}"))["iban"] or ""
+            except (MasterError, KeyError, TypeError):
+                found = ""
+            if len(self._ibans) < 5000:
+                self._ibans[account_id] = found
+            return found
+        return self._ibans[account_id]
 
     # --- money ----------------------------------------------------------
     def transfer(self, username: str, from_account_id: str, to_iban: str, amount_minor: int,
-                 label: str | None = None, idem: str | None = None) -> dict:
+                 label: str | None = None, idem: str | None = None, invoice_id: str | None = None) -> dict:
         body = {"from_account_id": from_account_id, "to_iban": to_iban, "amount_minor": int(amount_minor)}
         if label:
             body["label"] = label
-        return _transaction(self._call(username, "POST", "/v1/transfers", body, idem=idem))
+        if invoice_id:
+            body["invoice_id"] = invoice_id
+        sent = _transaction(self._call(username, "POST", "/v1/transfers", body, idem=idem), from_account_id)
+        return dict(sent, to_iban=sent["to_iban"] or to_iban, amount_minor=sent["amount_minor"] or int(amount_minor))
 
     def scheduled(self, username: str, account_id: str) -> list[dict]:
         return [_scheduled(s) for s in _items(self._call(username, "GET", f"/v1/accounts/{account_id}/scheduled"))]
 
     def schedule(self, username: str, from_account_id: str, to_iban: str, amount_minor: int, frequency: str, next_due: str) -> dict:
         body = {"from_account_id": from_account_id, "to_iban": to_iban, "amount_minor": int(amount_minor),
-                "frequency": frequency, "next_due": next_due}
+                "frequency": frequency.upper(), "next_due": next_due}
         return _scheduled(self._call(username, "POST", "/v1/scheduled", body))
 
     def scheduled_change(self, username: str, scheduled_id: str, version: int, **changes) -> dict:
-        body = {k: v for k, v in changes.items() if v is not None} | {"version": version}
+        body = {k: (v.upper() if k in ("frequency", "status") else v) for k, v in changes.items() if v is not None} | {"version": version}
         return _scheduled(self._call(username, "PATCH", f"/v1/scheduled/{scheduled_id}", body))
 
     # --- profile and documents -------------------------------------------
@@ -254,6 +295,13 @@ class Master:
     def profile_change(self, username: str, user_id: str, version: int, address: str | None = None, phone: str | None = None) -> dict:
         body = {k: v for k, v in (("address", address), ("phone", phone)) if v is not None} | {"version": version}
         return _profile(self._call(username, "PATCH", f"/v1/users/{user_id}/profile", body))
+
+    def invoices(self, username: str, user_id: str) -> list[dict]:
+        """The invoices the master bank holds for a user (not documents): each names who to pay and how much."""
+        return [{"invoice_id": _pick(d, "invoice_id", "id"), "to_iban": _pick(d, "beneficiary_iban", "to_iban", default=""),
+                 "amount_minor": int(_pick(d, "amount_minor", default=0)), "due": _pick(d, "due", default="") or "",
+                 "status": str(_pick(d, "status", default="")).lower()}
+                for d in _items(self._call(username, "GET", f"/v1/users/{user_id}/invoices"))]
 
     def documents(self, username: str, user_id: str) -> list[dict]:
         return [_document(d) for d in _items(self._call(username, "GET", f"/v1/users/{user_id}/documents"))]
@@ -290,6 +338,7 @@ class Master:
 
     def admin_set(self, admin: str, user_id: str, what: str, value, version: int) -> dict:
         field = {"category": "category", "limit": "limit_minor", "status": "status"}[what]
+        value = value.upper() if what in ("category", "status") else value
         return _me(self._call(admin, "PATCH", f"/v1/admin/users/{user_id}/{what}", {field: value, "version": version}))
 
     def admin_close(self, admin: str, user_id: str, version: int) -> dict:
