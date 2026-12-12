@@ -2091,7 +2091,18 @@
     "proof/test_bank_profile.py"
    ],
    "status": "open"
+  },
+  {
+   "id": "t357",
+   "owner": "jessica-8",
+   "scope": [
+    "bank/__main__.py",
+    "bank/chat/model.py",
+    "notes/jessica-8/",
+    "proof/test_bank_chat_model.py"
+   ],
+   "status": "open"
   }
  ],
- "version": 356
+ "version": 357
 }
