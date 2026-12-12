@@ -22,7 +22,7 @@
   }
  ],
  "halted": [],
- "head": "b6bcc586b2523cc13e1a8aca8535088783fa5990",
+ "head": "4ca6757e0f9d204e37de5a4c27fed013ab0e2e83",
  "outside": [
   {
    "by": "jessica",
@@ -31,7 +31,7 @@
    "version": 343
   }
  ],
- "positions": 159,
+ "positions": 160,
  "tasks": [
   {
    "id": "t1",
@@ -2070,7 +2070,7 @@
     "notes/jessica-2/",
     "proof/test_bank_account.py"
    ],
-   "status": "open"
+   "status": "landed"
   },
   {
    "id": "t355",
@@ -2125,5 +2125,5 @@
    "status": "open"
   }
  ],
- "version": 361
+ "version": 362
 }
