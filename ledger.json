@@ -2081,7 +2081,17 @@
     "proof/test_bank_auth.py"
    ],
    "status": "open"
+  },
+  {
+   "id": "t356",
+   "owner": "jessica-3",
+   "scope": [
+    "bank/pages/profile.py",
+    "notes/jessica-3/",
+    "proof/test_bank_profile.py"
+   ],
+   "status": "open"
   }
  ],
- "version": 355
+ "version": 356
 }
