@@ -22,7 +22,7 @@
   }
  ],
  "halted": [],
- "head": "90e08dd7e19c14881ac0f8d1ac95ba34cb2b99e7",
+ "head": "a78aa57fdb676ac1ec608116de1e676e5126cc21",
  "outside": [
   {
    "by": "jessica",
@@ -31,7 +31,7 @@
    "version": 343
   }
  ],
- "positions": 184,
+ "positions": 185,
  "tasks": [
   {
    "id": "t1",
@@ -2440,7 +2440,7 @@
     "proof/test_bank_chat_money.py",
     "proof/test_bank_chat_phrasings.py"
    ],
-   "status": "open"
+   "status": "landed"
   },
   {
    "id": "t417",
@@ -2468,5 +2468,5 @@
    "status": "landed"
   }
  ],
- "version": 421
+ "version": 422
 }
