@@ -22,7 +22,7 @@
   }
  ],
  "halted": [],
- "head": "e726549e1a1083e968e4f45d16599f5ed44e331c",
+ "head": "c0d83ea40e4182aeddf196b4499086d8609a2adc",
  "outside": [
   {
    "by": "jessica",
@@ -31,7 +31,7 @@
    "version": 343
   }
  ],
- "positions": 197,
+ "positions": 198,
  "tasks": [
   {
    "id": "t1",
@@ -2636,8 +2636,8 @@
     "proof/test_replay.py",
     "suite/replay.py"
    ],
-   "status": "open"
+   "status": "landed"
   }
  ],
- "version": 449
+ "version": 450
 }
