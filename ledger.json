@@ -2657,7 +2657,17 @@
     ".claude/agents/"
    ],
    "status": "landed"
+  },
+  {
+   "id": "t457",
+   "owner": "jessica-4",
+   "scope": [
+    "bank/door.py",
+    "notes/jessica-4/",
+    "proof/test_bank_payee_warning.py"
+   ],
+   "status": "open"
   }
  ],
- "version": 456
+ "version": 457
 }
