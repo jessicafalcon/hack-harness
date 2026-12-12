@@ -244,3 +244,141 @@ def test_the_sentences_are_fixed_and_hold_numbers_and_stripped_names_only(tmp_pa
     stub = FilePush(tmp_path / "alerts.jsonl")
     stub.send(Alert("bank-admin", "bank-admin", {"count": 1, "lines": ["change_limit by root (admin) on ada"]}), 1.0)
     assert json.loads(stub.path.read_text())["text"].startswith("BANK ADMIN: 1 change(s)")
+
+
+# --- t446: money the master bank accepted, sign-ups refused for the pace, the model's counts since the last look
+
+
+def test_no_done_line_of_a_money_operation_reports_none_and_raises_nothing(world):
+    for _ in range(30):  # a bank that was not started again: the policy's yes, twice per move, and no "done" line
+        world.store.log("ada", "client_standard", "send_transfer", "ada", "allowed")
+    world.store.log("ada", "client_standard", "invoice_paid", "doc-1", "done")  # not a money operation's own line
+    report = world.look()
+    assert (report["bank_money_allowed"], report["bank_money_done"], report["alerts_sent"]) == (30, None, [])
+    world.store.log("ada", "client_standard", "send_transfer", "ada", "done")
+    world.now += bank.WINDOW_SECONDS + 1  # the line is older than the window: the bank writes them, and none is recent
+    assert world.look()["bank_money_done"] == 0 and world.pushed == []
+    assert set(bank.MONEY_DONE) >= {"send_transfer", "pay_invoice", "schedule_transfer", "modify_scheduled_transfer"}
+
+
+def test_many_confirmed_money_moves_are_one_alert_per_cooldown_and_below_the_alarm_nothing(world):
+    for n in range(bank.MONEY_MOVES - 1):  # many actors, none of them at the alarm for one
+        world.store.log(f"user{n % 3}", "client_standard", ("send_transfer", "pay_invoice", "schedule_transfer")[n % 3], "", "done")
+        world.store.log(f"user{n % 3}", "client_standard", "send_transfer", "", "allowed")  # the policy's yes is not counted
+    report = world.look()
+    assert (report["bank_money_done"], report["alerts_sent"]) == (bank.MONEY_MOVES - 1, [])
+    world.store.log("user9", "client_standard", "modify_scheduled_transfer", "", "done")
+    world.look(after=1)
+    assert world.keys() == ["bank-money"]
+    assert world.pushed[0].text.startswith("BANK MONEY: 10 money operation(s) ") and "in the last 5 minutes; the alarm is 10." in world.pushed[0].text
+    assert world.look(after=30)["alerts_held_back"] == ["bank-money"] and len(world.pushed) == 1  # not twice
+    assert world.look(after=bank.WINDOW_SECONDS + 600)["alerts_sent"] == [] and len(world.pushed) == 1  # the window has moved on
+
+
+def test_many_confirmed_money_moves_by_one_actor_are_one_alert_that_names_the_actor_stripped(world):
+    for _ in range(bank.MONEY_ONE_ACTOR - 1):
+        world.store.log(HOSTILE, "client_standard", "send_transfer", "", "done")
+    world.store.log("ada", "client_standard", "send_transfer", "", "done")
+    assert world.look()["alerts_sent"] == []
+    world.store.log(HOSTILE, "client_standard", "pay_invoice", "", "done")
+    report = world.look(after=1)
+    assert world.keys() == ["bank-money-actor"] and world.look(after=1)["alerts_sent"] == [] and len(world.pushed) == 1  # not twice
+    text = world.pushed[0].text
+    assert text.startswith(f"BANK MONEY, ONE ACTOR: 5 money operation(s) by the username {bank.clean(HOSTILE)} were accepted")
+    for part in ("@", "<", "`", "http://", "*", "z" * 41):
+        assert part not in text + json.dumps(report) + world.sentinel().file.read_text()
+
+
+def test_an_admins_change_that_was_carried_out_says_so_and_is_not_said_twice(world):
+    world.store.log("root", "admin", "list_users", "", "allowed")
+    world.look()
+    world.store.log("root", "admin", "change_limit", "ada", "allowed")
+    world.store.log("root", "admin", "change_limit", "ada", "done")
+    world.store.log("root", "admin", "change_status", "bob", "allowed")  # the master bank did not accept it, or the bank is an older one
+    report = world.look(after=1)
+    assert world.keys() == ["bank-admin"] and world.pushed[0].facts["count"] == 2 and report["bank_admin_changes"] == 2
+    assert "change_limit by root (admin) on ada, carried out; change_status by root (admin) on bob. " in world.pushed[0].text
+    world.store.log("root", "admin", "change_status", "bob", "done")  # a "done" line alone, after the look: no second alert
+    assert world.look(after=700)["alerts_sent"] == [] and len(world.pushed) == 1
+
+
+def test_sign_ups_refused_for_the_pace_are_one_alert_per_cooldown(world):
+    for n in range(bank.SIGNUPS_REFUSED - 1):
+        world.store.log(f"new{n}", "", "sign_up", "", "denied", bank.PACE)
+    for n in range(10):
+        world.store.log(f"other{n}", "", "sign_up", "", "denied", "the bank has no reference IBAN of its own")  # another reason
+    assert world.look()["alerts_sent"] == []
+    world.store.log(HOSTILE, "", "sign_up", "", "denied", bank.PACE)
+    world.look(after=1)
+    assert world.keys() == ["bank-signups"]
+    assert world.pushed[0].text == ("BANK SIGN-UPS: 5 sign-up(s) were refused for the pace in the last 5 minutes; the alarm is 5. "
+                                    "The pace is being pushed against.")
+    assert world.look(after=30)["alerts_held_back"] == ["bank-signups"] and len(world.pushed) == 1
+    assert world.look(after=bank.WINDOW_SECONDS + 600)["alerts_sent"] == [] and len(world.pushed) == 1
+
+
+def bump(world, name, times):
+    for _ in range(times):
+        world.store.bump(name)
+
+
+def test_the_models_no_answer_share_is_taken_over_the_questions_since_the_last_look(world):
+    bump(world, "asked", 50)
+    bump(world, "no answer", 50)  # before the first look: where the count starts, not an alert
+    assert world.look()["alerts_sent"] == []
+    bump(world, "asked", bank.MODEL_QUESTIONS - 1)
+    bump(world, "no answer", bank.MODEL_QUESTIONS - 1)  # too few questions to say anything
+    assert world.look(after=1)["alerts_sent"] == []
+    bump(world, "asked", 20)
+    bump(world, "no answer", 9)  # under half
+    assert world.look(after=1)["alerts_sent"] == []
+    bump(world, "asked", 12)
+    bump(world, "no answer", 6)
+    world.look(after=1)
+    assert world.keys() == ["bank-model"]
+    assert world.pushed[0].text.startswith("BANK MODEL: 6 of the 12 question(s) put to the chatbot's model since the last look had no answer;")
+    assert world.look(after=1)["alerts_sent"] == [] and len(world.pushed) == 1  # nothing new: not twice
+    bump(world, "asked", 10)
+    bump(world, "no answer", 10)
+    assert world.look(after=1)["alerts_sent"] == [] and len(world.pushed) == 1  # within the cooldown: held back
+    world.look(after=700)
+    assert world.keys() == ["bank-model", "bank-model"] and world.pushed[1].facts["asked"] == 10
+    assert world.look(after=700)["alerts_sent"] == [] and len(world.pushed) == 2
+
+
+def test_a_question_a_cap_kept_from_the_model_is_said_with_the_cap_and_only_when_the_count_rose(world):
+    bump(world, "cap total", 3)
+    assert world.look()["alerts_sent"] == []  # the first look starts from here
+    bump(world, "late", 5)  # not a cap
+    assert world.look(after=1)["alerts_sent"] == []
+    bump(world, "cap spend", 2)
+    bump(world, "cap asker", 1)
+    world.look(after=1)
+    assert world.keys() == ["bank-model-cap"]
+    assert world.pushed[0].text == ("BANK MODEL NOT ASKED: the chatbot's model was not asked 3 time(s) since the last look: "
+                                    "the spend cap (2), the cap for one asker (1).")
+    assert world.look(after=1)["alerts_sent"] == [] and world.look(after=700)["alerts_sent"] == [] and len(world.pushed) == 1
+    for name in ("cap asker", "cap visitors", "cap total", "cap spend"):  # the names the bank's model writes
+        assert f'"{name}"' in (bank.ROOT / "bank" / "chat" / "model.py").read_text() or f'"cap " + name' in (bank.ROOT / "bank" / "chat" / "model.py").read_text()
+    assert set(bank.MODEL_CAPS) == {"cap spend", "cap asker", "cap visitors", "cap total"}
+
+
+def test_a_state_file_from_before_the_new_keys_is_still_read_and_starts_the_models_counts_from_here(world):
+    bump(world, "asked", 30)
+    bump(world, "no answer", 30)
+    bump(world, "cap spend", 4)
+    world.look()
+    file = world.sentinel().file
+    old = json.loads(file.read_text())
+    assert old["bank"].pop("model") == {"asked": 30, "no answer": 30, "cap spend": 4, "cap asker": 0, "cap visitors": 0, "cap total": 0}
+    file.write_text(json.dumps(old))  # as t430 wrote it: read, rowid, and no counts
+    report = world.look(after=1)
+    assert (report["state_readable"], report["alerts_sent"]) == (True, []) and "model" in json.loads(file.read_text())["bank"]
+    old["bank"]["model"] = {"asked": 900, "no answer": "x"}  # counts that make no sense, or higher than the file's: from here on
+    file.write_text(json.dumps(old))
+    assert world.look(after=1)["alerts_sent"] == [] and world.pushed == []
+
+
+def test_the_new_sentences_are_fixed(tmp_path):
+    assert "held back" in words("bank-money", {"done": 12, "minutes": 5.0, "limit": 10, "held": 1})
+    assert words("bank-model-cap", {"times": 1, "which": "the spend cap (1)"}).endswith("since the last look: the spend cap (1).")

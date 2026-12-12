@@ -27,6 +27,10 @@ One look reads:
   logins in the last 5 minutes; 15 or more refusals for one username in the last 5 minutes; an admin's change or a
   role change that the bank allowed, each audit line once, from where the last look stopped; and a file that
   could be read and now cannot, said once. With no bank file on the laptop nothing is read and nothing is said.
+  Since t446 also: 10 or more money operations the master bank accepted in the last 5 minutes, or 5 by one actor
+  (the bank's "done" lines; a bank that writes none yet is `money_done` None and no alert); 5 or more sign-ups
+  refused for the pace in the last 5 minutes; and, from the chatbot's model counts since the last look, half or
+  more of 10 or more questions left without an answer, and a question the spend cap or a call cap kept from the model.
   A username in such an alert is what a stranger typed, cut to 40 characters and stripped to letters, digits and `. _ -`.
 - **the team ledger** (task 8.6; only when `HARNESS_WATCH_TASK_MINUTES` is set, and
   then over the network, as `python -m ops.team status` reads it): an open task
@@ -99,8 +103,9 @@ DOWN_LOOKS = 2  # looks in a row without an answer before "down" is an alert
 KEPT = 5  # log IDs and goal names carried by one alert
 STATE_KINDS = ("down", "deploy-record", "spend-cap", "spend-rate", "spend-unreadable", "mode-unreadable",
                "task-slow", "task-waits", "task-refused", "line-outside", "ledger-unreadable", "queue-empty", "queue-unreadable", "entry-left", "dispatch-sessions", "dispatch-used",
-               "loop-budget", "loop-used", "loop-budget-unreadable", "bank-logins", "bank-denials", "bank-unreadable")  # true now or not
-# The rest are events and are never dropped: "hit", "unjudged", "not-recorded", "reproduction", "bank-admin".
+               "loop-budget", "loop-used", "loop-budget-unreadable", "bank-logins", "bank-denials", "bank-unreadable",
+               "bank-money", "bank-money-actor", "bank-signups")  # true now or not
+# The rest are events and are never dropped: "hit", "unjudged", "not-recorded", "reproduction", "bank-admin", "bank-model", "bank-model-cap".
 
 
 @dataclass
@@ -187,12 +192,20 @@ def words(kind: str, facts: dict) -> str:
     if kind == "bank-admin":
         more = facts["count"] - len(facts["lines"])
         return (f"BANK ADMIN: {facts['count']} change(s) by an admin or of a role were allowed at the bank: {'; '.join(facts['lines'])}"
-                f"{f' and {more} more' if more > 0 else ''}. Allowed by the bank's policy, not known to be carried out. "
-                f"If none of us did it, someone holds an admin's session.{held}")
+                f"{f' and {more} more' if more > 0 else ''}. Allowed by the bank's policy; one marked 'carried out' was accepted by the master bank, "
+                f"the others are not known to be carried out. If none of us did it, someone holds an admin's session.{held}")
     return {
         "bank-logins": "BANK LOGINS: {denied} refused login(s) at the bank in the last {minutes:g} minutes; the alarm is {limit}. Someone may be guessing passwords.",
         "bank-denials": "BANK DENIALS: {denied} refusal(s) for the username {who} at the bank in the last {minutes:g} minutes; the alarm is {limit}. "
                         "The name is what was typed, cut and stripped.",
+        "bank-money": "BANK MONEY: {done} money operation(s) (payments, invoices, scheduled payments made, changed or cancelled) were accepted by the master bank "
+                      "in the last {minutes:g} minutes; the alarm is {limit}. If that is not a crowd of real users, money is being moved out.",
+        "bank-money-actor": "BANK MONEY, ONE ACTOR: {done} money operation(s) by the username {who} were accepted by the master bank in the last {minutes:g} minutes; "
+                            "the alarm is {limit}. The name is cut and stripped.",
+        "bank-signups": "BANK SIGN-UPS: {refused} sign-up(s) were refused for the pace in the last {minutes:g} minutes; the alarm is {limit}. The pace is being pushed against.",
+        "bank-model": "BANK MODEL: {silent} of the {asked} question(s) put to the chatbot's model since the last look had no answer; the alarm is half of {limit} or more. "
+                      "The chatbot carries on by code alone for those.",
+        "bank-model-cap": "BANK MODEL NOT ASKED: the chatbot's model was not asked {times} time(s) since the last look: {which}.",
         "bank-unreadable": "The bank's database file could be read and now cannot: the sentinel sees nothing of the bank until it can again.",
         "not-recorded": "NOT RECORDED: {count} request(s) were served and left no log line: the log could not be written. A hit among them leaves no trace.",
         "down": "DOWN: release {live} is live and {what}, {looks} looks in a row.",
@@ -338,7 +351,7 @@ def _reproduce(log_id: str, limit: float) -> dict:
 
 
 BANK_REPORTED = ("denied", "denied_logins", "top_denied", "top_denied_count", "signups_refused_for_pace", "admin_changes", "role_changes",
-                 "admin_views", "money_allowed", "invoices_paid", "model_no_answer_share")  # what the report prints of the bank: numbers and one stripped name
+                 "admin_views", "money_allowed", "money_done", "invoices_paid", "model_no_answer_share")  # what the report prints of the bank: numbers and one stripped name
 REFUSED_TIMES = 2  # refused landings of one task before a person is called
 
 
@@ -626,9 +639,32 @@ class Sentinel:
                 new = [row for row in seen.get("admin_lines") or [] if isinstance(row, dict) and type(row.get("rowid")) is int and row["rowid"] > at]
                 if new:
                     lines = [f"{'ROLE CHANGE ' if row.get('role_change') else ''}{_bank.clean(row.get('operation'))} by {_bank.clean(row.get('actor'))} "
-                             f"({_bank.clean(row.get('role'))}) on {_bank.clean(row.get('target'))}" for row in new]
+                             f"({_bank.clean(row.get('role'))}) on {_bank.clean(row.get('target'))}{', carried out' if row.get('done') is True else ''}" for row in new]
                     raised.append(Alert("bank-admin", "bank-admin", {"count": len(new), "lines": lines[:KEPT]}))
             kept["rowid"] = last
+        # t446. Money the master bank accepted (the "done" lines): None when the bank writes none yet, and then nothing is said.
+        if type(seen.get("money_done")) is int and seen["money_done"] >= _bank.MONEY_MOVES:
+            raised.append(Alert("bank-money", "bank-money", {"done": seen["money_done"], "minutes": minutes, "limit": _bank.MONEY_MOVES}))
+        if type(seen.get("money_done")) is int and type(seen.get("money_top_count")) is int and seen["money_top_count"] >= _bank.MONEY_ONE_ACTOR:
+            raised.append(Alert("bank-money-actor", "bank-money-actor", {"who": _bank.clean(seen.get("money_top_actor")), "done": seen["money_top_count"],
+                                                                         "minutes": minutes, "limit": _bank.MONEY_ONE_ACTOR}))
+        if type(seen.get("signups_refused_for_pace")) is int and seen["signups_refused_for_pace"] >= _bank.SIGNUPS_REFUSED:
+            raised.append(Alert("bank-signups", "bank-signups", {"refused": seen["signups_refused_for_pace"], "minutes": minutes, "limit": _bank.SIGNUPS_REFUSED}))
+        # The model's counts are totals: what is looked at is what was added since the last look. The first look at them, a state
+        # file from before t446 and totals that went down (another file) start from here and say nothing.
+        counts, before = seen.get("model_counts"), kept.get("model")
+        if isinstance(counts, dict) and all(type(counts.get(k)) is int for k in _bank.MODEL_COUNTS):
+            counts = {k: counts[k] for k in _bank.MODEL_COUNTS}
+            if isinstance(before, dict) and all(type(before.get(k)) is int and before[k] <= counts[k] for k in _bank.MODEL_COUNTS):
+                added = {k: counts[k] - before[k] for k in _bank.MODEL_COUNTS}
+                if added["asked"] >= _bank.MODEL_QUESTIONS and added["no answer"] >= _bank.MODEL_NO_ANSWER_SHARE * added["asked"]:
+                    raised.append(Alert("bank-model", "bank-model", {"silent": added["no answer"], "asked": added["asked"], "limit": _bank.MODEL_QUESTIONS}))
+                capped = {k: added[k] for k in _bank.MODEL_CAPS if added[k] > 0}
+                if capped:
+                    which = {"cap spend": "the spend cap", "cap asker": "the cap for one asker", "cap visitors": "the cap for visitors", "cap total": "the cap for everyone"}
+                    raised.append(Alert("bank-model-cap", "bank-model-cap", {"times": sum(capped.values()),
+                                                                             "which": ", ".join(f"{which[k]} ({n})" for k, n in capped.items())}))
+            kept["model"] = counts
         return seen, raised
 
     def _budget_alerts(self, state: dict, levels: list[dict], told: list[str]) -> list[Alert]:
