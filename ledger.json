@@ -22,7 +22,7 @@
   }
  ],
  "halted": [],
- "head": "76ef449b64d68259004116df9c4a5d8223352748",
+ "head": "d9a4b5d8e02e23c7d52bbcbc2da82042637bf5b5",
  "outside": [
   {
    "by": "jessica",
@@ -31,7 +31,7 @@
    "version": 343
   }
  ],
- "positions": 166,
+ "positions": 167,
  "tasks": [
   {
    "id": "t1",
@@ -2152,7 +2152,7 @@
     "notes/jessica-2/",
     "proof/test_bank_scheduled.py"
    ],
-   "status": "open"
+   "status": "landed"
   },
   {
    "id": "t369",
@@ -2201,5 +2201,5 @@
    "status": "open"
   }
  ],
- "version": 375
+ "version": 376
 }
