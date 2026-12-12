@@ -2637,7 +2637,19 @@
     "suite/replay.py"
    ],
    "status": "landed"
+  },
+  {
+   "id": "t453",
+   "owner": "jessica-5",
+   "scope": [
+    "CLAUDE.md",
+    "DESIGN.md",
+    "EXPOSURES.md",
+    "FINDINGS.md",
+    "PLAN.md"
+   ],
+   "status": "open"
   }
  ],
- "version": 452
+ "version": 453
 }
