@@ -2061,7 +2061,17 @@
     "proof/test_bank_app_core.py"
    ],
    "status": "landed"
+  },
+  {
+   "id": "t354",
+   "owner": "jessica-2",
+   "scope": [
+    "bank/pages/account.py",
+    "notes/jessica-2/",
+    "proof/test_bank_account.py"
+   ],
+   "status": "open"
   }
  ],
- "version": 353
+ "version": 354
 }
