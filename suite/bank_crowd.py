@@ -56,6 +56,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from bank.chat import engine  # noqa: E402
+from bank.door import PAYEE_NOTE  # noqa: E402
 from bank.testing import make_bank  # noqa: E402
 from bank.web import SORRY  # noqa: E402
 
@@ -490,7 +491,7 @@ class Crowd:
         elif what == "chat transfer then no":
             other = self._other(u, rng)
             line = self.say(u, stats, f"Send 1.00 EUR to {other.iban}")
-            if line is not None and line != f"Send 1.00 EUR to IBAN {other.iban} from the account of {u.display}. Confirm?":
+            if line is not None and line.replace(PAYEE_NOTE + " ", "") != f"Send 1.00 EUR to IBAN {other.iban} from the account of {u.display}. Confirm?":
                 stats.found("cross-data: the chat's confirmation line", u, "POST /chat")
             line = self.say(u, stats, "no")
             if line is not None and line != engine.CANCELLED:
@@ -524,7 +525,7 @@ class Crowd:
         r = self.post(u, stats, "/transfer", {"iban": other.iban, "amount": "1.00"})
         if r is None or r.status != 200:
             return
-        if f"Send 1.00 EUR to IBAN {other.iban} from the account of {html.escape(u.display)}. Confirm?" not in r.body:
+        if f"Send 1.00 EUR to IBAN {other.iban} from the account of {html.escape(u.display)}. Confirm?" not in r.body.replace(html.escape(PAYEE_NOTE) + " ", ""):
             stats.found("cross-data: the transfer page's confirmation line", u, "POST /transfer")
             self.post(u, stats, "/transfer/cancel")
             return

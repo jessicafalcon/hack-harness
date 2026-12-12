@@ -79,6 +79,7 @@ class Invalid(Exception):
 WRITES = frozenset({"send_transfer", "pay_invoice", "schedule_transfer", "modify_scheduled_transfer", "update_profile",
                     "upload_document", "sign_up", "create_account", "change_category", "change_limit", "change_status",
                     "delete_account"})
+PAYEE_NOTE = "Please note: this IBAN belongs to an account opened online at this bank recently."
 PAUSED = ("Payments and changes are paused for maintenance. Your balance and statements remain available. "
           "Please try again shortly.")
 CLOSED = "The bank is closed for maintenance. Please try again shortly."
@@ -363,12 +364,27 @@ class Door:
         who = self.store.user(proposal["from"])
         name = who["display_name"] if who else proposal["from"]
         amount, iban = util.eur(proposal["amount_minor"]), proposal["to_iban"]
+        note = PAYEE_NOTE + " " if self.payee_is_signup(proposal) else ""
         if proposal["operation"] == "schedule_transfer":
-            return f"Schedule {amount} EUR {proposal['frequency']} to IBAN {iban} from the account of {name}. Confirm?"
+            return f"Schedule {amount} EUR {proposal['frequency']} to IBAN {iban} from the account of {name}. {note}Confirm?"
         if proposal["operation"] == "modify_scheduled_transfer":
             return (f"Change the scheduled payment to {amount} EUR {proposal['frequency']} to IBAN {iban}, "
-                    f"from the account of {name}. Confirm?")
-        return f"Send {amount} EUR to IBAN {iban} from the account of {name}. Confirm?"
+                    f"from the account of {name}. {note}Confirm?")
+        return f"Send {amount} EUR to IBAN {iban} from the account of {name}. {note}Confirm?"
+
+    def payee_is_signup(self, proposal: dict) -> bool:
+        """Is the money of an established customer about to go to an account someone opened by signing up here?
+        Anyone can open one in seconds, and it is where a payment meant for somebody else would be sent (t457).
+        A warning only: nothing is refused. A sign-up user's own payments are not marked."""
+        try:
+            payer = self.store.user(proposal.get("from") or "")
+            if payer is None or payer.get("origin") == "signup":
+                return False
+            iban = util.norm_iban(proposal.get("to_iban") or "")
+            return bool(iban) and any(u.get("origin") == "signup" and util.norm_iban(u.get("iban") or "") == iban
+                                      for u in self.store.users())
+        except Exception:  # noqa: BLE001  a warning must never stop a payment
+            return False
 
     def confirm(self, session) -> dict:
         """Send exactly the stored proposal, once. The policy is asked again at this moment."""
