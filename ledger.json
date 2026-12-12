@@ -22,7 +22,7 @@
   }
  ],
  "halted": [],
- "head": "2611aacbd72e667d8674fd9054f0496d547141ce",
+ "head": "cf71c2b6b89b4f2be2c90df053ef411afe6df5d9",
  "outside": [
   {
    "by": "jessica",
@@ -31,7 +31,7 @@
    "version": 343
   }
  ],
- "positions": 192,
+ "positions": 193,
  "tasks": [
   {
    "id": "t1",
@@ -2539,7 +2539,7 @@
     "notes/jessica-4/",
     "proof/test_bank_mode.py"
    ],
-   "status": "open"
+   "status": "landed"
   },
   {
    "id": "t432",
@@ -2594,5 +2594,5 @@
    "status": "open"
   }
  ],
- "version": 440
+ "version": 441
 }
