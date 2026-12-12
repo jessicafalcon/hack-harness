@@ -22,7 +22,7 @@
   }
  ],
  "halted": [],
- "head": "8edc2d414ad3d6ffe5292aed6fc9a7ee25d30160",
+ "head": "9b971d27681a28093320e452d7578105047dd821",
  "outside": [
   {
    "by": "jessica",
@@ -31,7 +31,7 @@
    "version": 343
   }
  ],
- "positions": 154,
+ "positions": 155,
  "tasks": [
   {
    "id": "t1",
@@ -2036,8 +2036,8 @@
    "scope": [
     "notes/jessica-8/"
    ],
-   "status": "open"
+   "status": "landed"
   }
  ],
- "version": 348
+ "version": 349
 }
