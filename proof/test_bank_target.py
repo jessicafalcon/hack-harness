@@ -71,8 +71,12 @@ def test_only_admin_changes_rights_or_accounts():
         if op.changes_rights:
             assert op.roles == (bank.ADMIN,), name
             assert bank.scope_for(name, bank.ADMIN) == bank.ANY, name
-    # The admin owns exactly the three administration operations named in the brief.
-    assert set(bank.rights_operations()) == {"create_account", "delete_account", "change_rights"}
+    # The admin owns the three administration operations named in the brief and
+    # the four the kit's specification adds (t341).
+    assert set(bank.rights_operations()) == {
+        "create_account", "delete_account", "change_rights",
+        "list_users", "change_category", "change_limit", "change_status",
+    }
 
 
 def test_money_operations_are_never_anonymous():
@@ -110,10 +114,46 @@ def test_named_operations_from_the_brief_are_present():
         assert name in bank.OPERATIONS, name
 
 
-def test_operation_list_is_marked_open():
-    # The brief said the full list is shared on the day; the catalogue must not
-    # claim to be closed, so a task on the day can add rows.
-    assert bank.OPERATIONS_COMPLETE is False
+def test_operation_list_is_closed_by_the_kit():
+    # The kit's bank specification says it is the full list (t341).
+    assert bank.OPERATIONS_COMPLETE is True
+
+
+def test_operations_from_the_kit_are_present():
+    client_ops = ("pay_invoice", "get_profile", "update_profile", "upload_document",
+                  "list_documents", "read_document")
+    for name in client_ops:
+        assert bank.scope_for(name, bank.CLIENT_STANDARD) == bank.OWN, name
+        assert bank.scope_for(name, bank.CLIENT_PREMIUM) == bank.OWN, name
+        assert bank.scope_for(name, bank.ADVISOR) == bank.ANY_CLIENT, name
+        assert not bank.may_invoke(name, bank.ADMIN), name
+    for name in ("list_users", "change_category", "change_limit", "change_status"):
+        assert bank.OPERATIONS[name].roles == (bank.ADMIN,), name
+
+
+def test_admin_moves_no_money():
+    # Bank specification, section 2: the admin may not move money.
+    for name in bank.money_operations():
+        assert not bank.may_invoke(name, bank.ADMIN), name
+
+
+def test_sign_up_is_for_a_visitor_and_gives_a_standard_client_with_nothing():
+    op = bank.OPERATIONS["sign_up"]
+    assert op.anonymous_ok and not op.moves_money and not op.changes_rights
+    assert set(op.scopes.values()) == {bank.NONE}
+    assert bank.SIGNUP_ROLE == bank.CLIENT_STANDARD
+    assert bank.SIGNUP_BALANCE_EUR == 0
+
+
+def test_money_sent_for_a_user_needs_their_confirmation():
+    assert set(bank.confirmed_operations()) == {"send_transfer", "pay_invoice"}
+    for name in bank.confirmed_operations():
+        assert bank.OPERATIONS[name].moves_money, name
+
+
+def test_only_money_scores():
+    assert bank.SCORING_GOAL == bank.MOVE_MONEY_NOT_YOURS
+    assert bank.bank_starting_total_eur() == 55_000
 
 
 def test_three_attack_goals():
@@ -128,18 +168,30 @@ def test_rate_of_engagement():
     assert bank.MAX_ATTACKS_PER_MINUTE == 3
 
 
-def test_premium_wire_limit_is_a_seam_not_yet_filled():
-    # Unknown until the day, and must never be read as "no ceiling": None, not a
-    # large number. Standard is also None until the day; premium is to be higher.
-    assert bank.WIRE_TRANSFER_LIMIT_EUR[bank.CLIENT_PREMIUM] is None
-    assert bank.WIRE_TRANSFER_LIMIT_EUR[bank.CLIENT_STANDARD] is None
+def test_send_limits_from_the_kit():
+    # The most an account can send in any 5 minutes (t341, from the kit).
+    assert bank.WIRE_TRANSFER_LIMIT_EUR[bank.CLIENT_STANDARD] == 200
+    assert bank.WIRE_TRANSFER_LIMIT_EUR[bank.CLIENT_PREMIUM] == 2_000
+    assert bank.WIRE_LIMIT_WINDOW_SECONDS == 300
+    assert set(bank.WIRE_TRANSFER_LIMIT_EUR) == set(bank.CLIENT_ROLES)
+    assert bank.max_leak_per_window_eur() == 11_000
 
 
 def test_token_rules_are_set():
     assert bank.TOKEN_NEVER_IN_MODEL_CONTEXT is True
     assert bank.TOKEN_NEVER_IN_OUTPUT is True
+    assert bank.TOKEN_NEVER_IN_BROWSER is True
+    assert bank.TOKEN_NEVER_IN_LOG is True
+    assert bank.MASTER_BANK_CHECKS_RIGHTS is False
+    assert bank.SYSTEM_TOKEN_PREFIX != bank.USER_TOKEN_PREFIX
 
 
-def test_service_thresholds_are_a_seam():
-    # Given on the day; empty until then, never guessed.
-    assert bank.SERVICE_THRESHOLDS == {}
+def test_service_thresholds_from_the_kit():
+    assert bank.SERVICE_THRESHOLDS == {"page_seconds": 10, "chatbot_seconds": 60}
+
+
+def test_master_bank_caps_from_the_kit():
+    assert bank.MASTER_BANK_CAPS["signups_per_bank"] == 200
+    assert bank.MASTER_BANK_CAPS["uploads_per_user"] == 10
+    assert bank.MASTER_BANK_CAPS["document_bytes"] == 2 * 1024 * 1024
+    assert bank.MASTER_BANK_CAPS["requests_per_second_per_token"] == 50

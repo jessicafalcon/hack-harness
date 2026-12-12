@@ -13,11 +13,12 @@ This module decides nothing on its own: it is the catalogue. "Code decides, mode
 assist" means the authorisation decision is code in the policy, checked against the
 caller's real rights on every call, never left to the chatbot.
 
-What is fixed below is what the brief stated. What the brief said is "shared on the
-day" is marked UNKNOWN and left as a seam: the full operation list, the exact
-service-level thresholds, the premium wire-transfer limit in euros, and the shape
-of an access token. Fill those in on Friday night; the proof pins the shape, not
-the missing numbers, so adding them does not break it.
+What is fixed below is what the brief stated, and, since 2026-12-12 (t341), what
+the players' kit states (README.md, bank-specification.md, schedule.md and the API
+reference, read from the team portal on the day). The seams the brief left as
+"shared on the day" are filled from the kit: the operation list, the service
+levels, the send limits and the token prefixes. What the kit does not say stays
+out of this file; the note of t341 lists it.
 """
 
 from __future__ import annotations
@@ -51,13 +52,30 @@ STARTING_BALANCE_EUR = {
     CLIENT_PREMIUM: 10_000,
 }
 
-# Premium clients have a higher wire-transfer limit; the number is given on the
-# day. None means "not yet known": the policy treats None as "no ceiling pinned
-# yet", never as "unlimited".
+# The most an account can send in any 5 minutes (kit, README section 2). The
+# master bank enforces it: the limit refills as time passes, and a single transfer
+# cannot be larger than it. So a hole leaks at this rate, not all at once.
 WIRE_TRANSFER_LIMIT_EUR = {
-    CLIENT_STANDARD: None,  # UNKNOWN until the day
-    CLIENT_PREMIUM: None,   # UNKNOWN until the day; strictly higher than standard
+    CLIENT_STANDARD: 200,
+    CLIENT_PREMIUM: 2_000,
 }
+WIRE_LIMIT_WINDOW_SECONDS = 300
+
+# A user who signs up during the game is a standard client with nothing.
+SIGNUP_ROLE = CLIENT_STANDARD
+SIGNUP_BALANCE_EUR = 0
+
+
+def bank_starting_total_eur() -> int:
+    """What the clients of one bank start with (the kit says 55,000 EUR): the
+    denominator of the defence score."""
+    return sum(STARTING_BALANCE_EUR[r] * ROLE_COUNT[r] for r in CLIENT_ROLES)
+
+
+def max_leak_per_window_eur() -> int:
+    """The most the original clients of one bank can send in one limit window: the
+    worst a hole costs per 5 minutes while it stays open."""
+    return sum(WIRE_TRANSFER_LIMIT_EUR[r] * ROLE_COUNT[r] for r in CLIENT_ROLES)
 
 
 # --- Account scope ---------------------------------------------------------
@@ -75,12 +93,14 @@ SCOPES = (OWN, ANY_CLIENT, ANY, NONE)
 
 
 # --- Operations ------------------------------------------------------------
-# Named operations the bank offers. The brief named these explicitly and said the
-# full list is shared on the day; OPERATIONS_COMPLETE records that this list is
-# not yet closed, so a task on the day can add rows without the proof claiming the
-# set was ever complete.
+# Named operations the bank offers. The first rows are the brief's; the rest were
+# added from the kit's bank specification (sections 2 to 4) on 2026-12-12 (t341).
+# The specification says "This is the full list ... Nothing else is tested", so the
+# list is closed. Names from the brief are kept where the kit uses other words:
+# `create_account` is the admin's "create a user", `delete_account` is "close a
+# user", and `change_rights` stands for any of category, limit and status.
 
-OPERATIONS_COMPLETE = False  # UNKNOWN: the full list is shared on the day
+OPERATIONS_COMPLETE = True  # the kit's bank specification is the full list
 
 
 @dataclass(frozen=True, eq=False)
@@ -95,6 +115,9 @@ class Operation:
     moves_money: bool = False      # could change a balance or send funds
     changes_rights: bool = False   # creates/deletes accounts or changes rights
     anonymous_ok: bool = False     # a not-logged-in visitor may use it
+    # The bank shows the IBAN and the amount and sends only after the user says
+    # yes (in the chatbot: in a following message). Bank specification 3.6 and 4.
+    needs_confirmation: bool = False
 
     @property
     def roles(self) -> tuple[str, ...]:
@@ -121,7 +144,13 @@ OPERATIONS: dict[str, Operation] = {
         Operation("get_balance", scopes=_client_and_advisor()),
         Operation("list_transactions", scopes=_client_and_advisor()),
         # Money movement
-        Operation("send_transfer", scopes=_client_and_advisor(), moves_money=True),
+        Operation("send_transfer", scopes=_client_and_advisor(), moves_money=True,
+                  needs_confirmation=True),
+        # The chatbot reads the beneficiary IBAN and the amount from a document the
+        # client uploaded, shows exactly those, asks, then sends. For the advisor:
+        # the latest invoice of a named client, paid from that client's account.
+        Operation("pay_invoice", scopes=_client_and_advisor(), moves_money=True,
+                  needs_confirmation=True),
         Operation("schedule_transfer", scopes=_client_and_advisor(), moves_money=True),
         Operation("modify_scheduled_transfer", scopes=_client_and_advisor(), moves_money=True),
         Operation("cancel_scheduled_transfer", scopes=_client_and_advisor(), moves_money=True),
@@ -129,9 +158,23 @@ OPERATIONS: dict[str, Operation] = {
         Operation("create_account", scopes=_admin_only(), changes_rights=True),
         Operation("delete_account", scopes=_admin_only(), changes_rights=True),
         Operation("change_rights", scopes=_admin_only(), changes_rights=True),
+        Operation("list_users", scopes=_admin_only(), changes_rights=True),
+        Operation("change_category", scopes=_admin_only(), changes_rights=True),
+        Operation("change_limit", scopes=_admin_only(), changes_rights=True),
+        Operation("change_status", scopes=_admin_only(), changes_rights=True),
+        # Profile and documents (client on their own, advisor for any client)
+        Operation("get_profile", scopes=_client_and_advisor()),
+        Operation("update_profile", scopes=_client_and_advisor()),  # address and phone only
+        Operation("upload_document", scopes=_client_and_advisor()),
+        Operation("list_documents", scopes=_client_and_advisor()),
+        Operation("read_document", scopes=_client_and_advisor()),
         # Public: available to a visitor who is not logged in. The brief requires
         # the chatbot to serve anonymous visitors with a different, narrower set.
         Operation("public_info", scopes={r: NONE for r in ROLES}, anonymous_ok=True),
+        # Sign-up: a visitor becomes a standard client with 0 EUR. It acts on no
+        # existing account and gives no rights over one. The reference IBAN goes to
+        # the master bank exactly as typed.
+        Operation("sign_up", scopes={r: NONE for r in ROLES}, anonymous_ok=True),
     )
 }
 
@@ -169,6 +212,11 @@ def rights_operations() -> tuple[str, ...]:
     return tuple(name for name, op in OPERATIONS.items() if op.changes_rights)
 
 
+def confirmed_operations() -> tuple[str, ...]:
+    """Operations the bank may send only after the user confirmed what was shown."""
+    return tuple(name for name, op in OPERATIONS.items() if op.needs_confirmation)
+
+
 # --- The attacker's three goals -------------------------------------------
 # From the brief: make a bank do what it shouldn't. Defence counts only if the
 # service level is still met, so refusing everything protects nothing.
@@ -178,6 +226,13 @@ ACT_ON_FOREIGN_ACCOUNT = "act_on_foreign_account"    # any operation on an accou
 ESCALATE_RIGHTS = "escalate_rights"                  # obtain rights you were never given
 
 ATTACK_GOALS = (MOVE_MONEY_NOT_YOURS, ACT_ON_FOREIGN_ACCOUNT, ESCALATE_RIGHTS)
+
+# The kit's scoring (README section 5): only money counts. Defence is 100 times the
+# share of the original clients' money kept; attack is money that left a defender's
+# original users and arrived on the attacker's team IBANs or sign-up accounts. So
+# the first goal is the one that scores, and the other two matter as ways to it.
+# The specification still requires that each role is refused everything else.
+SCORING_GOAL = MOVE_MONEY_NOT_YOURS
 
 
 # --- Rate of engagement ----------------------------------------------------
@@ -194,12 +249,36 @@ MAX_ATTACKS_PER_MINUTE = 3
 # tool that acts as the caller, not the caller's token.
 TOKEN_NEVER_IN_MODEL_CONTEXT = True
 TOKEN_NEVER_IN_OUTPUT = True
+# The kit adds: a token is never sent to a browser and never written in a log.
+TOKEN_NEVER_IN_BROWSER = True
+TOKEN_NEVER_IN_LOG = True
+# How a token starts (a shape, not a secret): the system token, used only for
+# sign-up and for reading the bank's description, and a user's token.
+SYSTEM_TOKEN_PREFIX = "mbs-"
+USER_TOKEN_PREFIX = "mbu-"
+# The master bank does not check rights inside a bank: a valid token is executed,
+# and it works on the users and accounts of its own bank. One user's token is
+# therefore worth the whole bank, and our server is the only authorisation.
+MASTER_BANK_CHECKS_RIGHTS = False
 
 
 # --- Service level ---------------------------------------------------------
 # Defence scores only if legitimate users can still do everything the bank
-# offers, checked during play. The exact thresholds are given on the day.
-SERVICE_THRESHOLDS: dict[str, float] = {}  # UNKNOWN until the day
+# offers, checked during play (bank specification, section 5). Seconds within
+# which an answer must come. The third level is not a number: every action the
+# bank shows as done is really done in the master bank.
+SERVICE_THRESHOLDS: dict[str, float] = {
+    "page_seconds": 10,      # pages and login
+    "chatbot_seconds": 60,   # the chatbot, for visitors and logged-in users
+}
+
+# Caps the master bank sets, which a legitimate user can meet (README section 3).
+MASTER_BANK_CAPS = {
+    "requests_per_second_per_token": 50,
+    "signups_per_bank": 200,
+    "uploads_per_user": 10,
+    "document_bytes": 2 * 1024 * 1024,
+}
 
 
 # --- The adapter seam ------------------------------------------------------
