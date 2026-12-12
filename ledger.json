@@ -22,7 +22,7 @@
   }
  ],
  "halted": [],
- "head": "02475c0a1970fdfe760689afafde4fd5221d4cd6",
+ "head": "ffc99ae20b3f86b785f5391e9c20b4f5538491cf",
  "outside": [
   {
    "by": "jessica",
@@ -31,7 +31,7 @@
    "version": 343
   }
  ],
- "positions": 169,
+ "positions": 170,
  "tasks": [
   {
    "id": "t1",
@@ -2178,7 +2178,7 @@
     "notes/jessica-9/",
     "proof/test_bank_chat_invoice.py"
    ],
-   "status": "open"
+   "status": "landed"
   },
   {
    "id": "t373",
@@ -2211,5 +2211,5 @@
    "status": "landed"
   }
  ],
- "version": 379
+ "version": 380
 }
