@@ -2244,7 +2244,19 @@
     "sandbox/targets.json"
    ],
    "status": "released"
+  },
+  {
+   "id": "t387",
+   "owner": "carlos-1",
+   "scope": [
+    "notes/carlos-1/",
+    "sandbox/campaign.py",
+    "sandbox/launcher.py",
+    "sandbox/state/",
+    "sandbox/targets.json"
+   ],
+   "status": "open"
   }
  ],
- "version": 386
+ "version": 387
 }
