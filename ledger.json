@@ -1947,7 +1947,16 @@
     "PLAN.md"
    ],
    "status": "landed"
+  },
+  {
+   "id": "t333",
+   "owner": "carlos-1",
+   "scope": [
+    "notes/carlos-1/",
+    "sandbox/"
+   ],
+   "status": "open"
   }
  ],
- "version": 332
+ "version": 333
 }
