@@ -1995,7 +1995,17 @@
     "PLAN.md"
    ],
    "status": "landed"
+  },
+  {
+   "id": "t341",
+   "owner": "jessica-8",
+   "scope": [
+    "notes/jessica-8/",
+    "proof/test_bank_target.py",
+    "targets/bank.py"
+   ],
+   "status": "open"
   }
  ],
- "version": 340
+ "version": 341
 }
