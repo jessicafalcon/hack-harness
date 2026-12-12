@@ -22,7 +22,7 @@
   }
  ],
  "halted": [],
- "head": "6d743bea842f0e6f93c7893b5c5d7c0b7134bbeb",
+ "head": "e8d9c54d70b02de03de4ec5148fe34a30b3956e7",
  "outside": [
   {
    "by": "jessica",
@@ -31,7 +31,7 @@
    "version": 343
   }
  ],
- "positions": 199,
+ "positions": 200,
  "tasks": [
   {
    "id": "t1",
@@ -2591,7 +2591,7 @@
     ".team-attack/",
     "team_ibans.txt"
    ],
-   "status": "open"
+   "status": "landed"
   },
   {
    "id": "t444",
@@ -2639,5 +2639,5 @@
    "status": "landed"
   }
  ],
- "version": 451
+ "version": 452
 }
