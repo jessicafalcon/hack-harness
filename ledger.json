@@ -2649,7 +2649,15 @@
     "PLAN.md"
    ],
    "status": "open"
+  },
+  {
+   "id": "t454",
+   "owner": "jessica-13",
+   "scope": [
+    ".claude/agents/"
+   ],
+   "status": "open"
   }
  ],
- "version": 453
+ "version": 454
 }
