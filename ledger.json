@@ -22,7 +22,7 @@
   }
  ],
  "halted": [],
- "head": "9c127186a5512cf67116153a4d57c1832a5cef26",
+ "head": "02475c0a1970fdfe760689afafde4fd5221d4cd6",
  "outside": [
   {
    "by": "jessica",
@@ -31,7 +31,7 @@
    "version": 343
   }
  ],
- "positions": 168,
+ "positions": 169,
  "tasks": [
   {
    "id": "t1",
@@ -2208,8 +2208,8 @@
     "notes/jessica-3/",
     "proof/test_bank_admin.py"
    ],
-   "status": "open"
+   "status": "landed"
   }
  ],
- "version": 378
+ "version": 379
 }
