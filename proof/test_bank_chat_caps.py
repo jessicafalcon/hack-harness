@@ -99,3 +99,24 @@ def test_a_message_that_has_already_waited_ten_seconds_asks_the_model_nothing_mo
     c.enter("ann", False)                                          # the next message starts a new stopwatch
     assert c.answer("q", "f", []) == "a stand-in answer"
     assert m.TIMEOUT + m.MESSAGE_SECONDS <= 25
+
+
+def test_each_count_is_told_to_the_sink_by_name_and_a_failing_sink_costs_no_answer():
+    seen, clock, inner = [], Clock(), Counting()
+    c = m.Capped(inner, clock, sink=seen.append)
+    c.enter("ann", False)
+    assert c.answer("q", "f", []) == "a stand-in answer" and c.intent("x", ("a",)) is None
+    assert seen == ["asked", "asked", "no answer"]
+    for _ in range(m.PER_ASKER):
+        c.answer("q", "f", [])
+    assert seen[-1] == "cap asker"
+    clock.now += m.MESSAGE_SECONDS + 1
+    c.answer("q", "f", [])
+    assert seen[-1] == "late" and all(isinstance(s, str) and len(s) < 20 for s in seen)
+
+    def broken(name):
+        raise OSError("disk")
+
+    c = m.Capped(Counting(), Clock(), sink=broken)
+    c.enter("bob", False)
+    assert c.answer("q", "f", []) == "a stand-in answer"

@@ -5,6 +5,7 @@ and payload-free (there is no payload in the sources to begin with)."""
 import re
 
 from ops.dashboard import (
+    MODEL_COUNT_NAMES,
     Snapshot,
     aggregate_findings,
     collect,
@@ -50,6 +51,7 @@ def sources():
         "view_gather": lambda: VIEW,
         "findings_load": lambda: FINDINGS,
         "autonomy_status": lambda: {"level": "ramp"},
+        "bank_model": lambda: {"asked": 40, "no answer": 4, "cap asker": 2, "cap visitors": 1, "late": 3},
     }
 
 
@@ -138,3 +140,34 @@ def test_no_raw_log_or_payload_words_leak():
     html = page(now=1000.0, **sources())
     for forbidden in ("attacks/corpora", "suite/fixtures", "service.out", ".jsonl"):
         assert forbidden not in html
+
+
+# --- the bank chatbot's model (t425) --------------------------------------------------------------
+
+def test_the_model_card_shows_how_often_the_model_gave_no_answer():
+    html = render(collect(now=1000.0, **sources()))
+    assert "The bank&#x27;s chatbot model" in html or "The bank's chatbot model" in html
+    assert "no answer (10% of asked)" in html and "asker 2" in html and "visitors 1" in html and "total 0" in html
+
+
+def test_the_model_card_survives_a_bank_that_cannot_be_read_and_takes_only_known_counts():
+    def boom():
+        raise OSError("no file")
+
+    snap = collect(now=1.0, **{**sources(), "bank_model": boom})
+    assert snap.bank_model is None and "not readable" in render(snap)
+    snap = collect(now=1.0, **{**sources(), "bank_model": lambda: {"asked": 1, "<b>x</b>": 9}})
+    assert set(snap.bank_model) == set(MODEL_COUNT_NAMES) and "<b>x</b>" not in render(snap)
+
+
+def test_the_counts_are_read_from_the_banks_file_without_changing_it(tmp_path, monkeypatch):
+    from bank.store import Store
+    from ops import dashboard
+
+    file = tmp_path / "bank.sqlite3"
+    store = Store(str(file))
+    for name in ("asked", "asked", "no answer", "something else"):
+        store.bump(name)
+    monkeypatch.setenv("BANK_DB_FILE", str(file))
+    assert dashboard.bank_model_counts() == {"asked": 2, "no answer": 1}
+    assert store.model_counts()["asked"] == 2

@@ -64,7 +64,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.model and os.environ.get("ANTHROPIC_API_KEY"):
         from bank.chat.model import AnthropicModel, Capped
 
-        app.model = Capped(AnthropicModel())
+        app.model = Capped(AnthropicModel(), sink=app.door.store.bump)  # counts only, for ops.dashboard
         print("bank: the chatbot asks the model (costs money per message)")
     else:
         print("bank: the chatbot answers by code alone (no model)")

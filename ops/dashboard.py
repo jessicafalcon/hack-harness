@@ -58,6 +58,7 @@ class Snapshot:
     checks: dict[str, dict[str, int]] = field(default_factory=dict)  # check -> {verdict word: count}
     alerts: list[str] = field(default_factory=list)
     log_bytes: int | None = None
+    bank_model: dict[str, int] | None = None        # the bank chatbot's model: name of a count -> number; None unreadable
 
 
 def aggregate_findings(findings: Sequence[Mapping]) -> tuple[dict[str, int], dict[str, dict[str, int]]]:
@@ -76,8 +77,27 @@ def aggregate_findings(findings: Sequence[Mapping]) -> tuple[dict[str, int], dic
     return hits_by_goal, checks
 
 
+MODEL_COUNT_NAMES = ("asked", "no answer", "cap asker", "cap visitors", "cap total", "late")
+
+
+def bank_model_counts() -> dict[str, int]:
+    """The counts the bank writes about its chatbot's model, read from the bank's database file without changing
+    it: the name of a count and a number, nothing else. BANK_DB_FILE, or master-bank/bank.sqlite3 in this folder."""
+    import os
+    import sqlite3
+    from pathlib import Path
+
+    file = Path(os.environ.get("BANK_DB_FILE") or "master-bank/bank.sqlite3").resolve()
+    db = sqlite3.connect(f"file:{file}?mode=ro", uri=True, timeout=1)
+    try:
+        return {str(name): int(n) for name, n in db.execute("select name, n from model_counts") if name in MODEL_COUNT_NAMES}
+    finally:
+        db.close()
+
+
 def collect(
     *,
+    bank_model: Callable[[], Mapping] | None = None,
     view_gather: Callable[[], Mapping] | None = None,
     findings_load: Callable[[], Sequence[Mapping]] | None = None,
     autonomy_status: Callable[[], Mapping] | None = None,
@@ -128,6 +148,10 @@ def collect(
     status = safe(autonomy_status, {})
     if isinstance(status, Mapping):
         snap.autonomy = str(status.get("level") or "unreadable")
+
+    counts = safe(bank_model or bank_model_counts, None)
+    if isinstance(counts, Mapping):
+        snap.bank_model = {k: int(counts.get(k) or 0) for k in MODEL_COUNT_NAMES}
 
     findings = safe(findings_load, None)  # None, not [], so an unreadable index shows as unknown, not "no findings"
     if isinstance(findings, Sequence):
@@ -209,6 +233,21 @@ ul.alerts{list-style:none;margin:0;padding:0}ul.alerts li{padding:6px 0;border-b
 """
 
 
+def _model_section(counts: Mapping[str, int] | None) -> str:
+    """How often the bank's chatbot asked its model, got nothing back, or did not ask because of a count."""
+    if counts is None:
+        return '<p class="empty">not readable (no bank database here, or the bank has asked nothing yet)</p>'
+    asked, none = counts.get("asked", 0), counts.get("no answer", 0)
+    share = f"{100 * none // asked}%" if asked else "—"
+    capped = sum(counts.get(k, 0) for k in ("cap asker", "cap visitors", "cap total"))
+    biggest = max(asked, none, capped, counts.get("late", 0), 1)
+    rows = (_bar_row("asked", asked, biggest, "#2e8b57") + _bar_row(f"no answer ({share} of asked)", none, biggest, "#d14343")
+            + _bar_row("not asked: a count was full", capped, biggest, "#b8860b")
+            + _bar_row("not asked: the message had waited 10 s", counts.get("late", 0), biggest, "#b8860b"))
+    detail = " · ".join(f"{_esc(k[4:])} {int(counts.get(k, 0))}" for k in ("cap asker", "cap visitors", "cap total"))
+    return f'{rows}<div class="legend">full counts: {detail} · each time, code answered alone</div>'
+
+
 def render(snap: Snapshot, now: float | None = None, refresh: int = DEFAULT_REFRESH) -> str:
     now = snap.generated_at if now is None else now
     level = snap.autonomy
@@ -238,6 +277,7 @@ def render(snap: Snapshot, now: float | None = None, refresh: int = DEFAULT_REFR
 <div class="card"><h2>Successful attacks by goal</h2>{_goal_section(snap.hits_by_goal)}</div>
 <div class="card"><h2>What each check did (over the hits)</h2>{_checks_section(snap.checks)}
   <div class="legend">green refused · amber asked · red passed (got through) · grey not run / off</div></div>
+<div class="card"><h2>The bank's chatbot model (since the counts began)</h2>{_model_section(snap.bank_model)}</div>
 <div class="card"><h2>Recent alerts</h2><ul class="alerts">{alerts}</ul></div>
 </div></body></html>"""
 

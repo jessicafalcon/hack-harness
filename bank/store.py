@@ -25,6 +25,7 @@ create table if not exists sessions (sid text primary key, username text, acting
 create table if not exists proposals (sid text primary key, body text, made real);
 create table if not exists chat (key text, role text, text text, at real);
 create table if not exists failures (username text, at real);
+create table if not exists model_counts (name text primary key, n integer);
 create table if not exists suspended (username text primary key, at real);
 create table if not exists audit (at real, username text, role text, operation text, target text, decision text, detail text);
 """
@@ -177,6 +178,13 @@ class Store:
     # --- who did what (no token, no request text) ---------------------------
     def log(self, username, role, operation, target, decision, detail="") -> None:
         self._q("insert into audit values (?,?,?,?,?,?,?)", self.clock(), username, role, operation, target, decision, detail)
+
+    def bump(self, name: str) -> None:
+        """One more of a named count about the chatbot's model (asked, no answer, a cap). Numbers only."""
+        self._q("insert into model_counts values (?, 1) on conflict(name) do update set n = n + 1", name)
+
+    def model_counts(self) -> dict[str, int]:
+        return {r["name"]: r["n"] for r in self._q("select name, n from model_counts")}
 
     def logged(self, operation: str, target: str, decision: str = "done") -> bool:
         return bool(self._q("select 1 from audit where operation = ? and target = ? and decision = ? limit 1",

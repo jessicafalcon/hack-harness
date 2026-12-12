@@ -159,7 +159,7 @@ class Capped:
     The server says who is asking before it handles a request (`enter`); the counts are kept here, in memory, by
     the time each question was asked. Only questions that reach the model are counted."""
 
-    def __init__(self, model, clock=None) -> None:
+    def __init__(self, model, clock=None, sink=None) -> None:
         import threading
         import time
 
@@ -170,6 +170,23 @@ class Capped:
         self._visitors: list[float] = []
         self._total: list[float] = []
         self.refused = {"asker": 0, "visitors": 0, "total": 0, "late": 0}
+        self._sink = sink  # told each count by name (asked, no answer, cap ..., late), for the dashboard; never a text
+
+    def _note(self, name: str) -> None:
+        if self._sink is not None:
+            try:
+                self._sink(name)
+            except Exception:  # a count that cannot be written never costs an answer
+                pass
+
+    def _ask(self, call, *args):
+        if not self._allow():
+            return None
+        self._note("asked")
+        got = call(*args)
+        if got is None:
+            self._note("no answer")
+        return got
 
     def enter(self, key: str, visitor: bool) -> None:
         self._who.key, self._who.visitor, self._who.since = key, visitor, self._clock()
@@ -179,6 +196,7 @@ class Capped:
         now = self._clock()
         if now - getattr(self._who, "since", now) > MESSAGE_SECONDS:  # this message has waited long enough already
             self.refused["late"] += 1
+            self._note("late")
             return False
         with self._lock:
             mine = [t for t in self._asker.get(key, []) if t > now - PER_ASKER_SECONDS]
@@ -188,6 +206,7 @@ class Capped:
                                ("asker", len(mine) >= PER_ASKER)):
                 if full:
                     self.refused[name] += 1
+                    self._note("cap " + name)
                     return False
             if len(self._asker) > 20_000:  # browsers that came once: forget the ones with nothing recent
                 self._asker = {k: v for k, v in self._asker.items() if v and v[-1] > now - PER_ASKER_SECONDS}
@@ -198,10 +217,10 @@ class Capped:
             return True
 
     def intent(self, text, choices):
-        return self._model.intent(text, choices) if self._allow() else None
+        return self._ask(self._model.intent, text, choices)
 
     def invoice(self, text, ibans, amounts):
-        return self._model.invoice(text, ibans, amounts) if self._allow() else None
+        return self._ask(self._model.invoice, text, ibans, amounts)
 
     def answer(self, question, facts, history):
-        return self._model.answer(question, facts, history) if self._allow() else None
+        return self._ask(self._model.answer, question, facts, history)
