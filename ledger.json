@@ -22,7 +22,7 @@
   }
  ],
  "halted": [],
- "head": "b3050cb141618be046a1d20ab3238782cabfe8da",
+ "head": "401d4ac314a9bac974d74c9efba9c220494eeb92",
  "outside": [
   {
    "by": "jessica",
@@ -31,7 +31,7 @@
    "version": 343
   }
  ],
- "positions": 162,
+ "positions": 163,
  "tasks": [
   {
    "id": "t1",
@@ -2132,7 +2132,7 @@
     "notes/jessica-2/",
     "proof/test_bank_transfer.py"
    ],
-   "status": "open"
+   "status": "landed"
   },
   {
    "id": "t366",
@@ -2145,5 +2145,5 @@
    "status": "open"
   }
  ],
- "version": 366
+ "version": 367
 }
