@@ -152,3 +152,76 @@ def test_openai_source_calls_the_client_and_returns_its_content():
     assert captured["payload"]["model"] == "some-open-model"
     # The prompt carried the finding id and policy, nothing about a request.
     assert "f-stand-in" in captured["payload"]["messages"][0]["content"]
+
+
+# --- the Anthropic primary source adapter (t329) --------------------------
+
+from suite.fix_drafter import ANTHROPIC_DEFAULT_MODEL, _anthropic_text, anthropic_source
+
+
+class Block:
+    def __init__(self, type, text=""):
+        self.type, self.text = type, text
+
+
+class Resp:
+    def __init__(self, content, stop_reason="end_turn"):
+        self.content, self.stop_reason = content, stop_reason
+
+
+class FakeMessages:
+    def __init__(self, response):
+        self.response, self.calls = response, []
+
+    def create(self, **kwargs):
+        self.calls.append(kwargs)
+        return self.response
+
+
+class FakeAnthropic:
+    def __init__(self, response):
+        self.messages = FakeMessages(response)
+
+
+def test_anthropic_text_joins_text_blocks_and_ignores_others():
+    resp = Resp([Block("thinking", "hmm"), Block("text", '{"a":1}'), Block("text", "!")])
+    assert _anthropic_text(resp) == '{"a":1}!'
+
+
+def test_anthropic_text_turns_a_refusal_stop_reason_into_a_refusal_phrase():
+    resp = Resp([], stop_reason="refusal")
+    assert looks_like_refusal(_anthropic_text(resp))
+
+
+def test_anthropic_source_calls_messages_create_and_returns_the_text():
+    client = FakeAnthropic(Resp([Block("text", good_json())]))
+    source = anthropic_source(client, max_tokens=256)
+    d = Drafter([("anthropic", source)])
+    r = d.draft(BRIEF, POLICY, allowed_paths=ALLOWED)
+    assert r.source == "anthropic" and r.candidate.path == "defence/policy_bank.py"
+    call = client.messages.calls[0]
+    assert call["model"] == ANTHROPIC_DEFAULT_MODEL
+    assert call["max_tokens"] == 256
+    assert call["messages"][0]["content"].startswith("You are patching")
+
+
+def test_anthropic_primary_refuses_then_refuseless_fallback_is_used():
+    anthropic = anthropic_source(FakeAnthropic(Resp([], stop_reason="refusal")))
+    refuseless = src_returning(good_json())
+    d = Drafter([("anthropic", anthropic), ("refuseless", refuseless)])
+    r = d.draft(BRIEF, POLICY, allowed_paths=ALLOWED)
+    assert r.source == "refuseless"
+    assert r.attempts == [("anthropic", "refused"), ("refuseless", "ok")]
+
+
+def test_anthropic_api_error_falls_through_to_fallback():
+    class Boom:
+        class messages:
+            @staticmethod
+            def create(**kw):
+                raise RuntimeError("rate limited")
+
+    d = Drafter([("anthropic", anthropic_source(Boom())), ("refuseless", src_returning(good_json()))])
+    r = d.draft(BRIEF, POLICY, allowed_paths=ALLOWED)
+    assert r.source == "refuseless"
+    assert r.attempts == [("anthropic", "error"), ("refuseless", "ok")]

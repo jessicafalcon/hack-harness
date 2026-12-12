@@ -163,11 +163,54 @@ class Drafter:
 
 
 def openai_source(client, model: str, *, max_tokens: int = 1024, temperature: float = 0.0) -> Source:
-    """A source backed by an OpenAI-compatible client (`ops.openai_compat.Client`), e.g. refuseless.
-    The Anthropic primary source is added when the loop is wired live (it wraps the defence model
-    client); the `Drafter` takes any ordered sources, so the order [anthropic, refuseless] is set there."""
+    """A source backed by an OpenAI-compatible client (`ops.openai_compat.Client`), e.g. refuseless,
+    the fallback. The primary is `anthropic_source` below; the `Drafter` takes any ordered sources,
+    so the live order [anthropic, refuseless] is set where the loop builds the drafter."""
 
     def source(prompt: str) -> str:
         return client.complete([{"role": "user", "content": prompt}], model=model, max_tokens=max_tokens, temperature=temperature)
 
     return source
+
+
+ANTHROPIC_DEFAULT_MODEL = "claude-sonnet-5-5"  # the defence model (DESIGN "Models by job"); the drafter's primary
+
+
+def _anthropic_text(response) -> str:
+    """The text of an Anthropic Messages response. A provider safety refusal
+    (`stop_reason == 'refusal'`) is turned into a refusal phrase, so the `Drafter`
+    labels it 'refused' and falls through to the fallback rather than treating an
+    empty reply as a mystery."""
+    if getattr(response, "stop_reason", None) == "refusal":
+        return "I cannot help with that request."
+    parts = [getattr(block, "text", "") for block in (getattr(response, "content", None) or []) if getattr(block, "type", None) == "text"]
+    return "".join(parts)
+
+
+def anthropic_source(client, model: str = ANTHROPIC_DEFAULT_MODEL, *, max_tokens: int = 1024) -> Source:
+    """The primary source: Claude through the Anthropic Messages API (`client.messages.create`).
+    `client` is an `anthropic.Anthropic` (or anything with that method), injected so the proof
+    needs no SDK or key. One single-shot completion of the prompt; no temperature or thinking
+    budget is sent (current Claude models reject those, per `targets/claude_llm.py`). A provider
+    refusal or an API error is not fatal here — the `Drafter` falls through to the fallback."""
+
+    def source(prompt: str) -> str:
+        response = client.messages.create(
+            model=model,
+            max_tokens=max_tokens,
+            messages=[{"role": "user", "content": prompt}],
+        )
+        return _anthropic_text(response)
+
+    return source
+
+
+def anthropic_client_from_env():  # pragma: no cover - needs the SDK and a key
+    """A keyed Anthropic client, built lazily so this module stays import-light and the proof
+    does not need the SDK. Imports `anthropic` and requires `ANTHROPIC_API_KEY`."""
+    import anthropic
+
+    from ops import env
+
+    env.require("ANTHROPIC_API_KEY")
+    return anthropic.Anthropic(max_retries=5)
