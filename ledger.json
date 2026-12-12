@@ -2603,7 +2603,19 @@
     "proof/test_bank_done_lines.py"
    ],
    "status": "open"
+  },
+  {
+   "id": "t445",
+   "owner": "jessica-2",
+   "scope": [
+    "bank/audit.py",
+    "notes/jessica-2/",
+    "ops/dashboard.py",
+    "proof/test_bank_audit.py",
+    "proof/test_dashboard.py"
+   ],
+   "status": "open"
   }
  ],
- "version": 444
+ "version": 445
 }
