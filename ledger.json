@@ -2037,7 +2037,18 @@
     "notes/jessica-8/"
    ],
    "status": "landed"
+  },
+  {
+   "id": "t350",
+   "owner": "jessica-8",
+   "scope": [
+    "DESIGN.md",
+    "EXPOSURES.md",
+    "FINDINGS.md",
+    "PLAN.md"
+   ],
+   "status": "open"
   }
  ],
- "version": 349
+ "version": 350
 }
