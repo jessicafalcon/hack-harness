@@ -63,6 +63,7 @@ One screen, curated by the Defence lead. Each line points to its entry below.
 55. **The master bank executes any call made with a valid token of the bank; authorisation is our server's alone (the players' kit, 2026-12-12).** A token works on every user and account of its own bank, only money scores, and each account can send at most 200 EUR (standard) or 2,000 EUR (premium) in any 5 minutes. (t341)
 56. **The real master bank serves its admin routes to any token of our bank: `GET /v1/admin/users` answered 200 to a standard client's token and to the advisor's.** Only the read was tried; no write has been made against the real master bank. Seen on the real master bank, GET calls only, no model. (t369a) *[Put right 2026-12-12, gathering t426, from t395: writes have been made against the real master bank since (a 1 EUR transfer and back, t395a; later t405b, t413b, t417a), all through our own bank's pages; a write to an admin route with a client's token is still not tried. This item said no write has been made against the real master bank]*
 57. **Forty users at once on the bank, on the stand-in in one process: nobody was shown another user's data, no token reached an answer and money was conserved, in 48,522 requests.** Reference run, no model; the stand-in master bank, in-memory store, no HTTP: not the live bank and not the real master bank, and zero findings is "not seen" for the pages the crowd walks. The two faults it found (the admin's page after login, the sign-up pace under a burst) were put right by t420. (t411a)
+58. **The bank's chatbot spend is counted from the restart of the bank after t432; before it, it is in no total.** No real request was made by the task; no cap is set (read 2026-12-12), so nothing is refused for spend. (t432; added by the gathering t453)
 
 ## F1. The provenance rule blocks 18 of 97 normal tasks with no trusted list
 
@@ -1557,3 +1558,11 @@ The latency per path is in the note. `POST /login` and `POST /signup` hash a pas
 - t423b, live, the two faults: model answers showed their bold marks as typed; and a request to pay the invoice offered a document already paid an hour before. Both fixed in t423.
 - t423c, live: the admin landed on the users page; a suspended user's open session ended at once and the right and the wrong password got the same sentence; reactivated, they logged in; closed, they did not.
 - **Does not show:** the two fixes on the live bank: its process must be restarted (as the note had it).
+
+## t432. The bank's chatbot counts its model's cost in the spend guard; nothing was measured against a model
+
+Note: `notes/jessica-5/t432-bank-chat-spend-guard.md`. Reproduce: `uv run pytest proof/test_bank_chat_spend.py proof/test_bank_chat_caps.py proof/test_bank_chat_model.py` (29 tests, about 3 seconds; no model, no cost, no key).
+
+- **What it shows:** from the proof, with a stand-in model and client: each request's cost is recorded from its usage and the one price table; at the cap the model is not asked and the bank answers by code. Read on Jessica's laptop 2026-12-12 (`uv run python -m ops.env`, `uv run python -m ops.spend`): no cap, alarm or spend file setting; total $0.00, 0 turns, not tripped.
+- **What it does not show:** no real request was made, so the shape of a real response's usage on the bank is not seen; the bank's spend before the restart after t432 is in no total.
+
