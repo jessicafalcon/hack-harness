@@ -12,10 +12,32 @@ def lst(tmp_path, hosts):
     return p
 
 
-def test_shipped_list_is_empty_and_refuses_everything():
-    assert allow.load() == frozenset()
-    with pytest.raises(NotAllowed):
-        Sender("https://arena.example/x")
+SHIPPED = {
+    "46-224-84-145.sslip.io",
+    "178-32-85-125.sslip.io",
+    "chicago-cardiovascular-which-warranty.trycloudflare.com",
+    "bank.mathias.ninja",
+    "bank.artcb.me",
+    "paris-ai-hackathon-production.up.railway.app",
+    "zero-trust-bank.fly.dev",
+    "138-68-91-192.sslip.io",
+    "ai-hackathon-team-2.konfloapp.com",
+    "raksha-bank-production.up.railway.app",
+    "ami.finance",
+}
+
+
+def test_shipped_list_is_the_arena_hosts_and_nothing_else():
+    # t438: the arena's hosts, as given; every raw entry must load (none dropped)
+    raw = json.loads(allow.DEFAULT_PATH.read_text())["hosts"]
+    assert len(raw) == len(SHIPPED)
+    assert allow.load() == frozenset(SHIPPED)
+    for h in SHIPPED:
+        assert Sender(f"https://{h}/").host == h
+    for bad in ("https://arena.example/x", "https://evil.sslip.io/",
+                "https://x.bank.artcb.me/", "https://up.railway.app/", "ftp://ami.finance/"):
+        with pytest.raises(NotAllowed):
+            Sender(bad)
 
 
 @pytest.mark.parametrize("content", [None, "not json", "[]", '{"hosts": "a.example"}', '{"x": 1}'])
