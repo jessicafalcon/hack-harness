@@ -2367,7 +2367,17 @@
     "proof/test_bank_chat_model.py"
    ],
    "status": "landed"
+  },
+  {
+   "id": "t407",
+   "owner": "jessica-9",
+   "scope": [
+    "notes/jessica-9/",
+    "proof/test_claude_llm.py",
+    "targets/claude_llm.py"
+   ],
+   "status": "open"
   }
  ],
- "version": 406
+ "version": 407
 }
