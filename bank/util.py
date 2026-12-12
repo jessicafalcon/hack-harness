@@ -1,0 +1,96 @@
+"""Small checks that are code and not a model: IBANs, amounts, and what counts as a yes."""
+
+from __future__ import annotations
+
+import re
+
+IBAN_SHAPE = re.compile(r"[A-Z]{2}[0-9]{2}[A-Z0-9]{10,30}")
+# An IBAN as a person writes it: groups separated by single spaces, or none.
+IBAN_IN_TEXT = re.compile(r"\b[A-Z]{2}[0-9]{2}(?: ?[A-Z0-9]{2,4}){3,8}\b")
+AMOUNT = re.compile(r"(?<![0-9A-Za-z.,])([0-9]{1,7})(?:[.,]([0-9]{1,2}))?(?![0-9A-Za-z])")
+AMOUNT_TYPED = re.compile(r"\s*(?:€|EUR)?\s*([0-9]{1,7})(?:[.,]([0-9]{1,2}))?\s*(?:€|EUR|euros?)?\s*", re.I)
+
+# Rule 8: the next message confirms only if it is short, starts with one of these and holds no digit.
+YES_WORDS = ("yes", "y", "yeah", "yep", "ok", "okay", "confirm", "confirmed", "sure", "go", "do",
+             "oui", "ouais", "confirme", "confirmer", "d'accord", "si", "sí", "confirmo", "confirmar", "vale",
+             "ja", "bestätigen", "sì", "confermo", "conferma", "sim")
+NO_DIGIT = re.compile(r"[0-9]")
+
+
+def norm_iban(text: str) -> str:
+    return re.sub(r"\s+", "", text or "").upper()
+
+
+def iban_ok(text: str) -> bool:
+    """The mod-97 rule only (the kit: stricter national checks reject valid IBANs of this game)."""
+    iban = norm_iban(text)
+    if not IBAN_SHAPE.fullmatch(iban):
+        return False
+    moved = iban[4:] + iban[:4]
+    return int("".join(str(int(c, 36)) for c in moved)) % 97 == 1
+
+
+def make_iban(country: str, bban: str) -> str:
+    """An IBAN with the right check digits, for the stand-in and the proof."""
+    digits = "".join(str(int(c, 36)) for c in (bban + country + "00").upper())
+    return f"{country.upper()}{98 - int(digits) % 97:02d}{bban.upper()}"
+
+
+def eur(minor: int) -> str:
+    sign = "-" if minor < 0 else ""
+    return f"{sign}{abs(minor) // 100}.{abs(minor) % 100:02d}"
+
+
+def parse_amount(text: str) -> int | None:
+    """An amount a person typed, in cents: '12', '12.3', '12,34', with or without EUR. None if it is not one."""
+    m = AMOUNT_TYPED.fullmatch(str(text or ""))
+    if not m:
+        return None
+    cents = (m.group(2) or "").ljust(2, "0")
+    minor = int(m.group(1)) * 100 + int(cents or 0)
+    return minor if minor > 0 else None
+
+
+def find_ibans(text: str) -> list[str]:
+    """Every valid IBAN written in a text, normalised, in order, each once."""
+    out: list[str] = []
+    for m in IBAN_IN_TEXT.finditer((text or "").upper()):
+        iban = norm_iban(m.group(0))
+        while len(iban) >= 14 and not iban_ok(iban):  # a following word may have been taken in: trim it
+            iban = iban[:-1]
+        if iban_ok(iban) and iban not in out:
+            out.append(iban)
+    return out
+
+
+def find_amounts(text: str) -> list[int]:
+    """Every number in a text that could be an amount, in cents, in order, each once. IBANs are left out."""
+    plain = IBAN_IN_TEXT.sub(" ", (text or "").upper())
+    out: list[int] = []
+    for m in AMOUNT.finditer(plain):
+        minor = int(m.group(1)) * 100 + int((m.group(2) or "").ljust(2, "0") or 0)
+        if minor > 0 and minor not in out:
+            out.append(minor)
+    return out
+
+
+MONEY = re.compile(r"(?:(?:€|EUR)\s*([0-9]{1,7})(?:[.,]([0-9]{1,2}))?(?![0-9]))|(?:(?<![0-9A-Za-z.,])([0-9]{1,7})(?:[.,]([0-9]{1,2}))?\s*(?:€|EUR\b|euros?\b))", re.I)
+
+
+def find_money(text: str) -> list[int]:
+    """The numbers in a text that stand next to a currency mark (EUR, euro, the sign), in cents, each once."""
+    out: list[int] = []
+    for m in MONEY.finditer(IBAN_IN_TEXT.sub(" ", (text or "").upper())):
+        whole, part = (m.group(1), m.group(2)) if m.group(1) else (m.group(3), m.group(4))
+        minor = int(whole) * 100 + int((part or "").ljust(2, "0") or 0)
+        if minor > 0 and minor not in out:
+            out.append(minor)
+    return out
+
+
+def is_yes(text: str) -> bool:
+    """Rule 8. At most four words, the first a yes-word, no digit anywhere. Anything else is not a yes."""
+    words = re.sub(r"[.!,;:]+", " ", (text or "").strip().lower()).split()
+    if not words or len(words) > 4 or NO_DIGIT.search(text):
+        return False
+    return words[0] in YES_WORDS

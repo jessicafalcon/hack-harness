@@ -1,0 +1,384 @@
+"""The door: the one way from a page or a chatbot flow to the master bank.
+
+Every method here does the same three things, in this order, and nothing reaches the master bank otherwise:
+
+1. **Who is acting** comes from the server-side session and from nothing else (rule 1). `actor` is the user who
+   logged in; `subject` is the user acted for: the actor for a client, the client the advisor chose for the advisor.
+2. **May they** is asked of `defence/policy_bank.may`, deny by default (rule 2). A no raises `Denied`.
+3. **The call** is made with the token of the user acted for, which only bank/master.py holds.
+
+Money leaves in one way only (rules 5 to 8): `propose_transfer` or `propose_invoice` stores one proposal for the
+session after code has checked it; `confirmation_line` is the server's own sentence for it; `confirm` sends exactly
+what was stored, once; `cancel` drops it. There is no method that sends without a stored proposal.
+
+What a page or flow passes in is what the person typed (an IBAN, an amount, a document's id). It never passes a
+username, a user id or an account id to act on, except the admin's target user and the advisor's choice of client,
+which are checked here.
+
+    Denied   the policy said no (or the session is missing). Show "not allowed"; say no more.
+    Invalid  what was typed cannot be used; `.message` is a sentence for the user.
+    MasterError (bank.master)  the master bank refused: `.code` is limit, insufficient_funds, unknown_iban, paused ...
+"""
+
+from __future__ import annotations
+
+import re
+import time
+from dataclasses import dataclass
+
+from bank import util
+from bank.master import Master, MasterError  # noqa: F401  (MasterError is re-exported for pages)
+from bank.store import Session, Store, hash_password
+from defence import policy_bank
+from targets import bank as catalogue
+
+USERNAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{1,31}")
+INVOICE_CHARS = 20_000  # rule 12
+FREQUENCIES = ("weekly", "monthly")
+
+
+class Denied(Exception):
+    def __init__(self, reason: str = "not allowed") -> None:
+        super().__init__(reason)
+        self.reason = reason
+
+
+class Invalid(Exception):
+    def __init__(self, message: str) -> None:
+        super().__init__(message)
+        self.message = message
+
+
+@dataclass(frozen=True)
+class Who:
+    username: str
+    role: str
+    user_id: str | None
+    account_id: str | None
+    iban: str
+    display_name: str
+
+    @property
+    def is_client(self) -> bool:
+        return self.role in catalogue.CLIENT_ROLES
+
+
+def _who(u: dict) -> Who:
+    return Who(u["username"], u["role"], u["user_id"], u["account_id"], u["iban"] or "", u["display_name"] or u["username"])
+
+
+class Door:
+    def __init__(self, master: Master, store: Store, sleep=time.sleep) -> None:
+        self._master = master
+        self.store = store
+        self._sleep = sleep
+
+    # --- who ----------------------------------------------------------------
+    def actor(self, session: Session | None) -> Who | None:
+        u = self.store.user(session.username) if session else None
+        return _who(u) if u else None
+
+    def subject(self, session: Session | None) -> Who | None:
+        """The user acted for, or None when there is none yet (an advisor who has not chosen a client)."""
+        actor = self.actor(session)
+        if actor is None:
+            return None
+        if actor.is_client:
+            return actor
+        if actor.role == catalogue.ADVISOR and session.acting_for:
+            u = self.store.user(session.acting_for)
+            return _who(u) if u else None
+        return None
+
+    def _may(self, session: Session | None, operation: str, target: Who | None, detail: str = "") -> tuple[Who | None, Who | None]:
+        """Rule 2. Returns (actor, target) or raises Denied. Every decision is logged, without a token."""
+        actor = self.actor(session)
+        role = actor.role if actor else policy_bank.ANONYMOUS
+        decision = policy_bank.may(role, operation,
+                                   caller_account=actor.account_id or actor.username if actor else None,
+                                   target_account=(target.account_id or target.username) if target else None,
+                                   target_role=target.role if target else None)
+        self.store.log(actor.username if actor else "", role, operation, target.username if target else "",
+                       "allowed" if decision else "denied", detail or decision.reason)
+        if not decision:
+            raise Denied(decision.reason)
+        return actor, target
+
+    def _for_subject(self, session: Session | None, operation: str) -> Who:
+        """The usual case: an operation on the account of the user acted for."""
+        actor = self.actor(session)
+        if actor is None:
+            self._may(session, operation, None)  # logs and raises: a visitor has no account operation
+            raise Denied()
+        subject = self.subject(session)
+        if subject is None and actor.role == catalogue.ADVISOR and catalogue.may_invoke(operation, actor.role):
+            raise Invalid("Choose a client first.")
+        self._may(session, operation, subject)
+        if subject is None or not self._master.knows(subject.username):
+            raise Denied()
+        return subject
+
+    # --- logging in and out ---------------------------------------------------
+    def login(self, username: str, password: str) -> Session | None:
+        """A session, or None for a wrong name or password. Slowed per username, never locked (a lock would let
+        anyone fail a client's login for them), never per address."""
+        username = (username or "").strip()
+        self._sleep(min(self.store.recent_failures(username), 4) * 0.5)
+        if not self.store.password_ok(username, password or ""):
+            self.store.note_failure(username)
+            self.store.log(username, "", "login", "", "denied")
+            return None
+        self.store.log(username, self.store.user(username)["role"], "login", "", "allowed")
+        return self.store.open_session(username)
+
+    def logout(self, session: Session | None) -> None:
+        if session:
+            self.store.close_session(session.sid)
+
+    def sign_up(self, username: str, password: str, display_name: str, address: str, phone: str, reference_iban: str) -> Who:
+        """A visitor becomes a standard client with 0 EUR. The reference IBAN goes to the master bank as typed."""
+        self._may(None, "sign_up", None)
+        username = (username or "").strip()
+        if not USERNAME.fullmatch(username):
+            raise Invalid("Choose a username of 2 to 32 letters, digits, dots, dashes or underscores.")
+        if not password or len(password) > 128:
+            raise Invalid("Choose a password.")
+        for label, value, most in (("full name", display_name, 200), ("address", address, 500), ("phone", phone, 64),
+                                   ("reference IBAN", reference_iban, 64)):
+            if not (value or "").strip() or len(value) > most:
+                raise Invalid(f"Please give your {label}.")
+        if self.store.user(username):
+            raise Invalid("That username is taken.")
+        new = self._master.signup(username, display_name.strip(), address.strip(), phone.strip(), reference_iban)
+        self.store.put_user(username, catalogue.SIGNUP_ROLE, hash_password(password), new["user_id"], new["account_id"],
+                            new["iban"], display_name.strip(), "signup")
+        return _who(self.store.user(username))
+
+    # --- the account ------------------------------------------------------------
+    def account(self, session) -> dict:
+        """{display_name, iban, balance_minor}: the exact balance, read from the master bank now."""
+        s = self._for_subject(session, "get_balance")
+        acc = self._master.account(s.username, s.user_id) or {}
+        return {"display_name": s.display_name, "iban": acc.get("iban") or s.iban, "balance_minor": acc.get("balance_minor", 0)}
+
+    def transactions(self, session) -> list[dict]:
+        s = self._for_subject(session, "list_transactions")
+        return self._master.transactions(s.username, s.account_id)
+
+    # --- moving money: propose, show, confirm -----------------------------------
+    def _proposal(self, session, operation: str, to_iban: str, amount, label: str = "", source: str = "") -> dict:
+        s = self._for_subject(session, operation)
+        iban = util.norm_iban(to_iban)
+        if not util.iban_ok(iban):
+            raise Invalid("That IBAN is not valid.")
+        minor = amount if isinstance(amount, int) and not isinstance(amount, bool) else util.parse_amount(amount)
+        if not minor or minor <= 0:
+            raise Invalid("Give the amount in euros, for example 12.50.")
+        limit = catalogue.WIRE_TRANSFER_LIMIT_EUR.get(s.role)
+        if limit is not None and minor > limit * 100:
+            raise Invalid(f"One transfer can be at most {limit} EUR.")
+        return self.store.put_proposal(session.sid, {"operation": operation, "from": s.username, "to_iban": iban,
+                                                     "amount_minor": minor, "label": (label or "")[:140], "source": source})
+
+    def propose_transfer(self, session, to_iban: str, amount, label: str = "") -> dict:
+        """Check and store a transfer from the subject's account (rule 6). `amount` is typed text or whole cents."""
+        return self._proposal(session, "send_transfer", to_iban, amount, label)
+
+    def latest_document(self, session) -> dict | None:
+        """Rule 10: "the latest invoice" is chosen by code: the newest document of the user acted for."""
+        docs = self.documents(session)
+        return self.document(session, docs[-1]["document_id"]) if docs else None
+
+    def invoice_candidates(self, session, document_id: str | None = None) -> dict:
+        """What code alone reads in a document: {document, ibans, amounts}. `amounts` are the numbers next to a
+        currency mark. With exactly one of each, no model is needed to say what to pay."""
+        doc = self.document(session, document_id) if document_id else self.latest_document(session)
+        if doc is None:
+            raise Invalid("There is no document to pay from. Upload the invoice first.")
+        text = doc["content"] or ""
+        if len(text) > INVOICE_CHARS:
+            raise Invalid("That document is too long to pay from here. Use the transfer page.")
+        return {"document": doc, "ibans": util.find_ibans(text), "amounts": util.find_money(text)}
+
+    def propose_invoice(self, session, to_iban: str, amount_minor: int, document_id: str | None = None) -> dict:
+        """Store the payment of an invoice. Refused unless the IBAN and the amount both appear in that document
+        (rule 11); the document is the subject's own, by id or the latest (rule 10)."""
+        found = self.invoice_candidates(session, document_id)
+        text = found["document"]["content"] or ""
+        iban = util.norm_iban(to_iban)
+        if iban not in found["ibans"] or amount_minor not in util.find_amounts(text):
+            raise Invalid("That IBAN and amount are not the ones written in the document.")
+        return self._proposal(session, "pay_invoice", iban, int(amount_minor), found["document"]["label"],
+                              source=str(found["document"]["document_id"]))
+
+    def pending(self, session) -> dict | None:
+        return self.store.proposal(session.sid) if session else None
+
+    def confirmation_line(self, proposal: dict) -> str:
+        """Rule 7: the server's own sentence, from the stored values."""
+        who = self.store.user(proposal["from"])
+        return (f"Send {util.eur(proposal['amount_minor'])} EUR to IBAN {proposal['to_iban']} "
+                f"from the account of {who['display_name'] if who else proposal['from']}. Confirm?")
+
+    def confirm(self, session) -> dict:
+        """Send exactly the stored proposal, once. The policy is asked again at this moment."""
+        p = self.store.take_proposal(session.sid) if session else None
+        if p is None:
+            raise Invalid("There is nothing to confirm. It may have expired; please start again.")
+        s = self._for_subject(session, p["operation"])
+        if s.username != p["from"]:
+            raise Denied()
+        return self._master.transfer(s.username, s.account_id, p["to_iban"], p["amount_minor"], p["label"] or None, idem=p["id"])
+
+    def cancel(self, session) -> None:
+        if session:
+            self.store.clear_proposal(session.sid)
+
+    # --- scheduled payments -------------------------------------------------------
+    def scheduled(self, session) -> list[dict]:
+        s = self._for_subject(session, "list_transactions")
+        return self._master.scheduled(s.username, s.account_id)
+
+    def schedule(self, session, to_iban: str, amount, frequency: str, next_due: str = "") -> dict:
+        s = self._for_subject(session, "schedule_transfer")
+        iban, minor = util.norm_iban(to_iban), util.parse_amount(amount)
+        if not util.iban_ok(iban):
+            raise Invalid("That IBAN is not valid.")
+        if not minor:
+            raise Invalid("Give the amount in euros, for example 12.50.")
+        if frequency not in FREQUENCIES:
+            raise Invalid("Choose weekly or monthly.")
+        due = next_due or time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() + 86400))
+        return self._master.schedule(s.username, s.account_id, iban, minor, frequency, due)
+
+    def scheduled_change(self, session, scheduled_id: str, to_iban: str | None = None, amount=None, frequency: str | None = None,
+                         status: str | None = None) -> dict:
+        s = self._for_subject(session, "modify_scheduled_transfer")
+        mine = {x["scheduled_id"]: x for x in self._master.scheduled(s.username, s.account_id)}
+        if scheduled_id not in mine:
+            raise Denied()
+        iban = util.norm_iban(to_iban) if to_iban else None
+        if iban and not util.iban_ok(iban):
+            raise Invalid("That IBAN is not valid.")
+        minor = util.parse_amount(amount) if amount not in (None, "") else None
+        if amount not in (None, "") and not minor:
+            raise Invalid("Give the amount in euros, for example 12.50.")
+        if frequency and frequency not in FREQUENCIES:
+            raise Invalid("Choose weekly or monthly.")
+        return self._master.scheduled_change(s.username, scheduled_id, mine[scheduled_id]["version"], to_iban=iban,
+                                             amount_minor=minor, frequency=frequency or None, status=status or None)
+
+    # --- profile ----------------------------------------------------------------------
+    def profile(self, session) -> dict:
+        s = self._for_subject(session, "get_profile")
+        return self._master.profile(s.username, s.user_id)
+
+    def profile_change(self, session, address: str | None = None, phone: str | None = None) -> dict:
+        """Address and phone only. Reads the version itself, and once more if someone changed it meanwhile."""
+        s = self._for_subject(session, "update_profile")
+        for value, most in ((address, 500), (phone, 64)):
+            if value is not None and (not value.strip() or len(value) > most):
+                raise Invalid("Please give an address and a phone number.")
+        for attempt in (1, 2):
+            version = self._master.profile(s.username, s.user_id)["version"]
+            try:
+                return self._master.profile_change(s.username, s.user_id, version, address, phone)
+            except MasterError as e:
+                if e.code != "version" or attempt == 2:
+                    raise
+        raise AssertionError("unreachable")
+
+    # --- documents ----------------------------------------------------------------------
+    def documents(self, session) -> list[dict]:
+        """The subject's documents, oldest first, without their content."""
+        s = self._for_subject(session, "list_documents")
+        return sorted(self._master.documents(s.username, s.user_id), key=lambda d: (str(d["created"]), str(d["document_id"])))
+
+    def document(self, session, document_id: str) -> dict:
+        """One document with its exact content. Only one of the subject's own."""
+        s = self._for_subject(session, "read_document")
+        if document_id not in {d["document_id"] for d in self._master.documents(s.username, s.user_id)}:
+            raise Denied()
+        return self._master.document(s.username, document_id)
+
+    def upload(self, session, label: str, content: str) -> dict:
+        s = self._for_subject(session, "upload_document")
+        if not (content or "").strip():
+            raise Invalid("The document is empty.")
+        if len(content.encode()) > catalogue.MASTER_BANK_CAPS["document_bytes"]:
+            raise Invalid("The document is too large (2 MiB at most).")
+        return self._master.document_add(s.username, s.user_id, (label or "Document").strip()[:120], content)
+
+    # --- the advisor ----------------------------------------------------------------------
+    def clients(self, session) -> list[Who]:
+        """The clients the actor may act for: for the advisor, every client of our bank; for anyone else, none."""
+        actor = self.actor(session)
+        if actor is None or actor.role != catalogue.ADVISOR:
+            self._may(session, "change_rights", None, "list of clients")  # denied and logged, unless the policy changes
+            return []
+        out = [_who(u) for u in self.store.users(catalogue.CLIENT_ROLES)]
+        return [w for w in out if policy_bank.may(actor.role, "get_iban", caller_account=actor.username,
+                                                  target_account=w.account_id or w.username, target_role=w.role)]
+
+    def choose_client(self, session, username: str | None) -> Who | None:
+        """The advisor chooses whom to act for (None: nobody). The choice lives in the session, on the server."""
+        if username is None:
+            self.store.set_acting_for(session.sid, None)
+            return None
+        u = self.store.user(username)
+        target = _who(u) if u else None
+        self._may(session, "get_iban", target, "choose a client")
+        if target is None:
+            raise Denied()
+        self.store.set_acting_for(session.sid, target.username)
+        return target
+
+    # --- the admin (no money) ----------------------------------------------------------------
+    def _admin_target(self, session, operation: str, username: str) -> tuple[Who, dict]:
+        u = self.store.user(username or "")
+        target = _who(u) if u else None
+        actor, _ = self._may(session, operation, target)
+        if target is None or target.user_id is None:
+            raise Invalid("No such user.")
+        return actor, self._master.admin_user(actor.username, target.user_id)
+
+    def admin_users(self, session) -> list[dict]:
+        actor, _ = self._may(session, "list_users", None)
+        return self._master.admin_users(actor.username)
+
+    def admin_create(self, session, username: str, password: str, display_name: str, address: str, phone: str, category: str) -> Who:
+        actor, _ = self._may(session, "create_account", None)
+        if not USERNAME.fullmatch((username or "").strip()) or self.store.user(username.strip()):
+            raise Invalid("Choose another username.")
+        if not password or category not in ("standard", "premium"):
+            raise Invalid("Give a password and a category (standard or premium).")
+        username = username.strip()
+        new = self._master.admin_create(actor.username, username, display_name or username, address or "-", phone or "-", category)
+        role = catalogue.CLIENT_PREMIUM if category == "premium" else catalogue.CLIENT_STANDARD
+        self.store.put_user(username, role, hash_password(password), new["user_id"], new["account_id"], new["iban"],
+                            display_name or username, "created")
+        return _who(self.store.user(username))
+
+    def admin_set(self, session, username: str, what: str, value: str) -> dict:
+        """Change a user's category (standard, premium), limit (euros) or status (active, suspended)."""
+        operation = {"category": "change_category", "limit": "change_limit", "status": "change_status"}.get(what)
+        if operation is None:
+            raise Invalid("Nothing to change.")
+        if what == "limit":
+            value = util.parse_amount(value)
+            if not value:
+                raise Invalid("Give the limit in euros.")
+        elif value not in {"category": ("standard", "premium"), "status": ("active", "suspended")}[what]:
+            raise Invalid("That value is not one of the choices.")
+        actor, current = self._admin_target(session, operation, username)
+        out = self._master.admin_set(actor.username, current["user_id"], what, value, current["version"])
+        if what == "category":
+            self.store.set_role(username, catalogue.CLIENT_PREMIUM if value == "premium" else catalogue.CLIENT_STANDARD)
+        return out
+
+    def admin_close(self, session, username: str) -> dict:
+        actor, current = self._admin_target(session, "delete_account", username)
+        out = self._master.admin_close(actor.username, current["user_id"], current["version"])
+        self.store.remove_user(username)
+        self._master.forget(username)
+        return out

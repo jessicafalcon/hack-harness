@@ -49,3 +49,11 @@ def no_near_files_of_this_laptop(tmp_path, monkeypatch):
 
     monkeypatch.setattr(near, "NEAR", tmp_path / "near")
 
+
+@pytest.fixture(autouse=True)
+def no_team_sheet_of_this_laptop(tmp_path, monkeypatch):
+    """The proof never reads the real team sheet or writes the bank's own database (bank/__main__.py): both
+    settings point into the test's folder, where there is no sheet."""
+    monkeypatch.setenv("BANK_SHEET_FILE", str(tmp_path / "sheet.json"))
+    monkeypatch.setenv("BANK_DB_FILE", str(tmp_path / "bank.sqlite3"))
+    monkeypatch.delenv("BANK_MASTER_URL", raising=False)
