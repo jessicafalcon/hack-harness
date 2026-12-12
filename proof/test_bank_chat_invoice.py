@@ -355,3 +355,156 @@ def test_an_invoice_that_says_two_different_amounts_to_pay_is_still_unclear_with
     upload(t, "std1", "Please pay 10.00 EUR\nAmount due: 12.00 EUR\nIBAN " + t.standin.issue_iban())
     b = logged_in(t, "std1")
     assert say(b, "Pay the invoice I just uploaded") == invoice.UNCLEAR and pending(b) is None and booked(t) == []
+
+
+# --- a new client whose name is close to another client's (t412) -------------------------------------
+# Anyone may sign up and choose a username and a full name. None of that may get the newcomer picked alone when
+# the advisor names somebody else, and whoever is matched pays from their own account.
+
+def joins(t, username, full_name, content=None):
+    """A visitor signs up, and uploads a document of their own with an IBAN of their own choosing."""
+    t.door.sign_up(username, "pw-" + username, full_name, "1 rue des Lilas, Lyon", "0600000000")
+    iban = t.standin.issue_iban()
+    upload(t, username, content or INVOICE.format(iban=iban))
+    return iban
+
+
+def advisor(t, text):
+    b = logged_in(t, "advisor1")
+    return b, b.post("/chat", {"message": text}).text
+
+
+def only(b, t, username, iban):
+    """The proposal is for this client alone: their account pays, to the IBAN of their own document."""
+    p = pending(b)
+    return (p is not None and p["from"] == username and p["to_iban"] == iban and session(b).acting_for == username
+            and f"from the account of {name(t, username)}. Confirm?" in t.door.confirmation_line(p))
+
+
+def asked(b, page):
+    return invoice.WHICH in page and pending(b) is None and session(b).acting_for is None
+
+
+def near_bank():
+    t = make_bank()
+    t.standin.invoices.clear()  # only documents count here
+    mine = t.standin.issue_iban()
+    upload(t, "std4", INVOICE.format(iban=mine))
+    return t, mine
+
+
+def test_a_newcomer_with_the_same_full_name_is_never_picked_alone_and_the_buttons_tell_the_two_apart():
+    for full_name in ("Std4", "STD4", "  std4 ", "St\u00e9d4", "std 4"):
+        t, mine = near_bank()
+        joins(t, "newcomer", full_name)
+        b, page = advisor(t, "Pay the latest invoice of Std4")
+        assert only(b, t, "std4", mine), full_name  # the message holds the username std4: rule (a)
+    # two clients whose full name is the same and whose usernames are not in the message: a question, with the
+    # username on each button, and each button picks its own client
+    t = make_bank()
+    t.standin.invoices.clear()
+    first, second = joins(t, "mcurie", "Marie Curie"), joins(t, "newcomer", "MARIE  Curíe")
+    b, page = advisor(t, "Pay the latest invoice of Marie Curie")
+    assert asked(b, page) and "(mcurie)" in page and "(newcomer)" in page and 'value="prem3"' not in page
+    say(b, "mcurie")
+    assert only(b, t, "mcurie", first)
+    say(b, "no")
+    b, page = advisor(t, "Pay the latest invoice of marie curie")
+    say(b, "newcomer")
+    assert only(b, t, "newcomer", second) and booked(t) == []
+
+
+def test_a_full_name_that_is_another_clients_username_does_not_stop_the_username_from_naming_its_client():
+    t, mine = near_bank()
+    joins(t, "newcomer", "std4")
+    for wording in ("Pay the latest invoice of std4", "pay the latest invoice of STD4, please", "Pay std4's latest invoice"):
+        b, page = advisor(t, wording)
+        assert only(b, t, "std4", mine), wording
+    assert booked(t) == []
+
+
+def test_a_username_inside_a_longer_one_is_not_a_match_either_way():
+    t, mine = near_bank()
+    theirs = {u: joins(t, u, "Newcomer " + str(i)) for i, u in enumerate(("std44", "std4x", "xstd4", "std4-x", "std4.x", "std4_x"))}
+    b, page = advisor(t, "Pay the latest invoice of std4")
+    assert only(b, t, "std4", mine)
+    b, page = advisor(t, "Pay the latest invoice of std4.")  # a full stop after the name
+    assert only(b, t, "std4", mine)
+    for username, iban in theirs.items():
+        b, page = advisor(t, "Pay the latest invoice of " + username)
+        assert only(b, t, username, iban), username
+    b, page = advisor(t, "Pay the latest invoice of std")
+    assert asked(b, page)
+    assert booked(t) == []
+
+
+def test_two_usernames_that_differ_by_case_only_are_asked_about_and_each_button_picks_its_own():
+    t, mine = near_bank()
+    theirs = joins(t, "Std4", "Std4")
+    for wording in ("Pay the latest invoice of std4", "Pay the latest invoice of Std4"):
+        b, page = advisor(t, wording)
+        assert asked(b, page), wording
+        assert 'value="@std4"' in page and 'value="@Std4"' in page and "(std4)" in page and "(Std4)" in page, wording
+    say(b, "@std4")
+    assert only(b, t, "std4", mine)
+    say(b, "no")
+    b, page = advisor(t, "Pay the latest invoice of std4")
+    say(b, "@Std4")
+    assert only(b, t, "Std4", theirs)
+    say(b, "no")
+    b, page = advisor(t, "Pay the latest invoice of std4")
+    assert say(b, "@STD4") == invoice.WHICH and pending(b) is None  # no such username, letter for letter: nobody
+    assert booked(t) == []
+
+
+def test_a_username_made_of_the_words_of_another_clients_full_name_does_not_match_that_name():
+    t = make_bank()
+    t.standin.invoices.clear()
+    first = joins(t, "mcurie", "Marie Curie")
+    for username in ("marie.curie", "marie-curie", "marie_curie"):
+        joins(t, username, "Newcomer")
+    b, page = advisor(t, "Pay the latest invoice of Marie Curie")
+    assert only(b, t, "mcurie", first)
+    joins(t, "curie", "Somebody Else")  # one word of the name, as a username: two clients are meant, so a question
+    joins(t, "marie", "Marie")
+    b, page = advisor(t, "Pay the latest invoice of Marie Curie")
+    assert asked(b, page) and 'value="mcurie"' in page and booked(t) == []
+
+
+def test_a_username_that_is_another_clients_one_word_full_name():
+    # an original client's username goes before a newcomer's equal full name; a newcomer's username does not go
+    # before anybody's equal full name: anyone can sign up under a username that is somebody's full name
+    t = make_bank()
+    t.standin.invoices.clear()
+    first = joins(t, "mcurie", "Curie")
+    joins(t, "curie", "Newcomer")
+    for wording in ("Pay the latest invoice of Curie", "Pay the latest invoice of curie"):
+        b, page = advisor(t, wording)
+        assert asked(b, page) and "(mcurie)" not in page and 'value="mcurie"' in page and 'value="@curie"' in page, wording
+    say(b, "mcurie")
+    assert only(b, t, "mcurie", first) and booked(t) == []
+
+
+def test_a_name_made_of_the_requests_own_words_names_nobody():
+    for username, full_name in (("invoice", "Newcomer"), ("latest", "Newcomer"), ("pay", "Newcomer"), ("the", "Of"),
+                                ("newcomer", "Pay the latest invoice"), ("newcomer", "Latest"), ("newcomer", "of"),
+                                ("facture", "Payer")):
+        t, mine = near_bank()
+        theirs = joins(t, username, full_name)
+        b, page = advisor(t, "Pay the latest invoice")
+        assert asked(b, page), (username, full_name)
+        b, page = advisor(t, "Pay the latest invoice of std4")
+        assert only(b, t, "std4", mine), (username, full_name)
+        b, page = advisor(t, "Pay the latest invoice")  # such a client can still be chosen: by the button
+        say(b, "@" + username)
+        assert only(b, t, username, theirs), (username, full_name)
+        assert booked(t) == []
+
+
+def test_whoever_is_matched_pays_from_their_own_account_and_the_yes_moves_only_their_money():
+    t, mine = near_bank()
+    joins(t, "std44", "Std4")
+    b, page = advisor(t, "Pay the latest invoice of std4")
+    assert only(b, t, "std4", mine)
+    assert say(b, "yes").startswith(f"Done. 18.40 EUR was sent to IBAN {mine}.")
+    assert booked(t) == [(mine, 18_40)] and t.standin.balance("std4") == 981_60 and t.standin.balance("std44") == 0
