@@ -2153,7 +2153,23 @@
     "proof/test_bank_scheduled.py"
    ],
    "status": "open"
+  },
+  {
+   "id": "t369",
+   "owner": "jessica-8",
+   "scope": [
+    ".gitignore",
+    "bank/door.py",
+    "bank/master.py",
+    "bank/sheet.py",
+    "bank/standin.py",
+    "bank/testing.py",
+    "notes/jessica-8/",
+    "proof/test_bank_app_core.py",
+    "proof/test_bank_sheet.py"
+   ],
+   "status": "open"
   }
  ],
- "version": 368
+ "version": 369
 }
