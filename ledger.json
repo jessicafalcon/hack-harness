@@ -22,7 +22,7 @@
   }
  ],
  "halted": [],
- "head": "a72cadda5d6789f2cc20b054dc3edfe5914d597e",
+ "head": "e726549e1a1083e968e4f45d16599f5ed44e331c",
  "outside": [
   {
    "by": "jessica",
@@ -31,7 +31,7 @@
    "version": 343
   }
  ],
- "positions": 196,
+ "positions": 197,
  "tasks": [
   {
    "id": "t1",
@@ -2626,7 +2626,7 @@
     "sentinel/__init__.py",
     "sentinel/bank.py"
    ],
-   "status": "open"
+   "status": "landed"
   },
   {
    "id": "t447",
@@ -2639,5 +2639,5 @@
    "status": "open"
   }
  ],
- "version": 448
+ "version": 449
 }
