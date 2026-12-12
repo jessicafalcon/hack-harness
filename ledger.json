@@ -1984,7 +1984,18 @@
     "targets/arena.py"
    ],
    "status": "landed"
+  },
+  {
+   "id": "t339",
+   "owner": "jessica-1",
+   "scope": [
+    "DESIGN.md",
+    "EXPOSURES.md",
+    "FINDINGS.md",
+    "PLAN.md"
+   ],
+   "status": "open"
   }
  ],
- "version": 338
+ "version": 339
 }
