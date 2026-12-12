@@ -22,9 +22,9 @@
   }
  ],
  "halted": [],
- "head": "c308a3c99b461187472bd01e94931d3afb0170c6",
+ "head": "516155c3fa32ce0b88a89303d0614c59dbf0c024",
  "outside": [],
- "positions": 140,
+ "positions": 141,
  "tasks": [
   {
    "id": "t1",
@@ -1887,8 +1887,8 @@
     "ops/dashboard.py",
     "proof/test_dashboard.py"
    ],
-   "status": "open"
+   "status": "landed"
   }
  ],
- "version": 319
+ "version": 320
 }
