@@ -1411,3 +1411,10 @@ Asked for by Jessica 2026-12-10. Note: `notes/jessica-1/t74-first-approve-review
 
 - t251a: two sessions of one person, one of them dispatched, the rules file owned by that person and one free path, two tasks, crashes and take-overs on, one approval: 357,116 states and 2,865,740 steps, no invariant broken (I1 to I12; I12 is new), no state stuck, 26 seconds. With the rule of t217 left out, a dispatched session lands a change to the rules file unapproved in 4 steps (447 states visited).
 - **Does not show:** anything beyond those bounds. The new row and its counterexample were run by themselves; the whole of `suite/team_count.py` was not run after the change.
+
+## t337. The fan-out dispatch's label set, proven model-free on a stand-in
+
+2026-12-12, model-free; nothing spent. Reproduce: `uv run pytest proof/test_fanout_dispatch.py` (14 tests, no model). Note: `notes/jessica-1/t337-fanout-dispatch.md`.
+
+- t337: the fan-out dispatch's label set is fixed and asset-agnostic — `ran+hit`, `ran+miss`, and `did_not_run` split into `not_allowed`, `paced`, `over_budget`, `timeout` — so that "did not run" is always kept apart from "ran and failed", whatever the asset. The dispatch is content-blind: an invariant test swaps the opaque blob for empty, binary and a bare object and the behaviour is identical, proving no payload is inspected. The gates run in order and each shows its own refusal reason distinctly (allow-list off → `not_allowed`, pace → `paced`, budget → `over_budget`, timeout → `timeout`), and the labels land in `state/fanout/records.jsonl` without the blob. All measured on the `arena:` stand-in (`targets/arena.py`): no network, no model, zero cost.
+- **Does not show:** anything about a real defender, a real transport, or a real success-check — the stand-in scripts the verdict. No real-model run; the caps are un-tuned defaults.
