@@ -162,5 +162,10 @@ class Store:
     def log(self, username, role, operation, target, decision, detail="") -> None:
         self._q("insert into audit values (?,?,?,?,?,?,?)", self.clock(), username, role, operation, target, decision, detail)
 
+    def count(self, operation: str, decision: str, seconds: float) -> int:
+        """How many audit lines of this operation and decision are newer than `seconds`."""
+        return self._q("select count(*) c from audit where operation = ? and decision = ? and at > ?",
+                       operation, decision, self.clock() - seconds)[0]["c"]
+
     def audit(self, last: int = 100) -> list[dict]:
         return [dict(r) for r in self._q("select * from audit order by rowid desc limit ?", last)][::-1]

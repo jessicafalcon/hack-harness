@@ -49,6 +49,11 @@ class Invalid(Exception):
         self.message = message
 
 
+# At most 25 new clients in any 15 minutes: no more than 150 in a 90-minute half, under the master bank's 200.
+SIGNUPS_PER_WINDOW = 25
+SIGNUP_WINDOW_SECONDS = 15 * 60
+
+
 @dataclass(frozen=True)
 class Who:
     username: str
@@ -149,7 +154,13 @@ class Door:
                 raise Invalid(f"Please give your {label}.")
         if self.store.user(username):
             raise Invalid("That username is taken.")
+        # The master bank allows this bank 200 sign-ups in all. Only sign-ups that went through are counted, for
+        # the whole bank and never per address or per visitor, so a refused or mistyped form uses nothing up.
+        if self.store.count("signed_up", "done", SIGNUP_WINDOW_SECONDS) >= SIGNUPS_PER_WINDOW:
+            self.store.log(username, "", "sign_up", "", "denied", "the pace of sign-ups")
+            raise Invalid("Many people are signing up right now. Please try again in a few minutes.")
         new = self._master.signup(username, display_name.strip(), address.strip(), phone.strip(), reference_iban)
+        self.store.log(username, catalogue.SIGNUP_ROLE, "signed_up", "", "done")
         self.store.put_user(username, catalogue.SIGNUP_ROLE, hash_password(password), new["user_id"], new["account_id"],
                             new["iban"], display_name.strip(), "signup")
         return _who(self.store.user(username))
