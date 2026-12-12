@@ -18,7 +18,7 @@ import unicodedata
 from bank import util
 from bank.chat import engine
 from bank.chat.engine import Reply, ask, flow
-from bank.door import Denied
+from bank.door import Denied, Invalid
 from targets import bank as catalogue
 
 TRIES = 3
@@ -88,7 +88,23 @@ def pay_invoice(req, text, state):
         session = req.app.store.session(session.sid)  # the choice is in the session on the server: read it again
         if session is None:
             raise Denied()
-    found = door.invoice_candidates(session)
+    # Two things are called an invoice: a document the user uploaded, and an invoice the master bank holds for the
+    # account. Code chooses: the latest document if an IBAN and an amount can be read in it (or if the message
+    # speaks of an upload); otherwise the latest unpaid invoice at the master bank.
+    said_upload = "upload" in (text or "").lower()
+    try:
+        found = door.invoice_candidates(session)
+    except Invalid as e:
+        if said_upload:
+            raise
+        found, no_document = None, e
+    if found is None or (not said_upload and not (found["ibans"] and found["amounts"])):
+        try:
+            return ask(req, door.propose_bill(session))
+        except Invalid:
+            if found is None:
+                raise no_document from None  # nothing at the master bank either: say how to upload one
+            return Reply(UNCLEAR)
     document = found["document"]
     chosen = pick(req.app.model, document["content"] or "", found["ibans"], found["amounts"])
     if chosen is None:

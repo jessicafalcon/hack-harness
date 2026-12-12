@@ -44,6 +44,8 @@ from bank.master import MasterError
 from bank.store import Session, Store
 from targets import bank as catalogue
 
+TOKEN_LIKE = re.compile(r"mb[su]-[A-Za-z0-9_-]{4,}")  # wider than the shape the vault looks for
+
 MAX_BODY = 3 * 1024 * 1024
 WHO = ("anyone", "visitor", "user", "client", "advisor", "admin")
 SORRY = {  # the master bank's refusals, as a sentence for the user
@@ -223,6 +225,12 @@ class App:
         except Exception as e:  # noqa: BLE001
             print(f"bank: error in {method} {url.path}: {type(e).__name__}", file=sys.stderr)
             resp = self._plain(500, "Something went wrong. Please try again.")
+        if isinstance(resp.body, str) and self._leaks(resp.body) and not self.door.holds_token(resp.body):
+            # Something shaped like a token that is not one of ours (a label from another bank, a typed message)
+            # is cut out and the page is still served, so that nobody can blank another user's page by sending
+            # them such a text. A page that holds a token of ours is withheld whole, below.
+            resp.body = TOKEN_LIKE.sub("[removed]", resp.body)
+            self.store.log(session.username if session else "", "", "response", url.path, "redacted", "token shape in an answer")
         if self._leaks(resp.body) or any(self._leaks(v) for _, v in resp.headers):
             self.store.log(session.username if session else "", "", "response", url.path, "withheld", "token shape in an answer")
             resp = self._plain(500, "Something went wrong. Please try again.")

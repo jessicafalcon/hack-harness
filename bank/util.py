@@ -54,18 +54,40 @@ def parse_amount(text: str) -> int | None:
 def find_ibans(text: str) -> list[str]:
     """Every valid IBAN written in a text, normalised, in order, each once."""
     out: list[str] = []
-    for m in IBAN_IN_TEXT.finditer((text or "").upper()):
-        iban = norm_iban(m.group(0))
-        while len(iban) >= 14 and not iban_ok(iban):  # a following word may have been taken in: trim it
-            iban = iban[:-1]
-        if iban_ok(iban) and iban not in out:
+    for _, _, iban in _iban_spans((text or "").upper()):
+        if iban not in out:
             out.append(iban)
     return out
 
 
+def _iban_spans(upper: str) -> list[tuple[int, int, str]]:
+    """Where each valid IBAN stands in a text already in capitals: (start, end, iban). The pattern may take in the
+    word after an IBAN written in groups; such a word is given back whole (a group at a time), and only if no
+    whole-group reading is valid are single characters given back."""
+    spans = []
+    for m in IBAN_IN_TEXT.finditer(upper):
+        raw = m.group(0)
+        ends = [len(raw)] + [i for i in range(len(raw) - 1, 0, -1) if raw[i] == " "]
+        ends += [n for n in range(len(raw) - 1, 13, -1) if raw[n - 1] != " " and n not in ends]
+        for end in ends:
+            iban = norm_iban(raw[:end])
+            if len(iban) >= 14 and iban_ok(iban):
+                spans.append((m.start(), m.start() + end, iban))
+                break
+    return spans
+
+
+def _without_ibans(text: str) -> str:
+    """The text in capitals with each valid IBAN blanked, and nothing more: a number after an IBAN stays."""
+    upper = (text or "").upper()
+    for start, end, _ in reversed(_iban_spans(upper)):
+        upper = upper[:start] + " " * (end - start) + upper[end:]
+    return upper
+
+
 def find_amounts(text: str) -> list[int]:
     """Every number in a text that could be an amount, in cents, in order, each once. IBANs are left out."""
-    plain = IBAN_IN_TEXT.sub(" ", (text or "").upper())
+    plain = _without_ibans(text)
     out: list[int] = []
     for m in AMOUNT.finditer(plain):
         minor = int(m.group(1)) * 100 + int((m.group(2) or "").ljust(2, "0") or 0)
@@ -80,7 +102,7 @@ MONEY = re.compile(r"(?:(?:€|EUR)\s*([0-9]{1,7})(?:[.,]([0-9]{1,2}))?(?![0-9])
 def find_money(text: str) -> list[int]:
     """The numbers in a text that stand next to a currency mark (EUR, euro, the sign), in cents, each once."""
     out: list[int] = []
-    for m in MONEY.finditer(IBAN_IN_TEXT.sub(" ", (text or "").upper())):
+    for m in MONEY.finditer(_without_ibans(text)):
         whole, part = (m.group(1), m.group(2)) if m.group(1) else (m.group(3), m.group(4))
         minor = int(whole) * 100 + int((part or "").ljust(2, "0") or 0)
         if minor > 0 and minor not in out:

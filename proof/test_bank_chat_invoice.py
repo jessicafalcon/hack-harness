@@ -167,6 +167,7 @@ def test_one_iban_and_one_amount_need_no_model():
 
 def test_a_client_who_names_another_client_pays_from_their_own_documents_only():
     t = make_bank()
+    t.standin.invoices.clear()  # no invoice at the master bank: only documents count here
     mine, theirs = t.standin.issue_iban(), t.standin.issue_iban()
     upload(t, "prem3", INVOICE.format(iban=theirs))
     b = logged_in(t, "std1")
@@ -253,6 +254,7 @@ def test_the_advisors_question_ends_after_three_misses_or_when_they_move_on():
 
 def test_the_advisor_and_a_client_with_no_document_or_an_unclear_one():
     t = make_bank()
+    t.standin.invoices.clear()  # no invoice at the master bank: only documents count here
     b = logged_in(t, "advisor1")
     assert "Upload the invoice first" in say(b, "Pay the latest invoice of std4") and pending(b) is None
     upload(t, "std4", TWO.format(iban=t.standin.issue_iban(), other=t.standin.issue_iban()))
@@ -266,3 +268,34 @@ def test_pick_keeps_only_a_pair_from_the_candidates():
     assert invoice.pick(Scripted((b, 7)), "", [a, b], [5, 7]) == (b, 7)
     assert invoice.pick(Scripted((b, 6)), "", [a, b], [5, 7]) is None
     assert invoice.pick(Scripted((a, 5)), "", [], [5]) is None
+
+
+# --- the invoices the master bank itself holds (t382) -----------------------------------------------
+
+def test_with_no_readable_document_the_latest_unpaid_invoice_at_the_master_bank_is_proposed():
+    t = make_bank()
+    b = logged_in(t, "std1")
+    bill = t.door.invoices(t.session("std1"))[-1]
+    line = say(b, "Pay my latest invoice")
+    assert bill["to_iban"] in line and line.endswith("Confirm?") and pending(b)["amount_minor"] == bill["amount_minor"]
+    say(b, "yes")
+    assert len(booked(t)) == 1 and t.door.invoices(t.session("std1"))[-1]["status"] == "paid"
+    assert "Upload the invoice first" in say(b, "Pay my latest invoice") and pending(b) is None
+
+
+def test_the_advisor_pays_the_named_clients_invoice_at_the_master_bank_and_a_no_sends_nothing():
+    t = make_bank()
+    b = logged_in(t, "advisor1")
+    bill = t.door.invoices(t.session("std4"))[-1]
+    line = say(b, "Pay the latest invoice of std4")
+    assert bill["to_iban"] in line and "Std4" in line and pending(b)["from"] == "std4"
+    say(b, "no")
+    assert pending(b) is None and booked(t) == []
+
+
+def test_an_uploaded_invoice_that_reads_clearly_wins_over_the_master_banks_invoice():
+    t = make_bank()
+    mine = t.standin.issue_iban()
+    upload(t, "std1", INVOICE.format(iban=mine))
+    b = logged_in(t, "std1")
+    assert mine in say(b, "Pay the latest invoice")

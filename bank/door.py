@@ -247,15 +247,32 @@ class Door:
 
     def confirm(self, session) -> dict:
         """Send exactly the stored proposal, once. The policy is asked again at this moment."""
-        p = self.store.take_proposal(session.sid) if session else None
+        p = self.store.proposal(session.sid) if session else None
         if p is None:
             raise Invalid("There is nothing to confirm. It may have expired; please start again.")
-        s = self._for_subject(session, p["operation"])
-        if s.username != p["from"]:
-            raise Denied()
-        source = str(p.get("source") or "")
-        return self._master.transfer(s.username, s.account_id, p["to_iban"], p["amount_minor"], p["label"] or None, idem=p["id"],
-                                     invoice_id=source[8:] if source.startswith("invoice:") else None)
+        try:
+            s = self._for_subject(session, p["operation"])
+            if s.username != p["from"]:
+                raise Denied()
+            source = str(p.get("source") or "")
+            sent = self._master.transfer(s.username, s.account_id, p["to_iban"], p["amount_minor"], p["label"] or None, idem=p["id"],
+                                         invoice_id=source[8:] if source.startswith("invoice:") else None)
+        except MasterError as e:
+            # No answer: nobody knows whether the money left. The proposal stays, so that a second Confirm goes
+            # out under the same key and the master bank sends it at most once.
+            if e.code != "unreachable":
+                self.store.clear_proposal(session.sid)
+            raise
+        except (Denied, Invalid):
+            self.store.clear_proposal(session.sid)
+            raise
+        self.store.clear_proposal(session.sid)
+        return sent
+
+    def holds_token(self, text: str) -> bool:
+        """Whether a text holds one of this bank's own tokens (not merely something shaped like one)."""
+        vault = self._master._vault
+        return any(t and t in text for t in (vault._system, *vault._users.values()))
 
     def cancel(self, session) -> None:
         if session:
