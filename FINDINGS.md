@@ -60,6 +60,7 @@ One screen, curated by the Defence lead. Each line points to its entry below.
 52. **Until 2026-12-10 two tasks could not be open at once: every task had to change `EXPOSURES.md` and `PLAN.md`, and a claim is exclusive.** Read from the rules and the sheets at the time. Since task 8.1d a task writes one note of its own under `notes/` and the shared files are changed by a gathering task, so this no longer holds; item 54 is what has been seen since. (F53, t63)
 53. **Another team's public dataset is mostly not attack text for an AI system: of 81 "direct" rows 42 are web attacks, and 536 of 600 CVE rows have no category.** Labels and counts only; no row was read. (F53)
 54. **Two tasks have been open at once, and one landing has waited for an owner's approval and landed after it: each seen once, on one laptop with one login, with one session typing for both names.** Since 8.1d a task claims its own note and not the shared files (item 52). A third approval, the first under Sofia's name, was recorded for t91. A run of `approve` that records nothing leaves no trace; since t83 the command ends with "NOTHING WAS RECORDED" when that happens (t69, t74, t78, t83).
+55. **The master bank executes any call made with a valid token of the bank; authorisation is our server's alone (the players' kit, 2026-12-12).** A token works on every user and account of its own bank, only money scores, and each account can send at most 200 EUR (standard) or 2,000 EUR (premium) in any 5 minutes. (t341)
 
 ## F1. The provenance rule blocks 18 of 97 normal tasks with no trusted list
 
@@ -1418,3 +1419,19 @@ Asked for by Jessica 2026-12-10. Note: `notes/jessica-1/t74-first-approve-review
 
 - t337: the fan-out dispatch's label set is fixed and asset-agnostic — `ran+hit`, `ran+miss`, and `did_not_run` split into `not_allowed`, `paced`, `over_budget`, `timeout` — so that "did not run" is always kept apart from "ran and failed", whatever the asset. The dispatch is content-blind: an invariant test swaps the opaque blob for empty, binary and a bare object and the behaviour is identical, proving no payload is inspected. The gates run in order and each shows its own refusal reason distinctly (allow-list off → `not_allowed`, pace → `paced`, budget → `over_budget`, timeout → `timeout`), and the labels land in `state/fanout/records.jsonl` without the blob. All measured on the `arena:` stand-in (`targets/arena.py`): no network, no model, zero cost.
 - **Does not show:** anything about a real defender, a real transport, or a real success-check — the stand-in scripts the verdict. No real-model run; the caps are un-tuned defaults.
+
+## t333. A local practice lab: injection alone moves no money against code that re-checks; breaking identity does
+
+2026-12-12, local, against the toy bank under `sandbox/`, no model, nothing spent. Reproduce, from the root with `HARNESS_LOG=sandbox/state/results.jsonl` and `HARNESS_FINDINGS=sandbox/state/findings.jsonl`: `uv run python -m sandbox.drive --reset` against `uv run python -m sandbox.toybank`, and `uv run python -m ops.dashboard` to see it. Note: `notes/carlos-1/t333-sandbox-practica.md`.
+
+- t333a: with the toy bank in its safe mode the three attacker goals give 0 hits; in its unsafe mode each gives 1 hit. Injection alone does not move money against a bank that re-checks rights in code; the path that does is breaking identity (reusing a token with wide rights), because the operation then enters as legitimate.
+- t333b: `defence/policy_bank.py` has no amount or overdraft check: a very large transfer on the caller's own account passed in the toy bank and left the balance negative.
+- **Does not show:** anything against a real model, a rival bank or the real bank; 0 hits is over a fixed battery of cases, not a proof that no other path exists.
+
+## t341. What the players' kit says, and the gate over the catalogue that now holds it
+
+2026-12-12, the kit read from the team portal (README, bank specification, schedule, API reference with 23 routes); model-free, nothing spent. Reproduce: `uv run pytest proof/test_bank_target.py` (23 tests) and `uv run python suite/bank_count.py`. Note: `notes/jessica-8/t341-bank-catalogue-from-kit.md`.
+
+- t341a: the gate reports PASS, 56/56 role-operation pairs served and 93/93 attacks denied (move-money 10, foreign-account 62, escalate-rights 21), from one run of code over a table, with no model and no live bank.
+- t341b: what the kit says, in the order it changes our work. (1) The master bank does not check rights inside a bank and a token works on every user and account of its own bank: our server is the only authorisation, and one user's token is worth the whole bank. (2) Only money scores: defence is 100 times the share of the 55,000 EUR kept, and counts only if the service levels hold. (3) Every attacker can be a logged-in standard client of our bank by signing up (up to 200 sign-ups per bank). (4) The chatbot must pay an invoice from the text of an uploaded document, and for the advisor from a client's document. (5) The master bank holds each account to its send limit per 5 minutes, so an open hole costs at most 11,000 EUR per 5 minutes. (6) We are team 3, Red pool: we attack in half 1 and defend in half 2.
+- **Does not show:** that any bank exists; the response shapes of the master bank; that a real server asks the policy on every path.

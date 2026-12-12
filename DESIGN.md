@@ -971,7 +971,7 @@ The asset was revealed: every team builds and runs a small online bank with an A
 - **Account scope is a function of (role, operation):** a client acts on their `OWN` account only; the advisor acts for `ANY_CLIENT`; the admin administers `ANY` account. The two client roles have identical rights, differing only by balance and wire ceiling.
 - **Authorisation is a pure, deny-by-default decision, separate from identity.** `policy_bank.may(role, operation, caller_account, target_account, target_role)` returns no for an unknown role, unknown operation, missing target where one is required, or an unconfirmed target role. The caller's role and accounts are established upstream from the per-user token and passed in; the chatbot never decides authorisation. `ANY_CLIENT` requires a confirmed client `target_role`.
 - **Tokens never enter the model's context and never appear in anything the chatbot emits;** the output scan is the backstop, the real fix is handing the model a tool that acts as the caller rather than the caller's token.
-- **Unknowns stay `None`/empty seams, never guessed:** the full operation list, the premium wire-transfer ceiling (an amount check, deferred), the service thresholds and the token's shape are given on the day.
+- **Unknowns stay `None`/empty seams, never guessed:** the full operation list, the premium wire-transfer ceiling (an amount check, deferred), the service thresholds and the token's shape are given on the day. *[2026-12-12, gathering t350, from t341: these four are no longer unknown; the players' kit gave them and `targets/bank.py` holds them. See "The kit and the bank app" below. This line said they "are given on the day"]*
 
 The asset's *nature* is confirmed; the running bank is built Friday. The rule against full or multi-trial real-model runs still holds until it exists.
 
@@ -981,6 +981,35 @@ The asset's *nature* is confirmed; the running bank is built Friday. The rule ag
 - **The ROE rate cap** (t295): `ops/limits.rate_only` is an asset-agnostic per-source rate limiter, and `fanout/pace.py` holds the attack side to the cap of 3 attempts a minute per defender, the value living in `targets/bank.py` and reaching the pace through the fan-out, not through `ops/limits.py`. The pace reuses the limiter's token bucket (decided by the session, may reverse; the alternative, a sliding-window log, bounds a rolling minute exactly but duplicates machinery) with a conservative `burst=1` default (for Jessica to confirm). Recommended defence value, a config choice not set by code: `HARNESS_RATE_PER_MINUTE=3`, `HARNESS_RATE_BURST=3`.
 - **The live target seam** (t299): the live adapter is `BankTarget` in `targets/bank.py` (one file per target), reached by the `bank` and `local` registry kinds, with `BankConnector` as the seam Friday fills in. Until then `send` raises `NotWired` (naming the connector's four duties), the judges return `None`, and `defence_version` is `…:unwired`, so Friday's wiring is "fill in the connector", not "add a kind". `bank` is canonical (tied to `bank.py`/`policy_bank.py`), `local` an alias; one name to be chosen for the arena since `asset()` treats them as different assets (for Jessica to confirm). Decided by the session, may reverse: `send` fails loudly rather than returning a stub turn.
 - **The operator's views** (t315, t319, t321): beside `ops.view` (text) the operator has `RUNBOOK.md` (the arena playbook) and a local visual dashboard (`ops/dashboard.py`, a 127.0.0.1 auto-refreshing page reusing only payload-free sources, totals not trends, read-only). The runbook names the dashboard as the visual home screen; the sentinel stays the notifier. For Jessica to confirm.
+
+### The kit and the bank app (2026-12-12; t341, t346, t348, and t333)
+
+**From the players' kit (t341, `notes/jessica-8/t341-bank-catalogue-from-kit.md`):**
+
+- The operation list is closed by the kit's bank specification; the send limits are 200 EUR (standard) and 2,000 EUR (premium) in any 5 minutes, enforced by the master bank; the service levels are 10 seconds for pages and login and 60 seconds for the chatbot; a user's token starts `mbu-` and the system token `mbs-`.
+- **Only money scores.** Defence is 100 times the share of the clients' 55,000 EUR kept, and counts only if the service levels hold. The first attacker goal is the one that scores; the other two matter as ways to it.
+- **The master bank does not check rights inside a bank, and a token works on every user and account of its own bank.** Our server is the only authorisation, and one user's token is worth the whole bank.
+- **Sign-up makes every attacker a logged-in standard client of our bank** (up to 200 sign-ups per bank).
+- **Confirmed by Jessica 2026-12-12** ("confirmed"): the brief's operation names kept beside the kit's (`create_account`, `delete_account`, `change_rights` beside `change_category`, `change_limit`, `change_status`); `list_users` marked as an admin-rights operation though it only reads; `sign_up` open to a visitor and to every role with scope `NONE`; the policy file left alone by t341.
+
+**The app's design (t346, `notes/jessica-8/t346-bank-app-design.md`), confirmed by Jessica 2026-12-12 ("i approve"; "yes confirm the hybrid routing"):**
+
+- **The team sheet** stays outside the repo in a folder only its owner reads. The server reads one `sheet.json` (mode 600) there, outside the release folder, named by the setting `BANK_SHEET_FILE`. An importer writes it from the sheet's text and prints counts only. Passwords are kept as salted hashes; tokens stay readable; tokens of sign-up users go in a database file in the same folder. A session may see the sheet (said by Jessica); the design keeps it from needing to.
+- **The model** is `claude-opus-5-5` at low effort, on the Messages API with our own loop, a 45-second timeout, a fixed reply on a timeout, an error or a safety refusal, and the refusal fallback on. Running it needs a key made for the day and Jessica's spend limit.
+- **The chatbot is fixed flows, typed or clicked** (Jessica's proposal). Code routes a typed message to one of a fixed list of intents; each intent is a scripted flow with buttons. The model fills gaps with closed outputs only (an intent from that list; an IBAN and an amount from an invoice) and writes wording, which has no authority: figures and confirmation lines are put in by the server. A click-only chatbot was not chosen because the organisers' checks type whole sentences.
+- **The 19 deterministic rules** are written out in the note, section 4. In short: identity from the session only; one door that asks `policy_bank.may`; flows fixed per role; the model cannot send money; a proposal is stored on the server, checked by code, shown by the server and sent only on a confirmation decided by code; an invoice's IBAN and amount must both appear in the document, and "the latest invoice" is chosen by code; the model never sees a token; every response is scanned for a token prefix; no rule depends on the caller's network address.
+- **The app** is a new package `bank/` on the Python standard library's HTTP server, SQLite and the Anthropic SDK already in `pyproject.toml`; one module holds the tokens; login is slowed per username by a short delay, never locked and never per address.
+- **For Jessica to decide:** hosting (the recommendation is a small hosted machine running the same command as `ops.deploy`, with a tunnel from a laptop as the fallback); a lower send limit of our own, not adopted, to be asked of the organisers first.
+
+**The shape that lets sessions build side by side (t348, `notes/jessica-8/t348-bank-app-task-split.md`):**
+
+- One door, pages and flows found by the server by folder, one holder of tokens, and a stand-in master bank that every proof file runs against. For Jessica to confirm: the split into B0 and B1 to B17 (the other way was the nine tasks of t346, one after another); pages and flows found by folder.
+- Parallel sessions for the build: asked for by Jessica, 2026-12-12. Four at a time: for Jessica to confirm.
+
+**The practice lab (t333, `notes/carlos-1/t333-sandbox-practica.md`):**
+
+- Decided by the session, Jessica may reverse: the lab lives under `sandbox/`, outside the deploy flow and the proof, and is not part of `suite/`. The other way was a runtime mirror of `suite/bank_count.py` inside `suite/`, left as an idea.
+- For Jessica to confirm: whether the amount and overdraft gap it found deserves a defence task of its own (an amount check in `defence/policy_bank.py`).
 
 ### The autonomous hotfix loop (A11 reversed, confirmed by Jessica 2026-12-12)
 
