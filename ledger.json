@@ -22,7 +22,7 @@
   }
  ],
  "halted": [],
- "head": "5c58f100dd30fb4907ff2e745dc6daf2f0446423",
+ "head": "8bb5cb5282c0e5877412f8a311ef9af0d0216099",
  "outside": [
   {
    "by": "jessica",
@@ -31,7 +31,7 @@
    "version": 343
   }
  ],
- "positions": 201,
+ "positions": 202,
  "tasks": [
   {
    "id": "t1",
@@ -2656,8 +2656,8 @@
    "scope": [
     ".claude/agents/"
    ],
-   "status": "open"
+   "status": "landed"
   }
  ],
- "version": 455
+ "version": 456
 }
