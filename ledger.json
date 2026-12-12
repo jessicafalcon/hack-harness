@@ -22,9 +22,16 @@
   }
  ],
  "halted": [],
- "head": "69cea70b7bc547d03e4adbf4cd20e4634f52f85a",
- "outside": [],
- "positions": 151,
+ "head": "bca999efce737f3d46cadfdae94182d5eedab578",
+ "outside": [
+  {
+   "by": "jessica",
+   "commit": "bca999efce737f3d46cadfdae94182d5eedab578",
+   "commits": 1,
+   "version": 343
+  }
+ ],
+ "positions": 152,
  "tasks": [
   {
    "id": "t1",
@@ -2007,5 +2014,5 @@
    "status": "landed"
   }
  ],
- "version": 342
+ "version": 343
 }
