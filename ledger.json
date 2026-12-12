@@ -2552,7 +2552,17 @@
     "proof/test_bank_chat_spend.py"
    ],
    "status": "open"
+  },
+  {
+   "id": "t433",
+   "owner": "jessica-6",
+   "scope": [
+    "bank/reset.py",
+    "notes/jessica-6/",
+    "proof/test_bank_reset.py"
+   ],
+   "status": "open"
   }
  ],
- "version": 432
+ "version": 433
 }
