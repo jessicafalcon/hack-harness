@@ -2345,7 +2345,19 @@
     "proof/test_bank_signup_pace.py"
    ],
    "status": "landed"
+  },
+  {
+   "id": "t403",
+   "owner": "jessica-8",
+   "scope": [
+    "bank/chat/flows/invoice.py",
+    "bank/util.py",
+    "notes/jessica-8/",
+    "proof/test_bank_chat_invoice.py",
+    "proof/test_bank_fixes.py"
+   ],
+   "status": "open"
   }
  ],
- "version": 402
+ "version": 403
 }
