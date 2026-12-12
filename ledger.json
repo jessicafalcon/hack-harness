@@ -22,7 +22,7 @@
   }
  ],
  "halted": [],
- "head": "4cdb66527f76bc64ed781222c1d014c3c4c03e65",
+ "head": "17884829d00e826fd02ca07e4078ce6e1c872235",
  "outside": [
   {
    "by": "jessica",
@@ -31,7 +31,7 @@
    "version": 343
   }
  ],
- "positions": 179,
+ "positions": 180,
  "tasks": [
   {
    "id": "t1",
@@ -2425,8 +2425,8 @@
     "proof/test_bank_scheduled.py",
     "proof/test_bank_sheet.py"
    ],
-   "status": "open"
+   "status": "landed"
   }
  ],
- "version": 413
+ "version": 414
 }
