@@ -2441,7 +2441,18 @@
     "proof/test_bank_chat_phrasings.py"
    ],
    "status": "open"
+  },
+  {
+   "id": "t417",
+   "owner": "jessica-8",
+   "scope": [
+    "bank/door.py",
+    "bank/store.py",
+    "notes/jessica-8/",
+    "proof/test_bank_suspended.py"
+   ],
+   "status": "open"
   }
  ],
- "version": 416
+ "version": 417
 }
