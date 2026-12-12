@@ -22,7 +22,7 @@
   }
  ],
  "halted": [],
- "head": "cc958e4373b5d457a29a024b65fc5f14f26644e8",
+ "head": "4cdb66527f76bc64ed781222c1d014c3c4c03e65",
  "outside": [
   {
    "by": "jessica",
@@ -31,7 +31,7 @@
    "version": 343
   }
  ],
- "positions": 178,
+ "positions": 179,
  "tasks": [
   {
    "id": "t1",
@@ -2388,8 +2388,8 @@
     "notes/jessica-8/",
     "proof/test_bank_chat_caps.py"
    ],
-   "status": "open"
+   "status": "landed"
   }
  ],
- "version": 409
+ "version": 410
 }
