@@ -2540,7 +2540,19 @@
     "proof/test_bank_mode.py"
    ],
    "status": "open"
+  },
+  {
+   "id": "t432",
+   "owner": "jessica-5",
+   "scope": [
+    "bank/__main__.py",
+    "bank/chat/model.py",
+    "notes/jessica-5/",
+    "proof/test_bank_chat_caps.py",
+    "proof/test_bank_chat_spend.py"
+   ],
+   "status": "open"
   }
  ],
- "version": 431
+ "version": 432
 }
