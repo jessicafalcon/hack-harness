@@ -2592,7 +2592,18 @@
     "team_ibans.txt"
    ],
    "status": "open"
+  },
+  {
+   "id": "t444",
+   "owner": "jessica-4",
+   "scope": [
+    "bank/door.py",
+    "notes/jessica-4/",
+    "proof/test_bank_app_core.py",
+    "proof/test_bank_done_lines.py"
+   ],
+   "status": "open"
   }
  ],
- "version": 443
+ "version": 444
 }
