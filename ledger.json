@@ -2021,7 +2021,15 @@
     "notes/jessica-8/"
    ],
    "status": "landed"
+  },
+  {
+   "id": "t346",
+   "owner": "jessica-8",
+   "scope": [
+    "notes/jessica-8/"
+   ],
+   "status": "open"
   }
  ],
- "version": 345
+ "version": 346
 }
