@@ -2179,7 +2179,17 @@
     "proof/test_bank_chat_invoice.py"
    ],
    "status": "open"
+  },
+  {
+   "id": "t373",
+   "owner": "jessica-3",
+   "scope": [
+    "bank/pages/documents.py",
+    "notes/jessica-3/",
+    "proof/test_bank_documents.py"
+   ],
+   "status": "open"
   }
  ],
- "version": 372
+ "version": 373
 }
