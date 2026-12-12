@@ -2143,7 +2143,17 @@
     "proof/test_bank_chat_money.py"
    ],
    "status": "open"
+  },
+  {
+   "id": "t368",
+   "owner": "jessica-2",
+   "scope": [
+    "bank/pages/scheduled.py",
+    "notes/jessica-2/",
+    "proof/test_bank_scheduled.py"
+   ],
+   "status": "open"
   }
  ],
- "version": 367
+ "version": 368
 }
