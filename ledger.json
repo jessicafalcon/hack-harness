@@ -2294,7 +2294,18 @@
     "PLAN.md"
    ],
    "status": "landed"
+  },
+  {
+   "id": "t395",
+   "owner": "jessica-8",
+   "scope": [
+    "bank/door.py",
+    "bank/store.py",
+    "notes/jessica-8/",
+    "proof/test_bank_signup_pace.py"
+   ],
+   "status": "open"
   }
  ],
- "version": 394
+ "version": 395
 }
