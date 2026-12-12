@@ -1926,7 +1926,17 @@
     "PLAN.md"
    ],
    "status": "landed"
+  },
+  {
+   "id": "t329",
+   "owner": "jessica-7",
+   "scope": [
+    "notes/jessica-7/",
+    "proof/test_fix_drafter.py",
+    "suite/fix_drafter.py"
+   ],
+   "status": "open"
   }
  ],
- "version": 328
+ "version": 329
 }
