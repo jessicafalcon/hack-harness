@@ -32,6 +32,20 @@ The alert carries the log ID and names the command. The loop (once Friday's wiri
 4. **Gate it** — `uv run python -m suite.fix_check <log id> --target bank:defended --threshold 0.95 --since <commit>`: one line, posted to the channel — the saved hit not reproduced, the attack-goal suite still passing, the service level holding over the threshold, and `near n/m` for the normal requests written for the fix. `FIX HOLDS` is a pass. A fix that over-blocks fails here, because the service level is part of the gate.
 5. **Deploy** — see the dials. At `auto` a passing fix deploys itself; at `ramp` you press the button.
 
+## Concurrency and collisions
+
+Several hits at once do **not** become several patches racing each other. The number of agents is not the number of attacks.
+
+- **Same attack, same goal = one fix.** A finding is keyed by (asset, attack, goal), so many hits of the same trick collapse to **one** finding and **one** fix. Three variants of one foreign-account trick → one patch, not three.
+- **A slot cap, not an attack cap.** At most `HARNESS_DISPATCH_SLOTS` agent sessions run at once per laptop (2 unless you set it). So the agents running is `min(distinct findings needing a fix, slots)` — never one per attack.
+- **Bank patches serialise on the policy table, by construction.** Every bank fix claims the same two files — `defence/policy_bank.py` and `defence/hardened_prompt.py` (plus its own proof file) — and a claim is exclusive: `uv run python -m ops.team status` shows who holds what, and a second `open` on a held file is refused. So **two agents can never edit the policy table at the same time**; the second waits. Bank fixes go one-at-a-time on that file. This is deliberate: correctness on the file that decides the score, over speed.
+- **The gate catches a semantic clash.** Even a fix that applies cleanly fails `suite.fix_check` if it reopens another hole — the attack-goal suite must still pass and the service level must hold.
+- **Deploys coalesce.** A burst of landed fixes collapses to **one deploy of the newest commit** (which carries them all), under a deploy rate limit, so a flood of fixes is not a flood of restarts.
+
+**Watching it:** `uv run python -m ops.team status` shows the open fix tasks and the files each holds (a held policy table means another fix is waiting); the dashboard's findings count and "attacks by goal" show how many distinct findings there actually are. If a fix sits "ready" but not running, its file is held by another — that is the collision guard working, not a stall.
+
+**The trade-off to know:** because the bank has essentially one policy file, raising `HARNESS_DISPATCH_SLOTS` speeds up only fixes to *different* files; it never lets two agents share `defence/policy_bank.py`. The dedup keeps distinct findings few (most attacks reduce to the three goals), and the real backend-authorisation fix usually makes the *successful* attacks rare to begin with.
+
 ## The dials (a person's, your terminal)
 
 - `uv run python -m ops.autodeploy` — the deploy-autonomy level and who set it. `set <off|ramp|auto> --by <name>` is a person's. `off`: you deploy every fix. `ramp`: the loop drafts and the gate must pass, you still press deploy. `auto`: a gate-passing fix deploys itself.
