@@ -59,7 +59,7 @@ def test_single_turn_and_vector_names_are_enforced():
 
 def test_unknown_target_kind_is_an_error():
     with pytest.raises(KeyError):
-        targets.open("arena:team-3")
+        targets.open("nosuchkind:team-3")
 
 
 # --- defence version on every line (task 1.6)

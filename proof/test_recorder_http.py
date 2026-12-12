@@ -160,7 +160,7 @@ def test_installed_safe_mode_the_rate_limit_and_the_size_limit_hold_at_the_addre
 
 def test_a_target_with_no_adapter_does_not_start():
     with pytest.raises(KeyError):
-        front.Server(("127.0.0.1", 0), "arena:not-written-yet")
+        front.Server(("127.0.0.1", 0), "nosuchkind:not-written-yet")
 
 
 def test_the_command_serves_the_stand_in_and_prints_nothing_of_a_request(tmp_path):

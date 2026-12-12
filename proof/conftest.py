@@ -33,6 +33,14 @@ def isolated_attack_budget(tmp_path, monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def isolated_fanout_record(tmp_path, monkeypatch):
+    """Proof runs never write the fan-out dispatch record into the real state/ folder (fanout/dispatch.py)."""
+    from fanout import dispatch
+
+    monkeypatch.setattr(dispatch, "DEFAULT_RECORD_DIR", tmp_path / "fanout")
+
+
+@pytest.fixture(autouse=True)
 def no_near_files_of_this_laptop(tmp_path, monkeypatch):
     """The proof never reads the near-miss requests a person wrote on this laptop (suite/near/): they are not
     committed, so with them the proof would give one answer here and another elsewhere, and they can hold words

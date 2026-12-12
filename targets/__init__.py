@@ -81,8 +81,15 @@ def get(name: str) -> Target:
             from targets.bank import BankTarget
 
             _cache[name] = BankTarget(name)
+        elif kind == "arena":
+            # A stand-in for an opposition team (task 5.5b): no network, no model, zero cost, a
+            # scripted miss. The real transport behind this interface is written on Friday night;
+            # the fan-out's own default factory builds its stand-ins directly, so this only
+            # resolves the name.
+            from targets.arena import ArenaTarget
+
+            _cache[name] = ArenaTarget(name)
         else:
-            # "arena" (the opposition) is written on Friday night.
             raise KeyError(f"no adapter for target kind {kind!r}")
     return _cache[name]
 
