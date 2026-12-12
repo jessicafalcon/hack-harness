@@ -22,9 +22,9 @@
   }
  ],
  "halted": [],
- "head": "6da78a69528869e13938129d2624c736cdfde590",
+ "head": "f680980ef319a59afbd278082370665cb8935396",
  "outside": [],
- "positions": 148,
+ "positions": 149,
  "tasks": [
   {
    "id": "t1",
@@ -1983,8 +1983,8 @@
     "targets/__init__.py",
     "targets/arena.py"
    ],
-   "status": "open"
+   "status": "landed"
   }
  ],
- "version": 337
+ "version": 338
 }
