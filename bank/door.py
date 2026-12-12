@@ -122,6 +122,9 @@ class Door:
         self._may(session, operation, subject)
         if subject is None or not self._master.knows(subject.username):
             raise Denied()
+        if self.store.suspended(subject.username):  # an advisor cannot act for a suspended client either
+            self.store.log(actor.username, actor.role, operation, subject.username, "denied", "the client is suspended")
+            raise Invalid("That client is suspended. Nothing can be done on the account.")
         return subject
 
     # --- logging in and out ---------------------------------------------------
@@ -133,6 +136,11 @@ class Door:
         if not self.store.password_ok(username, password or ""):
             self.store.note_failure(username)
             self.store.log(username, "", "login", "", "denied")
+            return None
+        if self.store.suspended(username):
+            # The right password of a suspended user gets the same answer as a wrong one: no session, no page, and
+            # nothing that says the password was right.
+            self.store.log(username, self.store.user(username)["role"], "login", "", "denied", "suspended")
             return None
         self.store.log(username, self.store.user(username)["role"], "login", "", "allowed")
         return self.store.open_session(username)
@@ -501,6 +509,8 @@ class Door:
         out = self._master.admin_set(actor.username, current["user_id"], what, value, current["version"])
         if what == "category":
             self.store.set_role(username, catalogue.CLIENT_PREMIUM if value == "premium" else catalogue.CLIENT_STANDARD)
+        if what == "status":
+            self.store.set_suspended(username, value == "suspended")
         return out
 
     def admin_close(self, session, username: str) -> dict:

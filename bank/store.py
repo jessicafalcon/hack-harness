@@ -25,6 +25,7 @@ create table if not exists sessions (sid text primary key, username text, acting
 create table if not exists proposals (sid text primary key, body text, made real);
 create table if not exists chat (key text, role text, text text, at real);
 create table if not exists failures (username text, at real);
+create table if not exists suspended (username text primary key, at real);
 create table if not exists audit (at real, username text, role text, operation text, target text, decision text, detail text);
 """
 
@@ -103,9 +104,24 @@ class Store:
         rows = self._q("select * from sessions where sid = ?", sid)
         if not rows or self.clock() - rows[0]["seen"] > SESSION_SECONDS:
             return None
+        if self.suspended(rows[0]["username"]):  # no access at all: a session that was open is worth nothing
+            return None
         self._q("update sessions set seen = ? where sid = ?", self.clock(), sid)
         r = rows[0]
         return Session(r["sid"], r["username"], r["acting_for"], r["csrf"])
+
+    def suspended(self, username: str | None) -> bool:
+        return bool(username) and bool(self._q("select 1 from suspended where username = ?", username))
+
+    def set_suspended(self, username: str, yes: bool) -> None:
+        """Suspend: every session of the user ends at once, with what it had stored. Reactivate: they log in again."""
+        if not yes:
+            self._q("delete from suspended where username = ?", username)
+            return
+        self._q("insert or replace into suspended values (?,?)", username, self.clock())
+        for row in self._q("select sid from sessions where username = ?", username):
+            self.close_session(row["sid"])
+        self._q("update sessions set acting_for = null where acting_for = ?", username)
 
     def close_session(self, sid: str) -> None:
         for table, col in (("sessions", "sid"), ("proposals", "sid"), ("chat", "key")):
