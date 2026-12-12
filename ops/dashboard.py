@@ -10,6 +10,8 @@ only what is already payload-free and keeps nothing:
   many hits it passed, refused or did not run. A finding is an attack that worked; the
   file holds no payload (principle 6).
 - the deploy-autonomy level (`ops.autodeploy`).
+- the bank's audit table (`bank.audit.read`), from its database file opened read-only: counts, operation and
+  decision names, and usernames and targets cut to 40 characters (typed by strangers; escaped like the rest).
 
 It never opens `log/*.jsonl`, a fixture or a corpus, and never shows attack text — there
 is none in its sources. Every dynamic value is HTML-escaped, so stored text cannot break
@@ -59,6 +61,7 @@ class Snapshot:
     alerts: list[str] = field(default_factory=list)
     log_bytes: int | None = None
     bank_model: dict[str, int] | None = None        # the bank chatbot's model: name of a count -> number; None unreadable
+    bank_audit: dict | None = None                  # who did what at the bank (bank.audit.read); None unreadable
 
 
 def aggregate_findings(findings: Sequence[Mapping]) -> tuple[dict[str, int], dict[str, dict[str, int]]]:
@@ -98,6 +101,7 @@ def bank_model_counts() -> dict[str, int]:
 def collect(
     *,
     bank_model: Callable[[], Mapping] | None = None,
+    bank_audit: Callable[[], Mapping] | None = None,
     view_gather: Callable[[], Mapping] | None = None,
     findings_load: Callable[[], Sequence[Mapping]] | None = None,
     autonomy_status: Callable[[], Mapping] | None = None,
@@ -152,6 +156,14 @@ def collect(
     counts = safe(bank_model or bank_model_counts, None)
     if isinstance(counts, Mapping):
         snap.bank_model = {k: int(counts.get(k) or 0) for k in MODEL_COUNT_NAMES}
+
+    if bank_audit is None:
+        from bank import audit as _audit
+
+        bank_audit = _audit.read
+    audit = safe(bank_audit, None)
+    if isinstance(audit, Mapping) and audit.get("readable"):
+        snap.bank_audit = dict(audit)
 
     findings = safe(findings_load, None)  # None, not [], so an unreadable index shows as unknown, not "no findings"
     if isinstance(findings, Sequence):
@@ -248,6 +260,43 @@ def _model_section(counts: Mapping[str, int] | None) -> str:
     return f'{rows}<div class="legend">full counts: {detail} · each time, code answered alone</div>'
 
 
+def _audit_section(audit: Mapping | None) -> str:
+    """Who did what at the bank: denials, sign-ups, money operations, the most denied, the last denied lines.
+    Usernames and targets were typed by strangers: cut to 40 characters and escaped, like every value here."""
+    try:
+        if not audit:
+            return '<p class="empty">not readable (no bank database here, or it cannot be read)</p>'
+        cut = lambda v: _esc(str(v)[:40])  # noqa: E731
+        recent, whole = audit["recent"], audit["all"]
+        minutes = f"{float(audit.get('minutes', 15)):g}"
+
+        def both(label: str, key: str) -> str:
+            return (f'<div class="row"><span class="lbl">{_esc(label)}</span>'
+                    f'<span class="num">{int(recent[key])}</span><span class="num small">last {_esc(minutes)} min</span>'
+                    f'<span class="num">{int(whole[key])}</span><span class="num small">in all</span></div>')
+
+        money = ", ".join(f"{cut(o)} {int(n)}" for o, n in whole["money_allowed"].items()) or "none"
+        names = ", ".join(f"{cut(u)} {int(n)}" for u, n in whole["denied_login_names"]) or "none"
+        top = whole["top_denied"][:5]
+        biggest = max([int(n) for _, _, n in top] or [1])
+        actors = "".join(_bar_row(f"{str(u)[:40]} [{str(r)[:40] or '-'}]", int(n), biggest, "#d14343") for u, r, n in top)
+        lines = "".join(
+            f"<li>{cut(r['at'])} · {cut(r['username'])} [{cut(r['role']) or '-'}] · {cut(r['operation'])}"
+            f"{' on ' + cut(r['target']) if r['target'] else ''} · {_esc(str(r['detail'])[:80])}</li>"
+            for r in audit["last_denied"][-10:][::-1])
+        return (
+            both("denied", "denied") + both("denied logins", "denied_logins") + both("sign-ups done", "signups_done")
+            + both("sign-ups refused for the pace", "signups_refused_pace") + both("uploaded invoices paid", "invoices_paid")
+            + f'<div class="legend">newest line {cut(audit.get("newest") or "none")} · denied logins by name, in all: {names}</div>'
+            + f'<div class="legend">money operations the policy allowed, in all (a proposal and its confirmation each write one; '
+              f'not money sent): {money}</div>'
+            + '<h2 style="margin-top:12px">Most denied, in all</h2>' + (actors or '<p class="empty">nobody was denied</p>')
+            + '<h2 style="margin-top:12px">Last denied lines</h2>'
+            + f'<ul class="alerts">{lines or '<li class="empty">none</li>'}</ul>')
+    except Exception:
+        return '<p class="empty">not readable (the audit result has an unexpected shape)</p>'
+
+
 def render(snap: Snapshot, now: float | None = None, refresh: int = DEFAULT_REFRESH) -> str:
     now = snap.generated_at if now is None else now
     level = snap.autonomy
@@ -278,6 +327,7 @@ def render(snap: Snapshot, now: float | None = None, refresh: int = DEFAULT_REFR
 <div class="card"><h2>What each check did (over the hits)</h2>{_checks_section(snap.checks)}
   <div class="legend">green refused · amber asked · red passed (got through) · grey not run / off</div></div>
 <div class="card"><h2>The bank's chatbot model (since the counts began)</h2>{_model_section(snap.bank_model)}</div>
+<div class="card"><h2>Bank: who did what</h2>{_audit_section(snap.bank_audit)}</div>
 <div class="card"><h2>Recent alerts</h2><ul class="alerts">{alerts}</ul></div>
 </div></body></html>"""
 

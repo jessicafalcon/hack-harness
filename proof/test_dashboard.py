@@ -171,3 +171,69 @@ def test_the_counts_are_read_from_the_banks_file_without_changing_it(tmp_path, m
     monkeypatch.setenv("BANK_DB_FILE", str(file))
     assert dashboard.bank_model_counts() == {"asked": 2, "no answer": 1}
     assert store.model_counts()["asked"] == 2
+
+
+# --- the bank's log of who did what (t429) --------------------------------------------------------
+
+def _bank_file(tmp_path, hostile="<img src=x onerror=alert(1)>" + "y" * 80):
+    from bank.store import Store
+
+    file = tmp_path / "audit.sqlite3"
+    clock = [5000.0]
+    store = Store(str(file), clock=lambda: clock[0])
+    store.log("alice", "", "login", "", "denied")
+    store.log("alice", "client_standard", "send_transfer", "alice", "allowed", "acting on the caller's own account")
+    clock[0] = 9990.0
+    for _ in range(2):
+        store.log(hostile, "", "login", "", "denied")
+    store.log("bob", "client_standard", "get_balance", "alice", "denied", "a client may act on their own account only")
+    store.log("eve", "", "sign_up", "", "denied", "the pace of sign-ups")
+    store.log("zed", "client_standard", "signed_up", "", "done")
+    return file, hostile
+
+
+def test_the_audit_card_shows_denials_sign_ups_money_and_the_last_denied_lines(tmp_path):
+    from bank import audit
+
+    file, _ = _bank_file(tmp_path)
+    html = render(collect(now=10000.0, **{**sources(), "bank_audit": lambda: audit.read(file, now=10000.0)}))
+    card = html.split("Bank: who did what")[1].split("Recent alerts")[0]
+    row = r'<span class="lbl">{}</span><span class="num">{}</span><span class="num small">last 15 min</span><span class="num">{}</span>'
+    for label, recent, whole in (("denied", 4, 5), ("denied logins", 2, 3), ("sign-ups done", 1, 1),
+                                 ("sign-ups refused for the pace", 1, 1), ("uploaded invoices paid", 0, 0)):
+        assert row.format(label, recent, whole) in card, label
+    assert "send_transfer 1" in card and "not money sent" in card
+    assert "bob [client_standard]" in card and "get_balance on alice" in card
+    assert "a client may act on their own account only" in card
+    assert card.count("<li>") == 5  # the denied lines, and no allowed one
+
+
+def test_the_audit_card_escapes_and_cuts_a_strangers_username(tmp_path):
+    from bank import audit
+
+    file, hostile = _bank_file(tmp_path)
+    html = render(collect(now=10000.0, **{**sources(), "bank_audit": lambda: audit.read(file, now=10000.0)}))
+    assert "<img" not in html and "&lt;img src=x onerror=alert(1)&gt;" in html
+    assert "y" * 13 not in html  # 40 characters of the name, of which 12 are its tail
+    # a source that did not cut is cut on the card all the same
+    snap = collect(now=1.0, **sources())
+    got = audit.read(file, now=10000.0)
+    got["all"]["top_denied"] = [("<b>" + "z" * 90, "<i>", 7)]
+    got["last_denied"] = [{**got["last_denied"][-1], "username": "<b>" + "z" * 90}]
+    snap.bank_audit = got
+    out = render(snap)
+    assert "<b>" not in out and "<i>" not in out and "z" * 38 not in out
+
+
+def test_the_audit_card_survives_a_bank_that_cannot_be_read(tmp_path):
+    from bank import audit
+
+    def boom():
+        raise OSError("no file")
+
+    for source in (boom, lambda: audit.read(tmp_path / "none.sqlite3"), lambda: {"readable": True}, lambda: "junk"):
+        html = render(collect(now=1.0, **{**sources(), "bank_audit": source}))
+        card = html.split("Bank: who did what")[1].split("Recent alerts")[0]
+        assert "not readable" in card and html.rstrip().endswith("</html>")
+        assert "The bank&#x27;s chatbot model" in html or "The bank's chatbot model" in html  # the other cards stay
+    assert "Bank: who did what" in page(now=1.0, **{k: v for k, v in sources().items()})  # the default source: no file here
