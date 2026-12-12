@@ -57,6 +57,10 @@ def main(argv: list[str] | None = None) -> int:
             print("bank: BANK_SHEET_FILE is not set (the team sheet's file; see .env.example), or use --standin", file=sys.stderr)
             return 2
         app = build_app(sheet)
+    if args.model and not os.environ.get("ANTHROPIC_API_KEY"):
+        from ops import env  # the settings file of this checkout: it holds the key; nothing of it is printed
+
+        env.load()
     if args.model and os.environ.get("ANTHROPIC_API_KEY"):
         from bank.chat.model import AnthropicModel
 
