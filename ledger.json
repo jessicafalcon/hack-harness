@@ -2189,7 +2189,17 @@
     "proof/test_bank_documents.py"
    ],
    "status": "landed"
+  },
+  {
+   "id": "t375",
+   "owner": "jessica-3",
+   "scope": [
+    "bank/pages/advisor.py",
+    "notes/jessica-3/",
+    "proof/test_bank_advisor.py"
+   ],
+   "status": "open"
   }
  ],
- "version": 374
+ "version": 375
 }
